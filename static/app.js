@@ -1,0 +1,79 @@
+"use strict";
+// All document values are validated on the server and escaped here. No executable content in sheets.
+let explainRecord = null, explainDisplay = null, explainCatalog = [], explainFollow = true;
+let explainPollBusy = false, explainPollFailed = false, explainEpoch = 0;
+let catalogSearchTimer, catalogSearchEpoch = 0, catalogOffset=0, catalogQuery="";
+const catalogPageSize=100;
+function explainSheet(record,following=true) {
+  if(!record)return `<div id="explain-sheet"><header class="ex-heading"><div><div class="ex-kicker">NEON // EXPLAIN</div><h1>No explanation selected</h1></div><div class="ex-controls"><button data-ex-follow="1" aria-pressed="${following}">${following?'● Following agent':'○ Local preview'}</button><button data-ex-focus="1">${document.body.classList.contains('ex-focus')?'Exit focus':'Focus view'}</button>${session?.user?.role==='admin'?`<button data-ex-chat="1" aria-controls="ex-chat-panel" aria-expanded="${exChatOpen}">Agent chat</button>`:''}<button data-nav="catalog">Catalog ↗</button></div></header><div class="empty">Open an explanation from the catalog or ask the agent to show one.</div><footer class="ex-footer"><span id="ex-connection">${following?'Following shared display':'Local preview'}</span></footer></div>`;
+  const d=record.document;
+  return `<div id="explain-sheet" lang="${exAttr(d.language)}"><header class="ex-heading"><div><div class="ex-kicker">NEON // EXPLAIN <span> / ${exEsc(d.id)} · r${record.revision}</span></div><h1>${exEsc(d.title)}</h1><p>${exEsc(d.subtitle)}</p></div><div class="ex-controls"><button data-ex-follow="1" aria-pressed="${following}">${following?'● Following agent':'○ Local preview'}</button><button data-ex-focus="1">${document.body.classList.contains('ex-focus')?'Exit focus':'Focus view'}</button>${session?.user?.role==='admin'?`<button data-ex-chat="1" aria-controls="ex-chat-panel" aria-expanded="${exChatOpen}">Agent chat</button>`:''}<button data-nav="catalog">Catalog ↗</button></div></header><div class="ex-grid">${d.tiles.map(tileHTML).join('')}</div><footer class="ex-footer"><span>${d.tiles.length} tiles · Schema v${d.schema_version} · <span id="ex-connection">${explainPollFailed?'Display sync unavailable':following?'Following shared display':'Local preview'}</span></span><details><summary>Sources (${d.sources.length})</summary><ul>${d.sources.map(x=>`<li>${exEsc(x)}</li>`).join('')}</ul></details></footer></div>`;
+}
+function catalogRows(list){return list.length?list.map(m=>`<button class="ex-catalog-card" data-ex-open="${exAttr(m.id)}"><span class="ex-kicker">${exEsc(m.id)} · r${m.revision}</span><strong>${exEsc(m.title)}</strong><span>${exEsc(m.subtitle)}</span><small>${m.tile_count} tiles · ${exEsc(m.language)} · ${exEsc(m.tags.join(' / '))}</small></button>`).join(''):'<div class="empty">No matching explanations.</div>'}
+function catalogPagination(list){return `<div class="tools"><button data-ex-page="prev" ${catalogOffset===0?'disabled':''}>Previous</button><span>${list.length?`${catalogOffset+1}–${catalogOffset+list.length}`:'No results on this page'}</span><button data-ex-page="next" ${list.length<catalogPageSize?'disabled':''}>Next</button></div>`}
+function catalogView(){return `<div class="ex-catalog"><div class="tools"><input id="ex-search" type="search" maxlength="200" value="${exAttr(catalogQuery)}" placeholder="Search document text, titles, tags…" aria-label="Search explanations"><button data-ex-follow="1">Follow agent display</button></div><div class="ex-catalog-grid" id="ex-catalog-results">${catalogRows(explainCatalog)}</div><div id="ex-catalog-pages">${catalogPagination(explainCatalog)}</div></div>`}
+async function loadCatalogPage(q,offset,epoch){
+  const list=await api('/api/explain/catalog?query='+encodeURIComponent(q)+'&offset='+offset);
+  if(epoch!==catalogSearchEpoch||page!=='catalog')return;
+  explainCatalog=list;catalogQuery=q;catalogOffset=offset;
+  const results=document.getElementById('ex-catalog-results'), pages=document.getElementById('ex-catalog-pages');
+  if(results)results.innerHTML=catalogRows(list);if(pages)pages.innerHTML=catalogPagination(list);
+}
+function searchCatalog(input){
+  clearTimeout(catalogSearchTimer);
+  const epoch=++catalogSearchEpoch,q=input.value;
+  catalogSearchTimer=setTimeout(async()=>{
+    try{await loadCatalogPage(q,0,epoch)}catch(e){if(epoch===catalogSearchEpoch&&document.getElementById('ex-search')===input)toast(e.message)}
+  },250);
+}
+async function followDisplay(){const epoch=++explainEpoch;const active=await api('/api/explain/active');if(epoch!==explainEpoch)return;explainFollow=true;explainRecord=active.explanation;explainDisplay=active.display;explainPollFailed=false;await enterPage('dashboard')}
+function renderUpdatedSheet(){
+  const active=document.activeElement;
+  const key=active?.matches('.ex-controls button')?Object.keys(active.dataset)[0]:null;
+  const sheet=document.getElementById('explain-sheet');
+  if(sheet)sheet.outerHTML=explainSheet(explainRecord,explainFollow);else renderView();
+  if(key)document.querySelectorAll('.ex-controls button').forEach(button=>{
+    if(Object.hasOwn(button.dataset,key))button.focus({preventScroll:true});
+  });
+}
+async function pollExplain(){
+  if(explainPollBusy||!session?.user||page!=='dashboard'||!explainFollow||document.hidden)return;
+  const epoch=explainEpoch; explainPollBusy=true;
+  try{
+    const marker=await api('/api/explain/display');
+    if(epoch!==explainEpoch||page!=='dashboard'||!explainFollow)return;
+    if(marker.id!==(explainRecord?.document.id??null)||marker.revision!==(explainRecord?.revision??null)||marker.display_revision!==explainDisplay?.display_revision){
+      const active=await api('/api/explain/active');
+      if(epoch!==explainEpoch||page!=='dashboard'||!explainFollow)return;
+      explainRecord=active.explanation;explainDisplay=active.display;explainPollFailed=false;renderUpdatedSheet();
+    }
+    explainPollFailed=false;
+  }catch(e){explainPollFailed=true}finally{explainPollBusy=false;const el=document.getElementById('ex-connection');if(el)el.textContent=explainPollFailed?'Display sync unavailable · retrying':explainFollow?'Following shared display':'Local preview'}
+}
+Object.assign(NEON_UI,{
+  nav: role=>role==='admin'?['dashboard','catalog','audit']:['dashboard','catalog'],
+  onLoad(){explainEpoch++;explainCatalog=state.catalog||[];explainDisplay=state.display;if(explainFollow||!explainRecord)explainRecord=state.explanation},
+  views:()=>({dashboard:()=>explainSheet(explainRecord,explainFollow),catalog:catalogView}),
+  breadcrumb: p=>p==='dashboard'?'VISUAL REFERENCE':p==='catalog'?'KNOWLEDGE CATALOG':'SYSTEM',
+  async enter(p){
+    const epoch=++catalogSearchEpoch;clearTimeout(catalogSearchTimer);explainEpoch++;
+    if(p!=='dashboard')document.body.classList.remove('ex-focus');
+    if(p==='catalog'){
+      await loadCatalogPage('',0,epoch);
+    }
+  },
+  bind(p){if(p==='dashboard')exChatMount();if(p==='catalog')document.getElementById('ex-search')?.addEventListener('input',e=>searchCatalog(e.target))},
+  async action(d){
+    if(d.exChat){exChatToggle(!exChatOpen);return}
+    if(Object.hasOwn(d,'exChatHistory')){exChatHistoryToggle(!exChatHistoryOpen);return}
+    if(Object.hasOwn(d,'exChatHistoryClose')){exChatCloseHistory();return}
+    if(Object.hasOwn(d,'exChatClose')){exChatToggle(false);return}
+    if(Object.hasOwn(d,'exChatClear')){exChatClear();return}
+    if(d.exPage){clearTimeout(catalogSearchTimer);const epoch=++catalogSearchEpoch;const q=document.getElementById('ex-search')?.value??catalogQuery;const offset=q===catalogQuery?Math.max(0,catalogOffset+(d.exPage==='next'?catalogPageSize:-catalogPageSize)):0;await loadCatalogPage(q,offset,epoch);return}
+    if(d.exOpen){const epoch=++explainEpoch;const record=await api('/api/explain/document?id='+encodeURIComponent(d.exOpen));if(epoch!==explainEpoch)return;explainRecord=record;explainFollow=false;await enterPage('dashboard')}
+    if(d.exFollow){if(page==='dashboard'&&explainFollow){explainEpoch++;explainFollow=false;renderView()}else await followDisplay()}
+    if(d.exFocus){document.body.classList.toggle('ex-focus');renderView()}
+  }
+});
+setInterval(pollExplain,2000);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('ex-focus')){document.body.classList.remove('ex-focus');if(page==='dashboard')renderView()}});

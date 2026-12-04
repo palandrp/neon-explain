@@ -1,0 +1,11 @@
+.PHONY: start agent test core-test
+start:
+	./scripts/start.sh
+agent:
+	./scripts/start.sh --agent
+test:
+	python3 -m unittest discover -s tests -v
+	@command -v node >/dev/null && node --check static/renderer.js && node --check static/chat.js && node --check static/app.js && node --check static/ui-config.js || test -z "$$(command -v node)"
+core-test:
+	./scripts/fetch-core.sh
+	PYTHONPATH=core:. NEON_PRODUCT=neon_explain.product python3 -m unittest discover -s tests -v

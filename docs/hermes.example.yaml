@@ -1,0 +1,7 @@
+# Merge into existing Hermes config.yaml; do not replace unrelated servers.
+mcp_servers:
+  neon_explain:
+    url: "http://neon-explain-mcp:8090/mcp"
+    skip_preflight: true
+    headers:
+      Authorization: "Bearer ${NEON_EXPLAIN_MCP_TOKEN}"

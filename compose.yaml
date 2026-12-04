@@ -1,0 +1,65 @@
+name: neon-explain
+services:
+  app:
+    extends:
+      file: core/deploy/compose.yaml
+      service: app
+    image: neon-explain:0.1.9
+    build:
+      args:
+        PRODUCT_PACKAGE: neon_explain
+    environment:
+      NEON_PRODUCT: neon_explain.product
+    networks: [default, chat]
+  tailscale:
+    extends:
+      file: core/deploy/compose.yaml
+      service: tailscale
+  mcp:
+    image: neon-explain:0.1.9
+    pull_policy: never
+    profiles: [agent]
+    command: [python, -m, neon_explain.mcp_server]
+    environment:
+      NEON_PRODUCT: neon_explain.product
+      DATA_DIR: /data
+      MCP_PORT: '8090'
+    env_file:
+      - path: ${NEON_ROOT:-${PWD}}/private/mcp.env
+        required: true
+    depends_on:
+      app:
+        condition: service_healthy
+    volumes:
+      - app_data:/data
+    networks:
+      agent:
+        aliases: [neon-explain-mcp]
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    init: true
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, python, -c, "import json,os,urllib.request; r=urllib.request.Request('http://127.0.0.1:8090/mcp',data=b'{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"get_display\",\"arguments\":{}}}',headers={'Content-Type':'application/json','Authorization':'Bearer '+os.environ['NEON_EXPLAIN_MCP_TOKEN'],'Accept':'application/json, text/event-stream','MCP-Protocol-Version':'2025-11-25'}); d=json.load(urllib.request.urlopen(r,timeout=3)); assert d['result']['isError'] is False"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    logging:
+      driver: json-file
+      options:
+        max-size: '5m'
+        max-file: '3'
+networks:
+  chat:
+    name: neon-explain-chat
+    internal: true
+  agent:
+    name: neon-explain-agent
+    internal: true
+volumes:
+  app_data:
+  tailscale_state:

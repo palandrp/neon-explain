@@ -1,0 +1,168 @@
+import json, os, sys
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+root=Path(__file__).resolve().parents[1];sys.path.insert(0,str(root))
+FIXTURES={d["id"]:d for d in (json.loads(p.read_text()) for p in (root/"catalog").glob("*.json"))}
+SEED=FIXTURES["devops-approach"]
+from neon_explain.schema import validate
+# Browser harness mimics the documented Core extension globals. Not an integration test of Core.
+base='''<style>:root{color-scheme:dark;--bg:#090c14;--panel:#101622;--panel2:#151d2a;--line:#273447;--text:#e6edf8;--muted:#90a2b9;--cyan:#43f2db;--pink:#ff63bf;--red:#ff7790;--amber:#ffcb77;--blue:#83adff;font-family:Inter,ui-sans-serif,system-ui,sans-serif;font-size:14px}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 75% 0,#162034 0,transparent 46%),var(--bg);color:var(--text)}button{cursor:pointer;border:1px solid var(--line);border-radius:7px;background:var(--panel2);padding:8px 12px;color:var(--text);font:inherit}h1,h2,h3,p{margin:0}.shell{display:grid;grid-template-columns:214px minmax(0,1fr);min-height:100vh}.side{position:sticky;top:0;height:100vh;background:#0a0f19;border-right:1px solid var(--line);padding:22px 15px;display:flex;flex-direction:column;gap:22px}.main{padding:25px 40px;min-width:0}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:22px}.brand{font-size:17px;font-weight:800;letter-spacing:1px}.brand span{color:var(--pink)}.eyebrow{font-size:11px;letter-spacing:2px;color:var(--cyan)}.nav{display:grid;gap:4px}.nav button{border:0;text-align:left;background:none;color:var(--muted);padding:11px 12px}.nav button.active{color:var(--cyan);background:#14312f;border-left:2px solid var(--cyan)}.sidefoot{margin-top:auto;display:grid;gap:8px}@media(max-width:760px){.shell{display:block}.side{position:relative;height:auto}}</style>'''
+core='''const NEON_UI={guide:{pages:{}}};const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const attr=esc;let session={user:{role:'admin'}},page='dashboard',state={display:{id:'devops-approach',revision:1,display_revision:1},catalog:[],explanation:RECORD};let api=async path=>{if(path.includes('/active'))return {display:state.display,explanation:state.explanation};if(path.includes('display'))return state.display;if(path.includes('document'))return state.explanation;if(path.includes('catalog')){window.lastCatalogQuery=path;return state.catalog}};function toast(message){throw Error(message)}function renderView(){document.querySelector('#view').innerHTML='<div class=guide-context>Core guide</div>'+NEON_UI.views()[page]();NEON_UI.bind(page)}async function enterPage(p){page=p;await NEON_UI.enter(p);renderView()}document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.nav)await enterPage(b.dataset.nav);else await NEON_UI.action(b.dataset,b)});'''.replace('RECORD',json.dumps({'document':SEED,'revision':1},ensure_ascii=False))
+html='<!doctype html><meta charset=utf-8>'+base+'<style>'+ (root/'static/explain.css').read_text()+'</style><body><div class=shell><aside class=side><div class=brand>NEON <span>//</span> EXPLAIN</div><div class=eyebrow>EXPLANATIONS</div><nav class=nav><button class=active>01 Explain</button><button data-nav=catalog>02 Catalog</button><button>03 Audit trail</button><button>04 Access control</button></nav><div class=sidefoot><small>Local account · admin</small><button>Sign out</button><small>v0.1.9 / Core v0.1.3</small></div></aside><main class=main><header class=top><div><div class=eyebrow>VISUAL REFERENCE</div><h1>Explain</h1></div><button>↻ Refresh</button></header><div id=view></div></main></div><script>'+core+'\n'+(root/'static/ui-config.js').read_text()+'\n'+(root/'static/renderer.js').read_text()+'\n'+(root/'static/chat.js').read_text()+'\n'+(root/'static/app.js').read_text()+'\nNEON_UI.onLoad();renderView();</script>'
+# Exercise the same renderer with an unrelated, deliberately narrow document.
+item = dict(label='Queue', body='x'*120, tone='cyan')
+base_tile = dict(title='Generic component', span=2, tone='cyan')
+fixture = dict(schema_version=1, id='queue-demo', title='Queue semantics', subtitle='Independent renderer fixture', language='en', tags=['queue'], sources=[], tiles=[
+    dict(base_tile, id='facts', type='list', items=[item]),
+    dict(base_tile, id='matrix', type='table', headers=['Key','Value'], rows=[['identifier','x'*240]]),
+    dict(base_tile, id='stages', type='flow', items=[item]*7),
+    dict(base_tile, id='states', type='levels', items=[item]*6),
+    dict(base_tile, id='links', type='graph', nodes=[
+        dict(id='a',lines=['Producer'],x=10,y=80,w=120,h=50,tone='blue'),
+        dict(id='b',lines=['Consumer'],x=420,y=80,w=120,h=50,tone='pink')],
+        edges=[{'from':'a','to':'b'},{'from':'b','to':'a'}],caption='Bidirectional control')])
+validate(fixture)
+
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium'),args=['--no-sandbox'])
+    pg=b.new_page(viewport={'width':1920,'height':1080},device_scale_factor=1)
+    errors=[];pg.on('pageerror',lambda e:errors.append(str(e)))
+    pg.set_content(html);pg.wait_for_selector('.ex-tile')
+    assert pg.locator('.ex-tile').count()==14
+    assert not pg.locator('.guide-context').is_visible()
+    assert pg.locator('#ex-connection').text_content()=='Following shared display'
+    def fits():
+        rect=pg.locator('#explain-sheet').bounding_box()
+        return rect['y']+rect['height']<=1080
+    assert fits();print('DevOps desktop fit')
+    pg.get_by_text('Focus view',exact=True).click();assert fits()
+    pg.keyboard.press('Escape');assert not pg.locator('body').evaluate("e=>e.classList.contains('ex-focus')")
+    pg.evaluate("state.explanation.document.title='<img src=x onerror=alert(1)>';NEON_UI.onLoad();renderView()")
+    assert pg.locator('#explain-sheet img').count()==0
+    pg.set_viewport_size({'width':390,'height':844})
+    assert pg.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    pg.set_viewport_size({'width':1920,'height':1080})
+    pg.get_by_role('button',name='Focus view').focus()
+    pg.evaluate("state.display={id:'new-sheet',revision:2,display_revision:1};state.explanation={revision:2,document:{...state.explanation.document,id:'new-sheet',title:'New active sheet'}};pollExplain()")
+    pg.get_by_role('heading',name='New active sheet').wait_for()
+    assert pg.evaluate("document.activeElement.dataset.exFocus==='1'")
+    pg.get_by_role('button',name='Catalog ↗').click();pg.locator('#ex-search').fill('tile topic')
+    pg.wait_for_function("window.lastCatalogQuery.includes('query=tile%20topic')")
+    pg.get_by_role('button',name='Follow agent display').click();pg.get_by_role('heading',name='New active sheet').wait_for()
+    # Delay the preview fetch, navigate away, then release its stale response.
+    pg.evaluate("""async()=>{
+      const original=api;let release;
+      api=path=>path.includes('/document')?new Promise(resolve=>release=()=>resolve(state.explanation)):original(path);
+      await enterPage('catalog');
+      const pending=NEON_UI.action({exOpen:'new-sheet'});
+      await enterPage('dashboard');release();await pending;api=original;
+      if(!explainFollow)throw Error('Stale preview changed the display mode');
+    }""")
+    pg.evaluate("""doc=>{state.display={id:doc.id,revision:3,display_revision:2};state.explanation={document:doc,revision:3};NEON_UI.onLoad();renderView()}""",fixture)
+    assert pg.locator('.ex-tile').count()==5
+    assert pg.locator('.ex-type-flow .ex-flow').evaluate("e=>getComputedStyle(e).display==='grid'")
+    assert pg.locator('.ex-graph-scroll').evaluate('e=>e.scrollWidth>e.clientWidth')
+    paths=pg.locator('.ex-edge').evaluate_all("els=>els.map(e=>e.getAttribute('d'))")
+    assert len(paths)==2 and all(' Q' in path for path in paths) and paths[0]!=paths[1]
+    assert 'Producer → Consumer' in pg.locator('svg desc').text_content()
+    for width in (1920,1024,390,320):
+        pg.set_viewport_size({'width':width,'height':1080})
+        assert pg.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
+    # The chat panel remains mounted, with draft and history intact, while the agent switches sheets.
+    pg.set_viewport_size({'width':1920,'height':1080})
+    pg.evaluate("state.chat_enabled=true;renderView()")
+    def geometry():
+        return pg.locator('#explain-sheet, .ex-tile').evaluate_all("els=>els.map(e=>{const r=e.getBoundingClientRect();return [r.x,r.y,r.width,r.height]})")
+    for width in (1920,1440,1024,390,320):
+        pg.set_viewport_size({'width':width,'height':1080})
+        before=geometry()
+        pg.get_by_role('button',name='Agent chat').click()
+        assert geometry()==before, ('composer reflow',width)
+        assert pg.locator('.ex-chat-bar').bounding_box()['height']==40
+        assert not pg.locator('.ex-chat-history').is_visible()
+        pg.get_by_role('button',name='Chat history').click()
+        assert pg.locator('.ex-chat-history').is_visible()
+        assert geometry()==before, ('history reflow',width)
+        assert pg.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
+        pg.keyboard.press('Escape')
+        assert not pg.locator('.ex-chat-history').is_visible()
+        pg.get_by_role('button',name='Close chat').click()
+        assert geometry()==before
+    pg.set_viewport_size({'width':1920,'height':1080})
+    pg.get_by_role('button',name='Focus view',exact=True).click()
+    before=geometry()
+    pg.get_by_role('button',name='Agent chat').click()
+    assert geometry()==before
+    pg.get_by_role('button',name='Chat history').click()
+    assert geometry()==before
+    pg.keyboard.press('Escape')
+    assert pg.locator('body').evaluate("e=>e.classList.contains('ex-focus')")
+    pg.get_by_role('button',name='Close chat').click()
+    pg.get_by_role('button',name='Exit focus').click()
+    pg.get_by_role('button',name='Agent chat').click()
+    pg.locator('#ex-chat-input').fill('Rearrange the sheet')
+    pg.evaluate("""()=>{const original=api;api=async(path,body)=>{
+      if(path==='/api/explain/chat'){window.sentChat=body;return new Promise(resolve=>window.finishChat=resolve)}
+      return original(path,body)}}""")
+    pg.locator('#ex-chat-input').press('Enter')
+    pg.wait_for_function('window.sentChat?.messages[0].content==="Rearrange the sheet"')
+    pg.evaluate("""doc=>{state.display={id:doc.id,revision:4,display_revision:3};state.explanation={document:doc,revision:4};pollExplain()}""",SEED)
+    pg.get_by_role('heading',name=SEED['title'],exact=True).wait_for()
+    assert pg.locator('.ex-tile').count()==14
+    assert pg.locator('.ex-chat-panel').is_visible()
+    assert not pg.locator('.ex-chat-history').is_visible()
+    assert pg.locator('.ex-chat-status').text_content()=='Working…'
+    pg.get_by_role('button',name='Chat history').click()
+    assert pg.locator('.ex-chat-log').get_by_text('Rearrange the sheet').is_visible()
+    pg.evaluate("window.finishChat({reply:'<img src=x onerror=alert(1)> Done'})")
+    pg.locator('.ex-chat-log').get_by_text('<img src=x onerror=alert(1)> Done').wait_for()
+    assert pg.locator('.ex-chat-log img').count()==0
+    assert pg.locator('.ex-chat-status').text_content()=='Reply ready'
+    pg.get_by_role('button',name='Close history').click()
+    assert not pg.locator('.ex-chat-history').is_visible()
+    pg.locator('#ex-chat-input').fill('Keep this draft')
+    pg.evaluate("""()=>{state.display={...state.display,revision:5};state.explanation={revision:5,document:{...state.explanation.document,tiles:[...state.explanation.document.tiles].reverse()}};pollExplain()}""")
+    pg.wait_for_function("document.querySelector('.ex-kicker').textContent.includes('r5')")
+    assert pg.locator('#ex-chat-input').input_value()=='Keep this draft'
+    assert pg.locator('.ex-tile').first.locator('h2').text_content()==SEED['tiles'][-1]['title']
+    # Switch sheets during an outstanding chat request.
+    sre=FIXTURES['sre-approach']
+    pg.locator('#ex-chat-input').fill('Explain SRE')
+    pg.locator('#ex-chat-input').press('Enter')
+    pg.wait_for_function("window.sentChat.messages.at(-1).content==='Explain SRE'")
+    pg.evaluate("""doc=>{state.display={id:doc.id,revision:1,display_revision:4};state.explanation={document:doc,revision:1};pollExplain()}""",sre)
+    pg.get_by_role('heading',name=sre['title'],exact=True).wait_for()
+    assert pg.locator('.ex-tile').count()==15
+    assert pg.locator('.ex-chat-status').text_content()=='Working…'
+    assert fits(), 'SRE desktop sheet exceeds viewport height'
+    pg.set_viewport_size({'width':390,'height':844})
+    assert pg.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    pg.set_viewport_size({'width':1920,'height':1080})
+    print('SRE desktop fit and mobile width')
+    pg.evaluate("window.finishChat({reply:'SRE selected'})")
+    pg.wait_for_function("document.querySelector('.ex-chat-status').textContent==='Reply ready'")
+    pg.evaluate("""doc=>{state.display={id:doc.id,revision:1,display_revision:5};state.explanation={document:doc,revision:1};pollExplain()}""",SEED)
+    pg.get_by_role('heading',name=SEED['title'],exact=True).wait_for()
+    assert pg.locator('.ex-tile').count()==14
+    assert pg.locator('.ex-chat-panel').is_visible()
+    print('DevOps → SRE → DevOps (imported sheets), chat preserved')
+    pg.set_viewport_size({'width':320,'height':844});assert pg.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    pg.evaluate("state.display={id:null,revision:null,display_revision:6};state.explanation=null;pollExplain()")
+    pg.get_by_role('heading',name='No explanation selected').wait_for()
+    assert pg.locator('.ex-chat-panel').is_visible()
+    pg.evaluate("doc=>{state.display={id:doc.id,revision:1,display_revision:7};state.explanation={document:doc,revision:1};pollExplain()}",SEED)
+    pg.get_by_role('heading',name=SEED['title'],exact=True).wait_for()
+    pg.get_by_role('button',name='Close chat').click()
+    print('Overlay geometry, history, live sheet switch, tile reordering and chat continuity passed')
+    pg.get_by_role('button',name='Catalog ↗').click()
+    pg.evaluate("explainCatalog=[{id:'long-id',title:'X'.repeat(120),subtitle:'Y'.repeat(280),tags:['Z'.repeat(48)],language:'en',revision:1,tile_count:1}];renderView()")
+    assert pg.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    # A configured fresh session shows the composer without opening the transcript.
+    fresh=b.new_page(viewport={'width':1920,'height':1080})
+    fresh.on('pageerror',lambda e:errors.append(str(e)))
+    fresh.set_content(html.replace('state={display:', 'state={chat_enabled:true,display:'))
+    assert fresh.locator('.ex-chat-bar').is_visible()
+    assert not fresh.locator('.ex-chat-history').is_visible()
+    fresh.close()
+    print('Generic renderer, narrow tiles, reciprocal edges, focus, catalog and mobile passed; page errors:',errors)
+    assert not errors;b.close()

@@ -4,7 +4,7 @@ Local-first catalog and renderer for declarative visual explanations. External a
 
 | Interface | Version |
 | --- | --- |
-| Product | 0.1.9 |
+| Product | 0.1.10 |
 | Core | 0.1.3 (commit in `CORE_COMMIT`), API 1 |
 | Explanation DSL | 1 |
 | Database schema | 2 |
@@ -267,7 +267,19 @@ CORE_COMMIT      Core dependency pin
 compose.yaml     App, MCP and publication sidecar
 ```
 
-`./scripts/fetch-core.sh` checks out the exact Core commit; mismatched or dirty checkouts are rejected. To track Core as a Git submodule, attach `https://github.com/palandrp/neon-core.git` at `core/` and stage the commit specified in `CORE_COMMIT`.
+Git repositories track Core as a submodule at `core/`. Source archives contain no gitlink; `./scripts/fetch-core.sh` fetches the revision in `CORE_COMMIT`. Both modes reject mismatched or dirty Core checkouts.
+
+To register Core when importing the source archive into a Git repository, run from the repository root:
+
+```sh
+./scripts/fetch-core.sh
+git submodule add --force https://github.com/palandrp/neon-core.git core
+git add .gitmodules
+git add -f core
+git ls-files --stage core
+```
+
+Commit `.gitmodules` and the `160000` gitlink together with `CORE_COMMIT`. On subsequent clones, `./scripts/start.sh` initializes the submodule automatically. To update Core, review and test the new revision, then stage the gitlink and matching `CORE_COMMIT` together.
 
 The browser adapter requires Core authentication; chat also requires CSRF and the local admin role. The catalog validates all documents and uses parameterized SQL and revision checks. Audit records contain operation metadata; revision rows retain document content.
 

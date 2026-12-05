@@ -126,3 +126,32 @@ esac
         self.assertIn('docker compose up -d --no-build --wait --wait-timeout 120 app',self.calls())
         self.assertNotIn('stop mcp',self.calls())
         self.assertNotIn(' --wait --wait-timeout 120 mcp',self.calls())
+
+    def test_update_requires_initialized_settings(self):
+        result=self.run_script('update.sh')
+        self.assertNotEqual(result.returncode,0)
+        self.assertIn('Deployment is not initialized',result.stderr)
+        self.assertEqual(self.calls(),'')
+
+    def test_update_preserves_mcp_state(self):
+        (self.root/'private').mkdir()
+        (self.root/'private/settings.env').write_text('LOCAL_URL=http://localhost:8096\n')
+        for mcp_id in ('','mcp123'):
+            with self.subTest(mcp_id=mcp_id):
+                self.log.unlink(missing_ok=True)
+                result=self.run_script('update.sh',MCP_ID=mcp_id)
+                self.assertEqual(result.returncode,0,result.stderr)
+                calls=self.calls()
+                self.assertIn('docker compose build app',calls)
+                self.assertIn('docker compose up -d --no-build --wait --wait-timeout 120 app',calls)
+                self.assertEqual(' --wait --wait-timeout 120 mcp' in calls,bool(mcp_id))
+                self.assertEqual('stop mcp' in calls,bool(mcp_id))
+                self.assertNotIn('git pull',calls)
+        self.assertEqual((self.root/'private/settings.env').read_text(),'LOCAL_URL=http://localhost:8096\n')
+
+    def test_update_can_enable_mcp_explicitly(self):
+        (self.root/'private').mkdir()
+        (self.root/'private/settings.env').touch()
+        result=self.run_script('update.sh','--agent')
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertIn(' --wait --wait-timeout 120 mcp',self.calls())

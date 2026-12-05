@@ -131,7 +131,7 @@ For an existing running Hermes Agent Platform container:
 
 The adapter discovers the `hermes-agent-platform` Compose service `hermes` or uses the specified container. It attaches the private MCP and chat networks, verifies MCP tool discovery from the container, merges the `neon_explain` server into the mounted `config.yaml`, and sets the required gateway and MCP credentials in its `.env`. Existing API port and valid key are retained. Other YAML values are preserved; YAML formatting and comments may change when the server entry is updated. Explain's gateway settings are written to `private/settings.env`. Credentials are not printed.
 
-The adapter never starts, stops, builds or restarts either application or the external gateway. Apply the settings through the agent's own gateway controls (for Hermes, `hermes gateway run` if the gateway is not running) and `./scripts/start.sh --agent` for Explain. Attachments persist for the lifetime of the container; use the Compose network configuration above for recreation, with the actual container DNS name or a configured stable alias. Configuration and network attachment are not a distributed transaction; rerun the adapter after resolving errors. Use a dedicated agent instance: enabling the API binds it to all container networks.
+The adapter never starts, stops, builds or restarts either application or the external gateway. Apply the settings through the agent's own gateway controls (for Hermes, `hermes gateway run` if the gateway is not running) and `./scripts/update.sh` for an existing Explain deployment. Attachments persist for the lifetime of the container; use the Compose network configuration above for recreation, with the actual container DNS name or a configured stable alias. Configuration and network attachment are not a distributed transaction; rerun the adapter after resolving errors. Use a dedicated agent instance: enabling the API binds it to all container networks.
 
 For manual setup, merge [`docs/hermes.example.yaml`](docs/hermes.example.yaml) into the agent's configuration, set `NEON_EXPLAIN_MCP_TOKEN`, and enable its API server with `API_SERVER_ENABLED=true`, `API_SERVER_HOST=0.0.0.0`, `API_SERVER_PORT` and `API_SERVER_KEY`. Configure Explain's gateway as above with model `hermes-agent` and the same key.
 
@@ -222,7 +222,8 @@ Verify both outputs and retain the old image, volume or independently restorable
 
 | Command | Purpose |
 | --- | --- |
-| `./scripts/start.sh [--agent]` | Build and start; restart MCP if enabled or previously running |
+| `./scripts/start.sh [--agent]` | Initialize and start; restart MCP if enabled or previously running |
+| `./scripts/update.sh [--agent]` | Apply local sources to an initialized deployment using the same build and health checks |
 | `./scripts/mcp.sh {up,off,status,logs}` | Manage MCP without recreating the app; `up` requires a healthy matching app image |
 | `./scripts/agent.sh hermes-connect [container] [state-dir]` | Configure and connect an existing external agent |
 | `./scripts/mcp-smoke.sh` | Read-only MCP wire check |
@@ -230,6 +231,8 @@ Verify both outputs and retain the old image, volume or independently restorable
 | `./scripts/restore.sh BACKUP` | Confirm and restore a compatible database; stop publication and MCP |
 | `./scripts/publish.sh {init,on,off,status}` | Manage Tailscale publication |
 | `./scripts/configure-oauth.sh` | Configure Google OAuth for public access |
+
+Apply source changes before running `./scripts/update.sh`. It does not pull Git changes. A running MCP service is restarted automatically; use `--agent` to enable MCP if it is stopped. Publication remains off until explicitly enabled again.
 
 Run lifecycle commands sequentially. If the image build fails, running services are left untouched. If startup fails after publication and MCP have been stopped, inspect the application logs before restarting them. After restore, verify app health and data before starting MCP or publication. To rotate the MCP token, stop MCP, replace the secret in both private environments and restart MCP and the agent.
 

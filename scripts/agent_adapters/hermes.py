@@ -1,4 +1,4 @@
-"""Connect an existing Hermes container; never control either deployment."""
+"""Configure network and API access for a running Hermes container."""
 import argparse
 import json
 import os
@@ -105,7 +105,7 @@ def remote_config(state, token):
         result = json.load(response)
     if not {'get_explanation','show_explanation'} <= {t['name'] for t in result['result']['tools']}:
         raise ValueError('MCP endpoint does not expose Explain tools.')
-    # Preserve all other configuration entries; YAML formatting may change on first write.
+    # Preserve other YAML values; serialization may change comments and formatting.
     if servers.get('neon_explain') != entry:
         servers['neon_explain'] = entry
         private_write(config, yaml.safe_dump(data, sort_keys=False, allow_unicode=True))
@@ -169,8 +169,8 @@ def connect(root, container=None, state='/opt/data'):
         raise ValueError('Invalid gateway configuration returned by agent.')
     values = {prefix+'HOST':host, prefix+'PORT':str(result['port']), prefix+'MODEL':'hermes-agent', prefix+'KEY':result['key']}
     private_write(settings, update_env(old_settings,values))
-    print(f'Hermes connection configured: {host}. No services were started or stopped.')
-    print('Apply settings: reload/restart the Hermes gateway using its own controls; run scripts/start.sh --agent to apply Explain settings.')
+    print(f'Hermes connection configured: {host}.')
+    print('Reload the Hermes gateway configuration; run scripts/update.sh to apply Explain settings.')
     print('Network attachments are temporary; retain both networks in the external Compose project for container recreation.')
 
 

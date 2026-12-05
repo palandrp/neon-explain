@@ -36,7 +36,7 @@ function exChatSync(){
   exChatPanel.querySelector('input').disabled=!enabled||exChatBusy;
   exChatPanel.querySelector('[type=submit]').disabled=!enabled||exChatBusy;
   exChatPanel.querySelector('[data-ex-chat-clear]').disabled=exChatBusy;
-  if(!enabled)exChatStatus('Local Agent chat is not configured. See README.','Not configured');
+  if(!enabled)exChatStatus('Agent chat is unavailable. Check the gateway settings and local access mode.','Not configured');
   const toggle=document.querySelector('[data-ex-chat]');if(toggle)toggle.setAttribute('aria-expanded',String(exChatOpen));
 }
 function exChatMount(){

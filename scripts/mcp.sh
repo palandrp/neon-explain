@@ -13,7 +13,7 @@ case "${1:-status}" in
     version=$(python3 -c 'from neon_explain import __version__; print(__version__)')
     expected=$(docker image inspect --format '{{.Id}}' "neon-explain:$version")
     actual=$(docker inspect --format '{{.State.Health.Status}} {{.Image}}' "$app")
-    [[ "$actual" == "healthy $expected" ]] || { echo 'Application is unhealthy or uses another image. Run scripts/start.sh --agent.' >&2; exit 1; }
+    [[ "$actual" == "healthy $expected" ]] || { echo 'Application is unhealthy or uses another image. Check app health and run scripts/update.sh --agent.' >&2; exit 1; }
     # Never recreate the app (and invalidate its Tailscale network namespace) here.
     docker compose --profile agent up -d --no-deps --no-build --wait --wait-timeout 120 mcp
     ;;

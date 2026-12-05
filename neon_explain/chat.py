@@ -45,7 +45,7 @@ def gateway():
         model = os.getenv(PREFIX + 'MODEL', '')
         token = os.getenv(PREFIX + 'KEY', '')
     else:
-        # Compatibility for installations with the original gateway configuration.
+        # Fallback for legacy NEON_EXPLAIN_HERMES_KEY configuration.
         host, port, model = 'neon-explain-hermes', '8642', 'hermes-agent'
         token = os.getenv('NEON_EXPLAIN_HERMES_KEY', '')
     if not re.fullmatch(r'[A-Za-z0-9._~-]{32,256}', token):

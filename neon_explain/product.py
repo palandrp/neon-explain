@@ -14,7 +14,7 @@ ROLES = ('admin', 'viewer')
 TABLES = ('explanations', 'explain_display', 'explanation_revisions')
 WRITE = {role: frozenset() for role in ROLES}  # Catalog writes require the independent MCP credential.
 READ = {'module_audit': frozenset({'admin'})}
-PERMISSIONS = [('View explanation catalog and active sheet', frozenset(ROLES)), ('Use configured local Agent chat', frozenset({'admin'}))]
+PERMISSIONS = [('View explanation catalog and active sheet', frozenset(ROLES)), ('Use configured local agent chat', frozenset({'admin'}))]
 DOMAIN_SCHEMA = '''
 CREATE TABLE IF NOT EXISTS explanations(fts_id INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, title TEXT NOT NULL, subtitle TEXT NOT NULL, language TEXT NOT NULL, tags TEXT NOT NULL CHECK(json_valid(tags)), rev INTEGER NOT NULL CHECK(rev>=1), tile_count INTEGER NOT NULL, archived INTEGER NOT NULL CHECK(archived IN (0,1)), updated TEXT NOT NULL, title_fold TEXT NOT NULL, subtitle_fold TEXT NOT NULL, tags_fold TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS explanation_status_id ON explanations(archived,id);

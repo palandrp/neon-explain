@@ -170,6 +170,27 @@ with sync_playwright() as p:
     pg.get_by_role('button',name='Catalog ↗').click()
     pg.evaluate("explainCatalog=[{id:'long-id',title:'X'.repeat(120),subtitle:'Y'.repeat(280),tags:['Z'.repeat(48)],language:'en',revision:1,tile_count:1}];renderView()")
     assert pg.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    # Localized documents and keyboard controls.
+    pg.set_viewport_size({'width':1920,'height':1080})
+    ru=FIXTURES['devops-approach--l10n--ru']
+    locales=[{'id':SEED['id'],'language':'en','revision':1,'stale':False},{'id':ru['id'],'language':'ru','revision':1,'stale':False}]
+    pg.evaluate("""([en,ru,locales])=>{state.explanation={document:en,revision:1,localizations:locales};state.display={id:en.id,revision:1,display_revision:8};explainFollow=true;explainRecord=state.explanation;explainDisplay=state.display;const original=api;api=(path,body)=>path.includes('/document?id=')?Promise.resolve({document:decodeURIComponent(path.split('=')[1])===ru.id?ru:en,revision:1,localizations:locales}):original(path,body);return enterPage('dashboard')}""",[SEED,ru,locales])
+    pg.locator('body').click(position={'x':2,'y':2})
+    pg.keyboard.press('f');assert pg.locator('body').evaluate("e=>e.classList.contains('ex-focus')")
+    pg.keyboard.press('f');assert not pg.locator('body').evaluate("e=>e.classList.contains('ex-focus')")
+    pg.keyboard.press('l');assert pg.locator('#ex-locale').evaluate('e=>e===document.activeElement')
+    pg.locator('#ex-locale').select_option(ru['id']);pg.wait_for_function("document.querySelector('#explain-sheet').lang==='ru'")
+    assert pg.locator('#ex-connection').text_content()=='Local preview'
+    assert pg.locator('.ex-tile').count()==14
+    pg.locator('#ex-locale').select_option(SEED['id']);pg.wait_for_function("document.querySelector('#explain-sheet').lang==='en'")
+    pg.locator('#ex-locale').blur();pg.keyboard.press('a');assert pg.locator('.ex-chat-panel').is_visible()
+    pg.locator('#ex-chat-input').press_sequentially('facl');assert pg.locator('#ex-chat-input').input_value()=='facl'
+    assert not pg.locator('body').evaluate("e=>e.classList.contains('ex-focus')")
+    pg.keyboard.press('Escape');assert not pg.locator('.ex-chat-panel').is_visible()
+    pg.keyboard.press('c');pg.locator('#ex-search').wait_for()
+    pg.keyboard.press('/');assert pg.locator('#ex-search').evaluate('e=>e===document.activeElement')
+    pg.locator('#ex-search').press_sequentially('facl');assert pg.locator('#ex-search').input_value()=='facl'
+    print('Locale switch and keyboard shortcuts passed')
     # A configured fresh session shows the composer without opening the transcript.
     fresh=b.new_page(viewport={'width':1920,'height':1080})
     fresh.on('pageerror',lambda e:errors.append(str(e)))

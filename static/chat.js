@@ -57,7 +57,7 @@ function exChatToggle(open){
 function exChatCloseHistory(){exChatHistoryToggle(false);exChatPanel.querySelector('[data-ex-chat-history]').focus()}
 // Escape dismisses the transcript before leaving presentation focus mode.
 document.addEventListener('keydown',e=>{
-  if(e.key!=='Escape'||page!=='dashboard'||!exChatPanel?.isConnected||!exChatOpen)return;
+  if(e.defaultPrevented||e.isComposing||document.querySelector('dialog[open]')||e.key!=='Escape'||page!=='dashboard'||!exChatPanel?.isConnected||!exChatOpen)return;
   if(exChatHistoryOpen){e.preventDefault();e.stopImmediatePropagation();exChatCloseHistory()}
   else if(exChatPanel.contains(document.activeElement)){e.preventDefault();e.stopImmediatePropagation();exChatToggle(false)}
 });

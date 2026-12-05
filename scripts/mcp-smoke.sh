@@ -28,6 +28,8 @@ for candidate in call('search_explanations',{'limit':3}):
     ident=candidate['id']
     record=call('get_explanation',{'id':ident})
     assert record['document']['id']==ident
+    assert record['source_id']==candidate['source_id']
+    assert any(l['id']==ident for l in record['localizations'])
     assert call('validate_explanation',{'document':record['document']})['valid'] is True
     assert call('list_revisions',{'id':ident,'limit':1})[0]['revision']==record['revision']
     print('Catalog entry:',ident,'revision',record['revision'])

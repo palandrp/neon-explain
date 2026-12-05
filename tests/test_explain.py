@@ -11,7 +11,7 @@ from neon_explain import catalog, product
 from neon_explain.schema import ValidationError, validate
 from neon_explain.mcp_server import Server, Tools, TOOL_SPECS
 from neon_explain.data_cli import import_document
-FIXTURES={d["id"]:d for d in (json.loads(p.read_text()) for p in (Path(__file__).resolve().parents[1]/"catalog").glob("*.json"))}
+FIXTURES={d["id"]:d for d in (json.loads(p.read_text()) for p in (Path(__file__).resolve().parents[1]/"catalog").glob("*.json") if not p.name.endswith(".ru.json"))}
 SEED=FIXTURES["devops-approach"]
 DEFAULT_ID=SEED["id"]
 
@@ -120,7 +120,7 @@ class StoreTests(unittest.TestCase):
             self.assertIsNone(catalog.active(c)['explanation'])
     def test_rank_read_and_switch_imported_sheets(self):
         for query, expected in [('SRE','sre-approach'),('DEVOPS','devops-approach'),
-                                ('site reliability engineering','sre-approach'),('надёжность','sre-approach'),
+                                ('site reliability engineering','sre-approach'),('reliability','sre-approach'),
                                 ('error budget','sre-approach')]:
             with self.subTest(query=query):
                 self.assertEqual(self.tools.search_explanations(query,1)[0]['id'],expected)
@@ -273,6 +273,15 @@ class StoreTests(unittest.TestCase):
         self.assertGreater(len(json.dumps(rpc('tools/call',{'name':'save_explanation','arguments':{'document':large,'expected_revision':None}})).encode()),256*1024)
         self.assertFalse(call('save_explanation',{'document':large,'expected_revision':None})['isError'])
         self.assertEqual(json.loads(call('get_explanation',{'id':'large-sheet'})['content'][0]['text'])['document'],large)
+
+        variant=json.loads((Path(__file__).resolve().parents[1]/'catalog/devops.ru.json').read_text())
+        root=json.loads(call('get_explanation',{'id':DEFAULT_ID})['content'][0]['text'])
+        variant['translation']['source_digest']=root['source_digest']
+        self.assertFalse(call('save_explanation',{'document':variant,'expected_revision':None})['isError'])
+        linked=json.loads(call('get_explanation',{'id':DEFAULT_ID})['content'][0]['text'])
+        self.assertEqual([v['language'] for v in linked['localizations']],['en','ru'])
+        self.assertFalse(call('show_explanation',{'id':variant['id'],'expected_revision':1})['isError'])
+        self.assertEqual(json.loads(call('get_display',{})['content'][0]['text'])['id'],variant['id'])
 
 
 if __name__=='__main__':unittest.main()

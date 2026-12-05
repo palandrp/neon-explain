@@ -1,0 +1,700 @@
+{
+  "schema_version": 1,
+  "id": "devops-approach--l10n--ru",
+  "title": "DevOps — культура, практики и инструменты",
+  "subtitle": "Интеграция разработки, эксплуатации и бизнеса для быстрой, надёжной и безопасной поставки ценности.",
+  "language": "ru",
+  "tags": [
+    "devops",
+    "ci/cd",
+    "gitops",
+    "sre",
+    "dora",
+    "engineering",
+    "delivery",
+    "девопс"
+  ],
+  "sources": [
+    "DevOps infographic (Russian-language reference; author not recorded).",
+    "https://dora.dev/guides/dora-metrics/"
+  ],
+  "tiles": [
+    {
+      "id": "definition",
+      "title": "Что такое DevOps?",
+      "span": 3,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Культура и подход",
+          "body": "Dev, Ops, безопасность и бизнес совместно отвечают за поставку ценности.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Практики и процессы",
+          "body": "Ускорение и повышение качества поставки ПО через автоматизацию.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Обратная связь",
+          "body": "Измеримость, совместная ответственность, непрерывное улучшение.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Истоки · 2009",
+          "body": "DevOpsDays, раннее развитие движения; широкое внедрение в 2010-х.",
+          "tone": "neutral"
+        }
+      ]
+    },
+    {
+      "id": "ideas",
+      "title": "Ключевые идеи",
+      "span": 2,
+      "tone": "pink",
+      "type": "list",
+      "items": [
+        {
+          "label": "Ценность",
+          "body": "Единая цель команд.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Automation",
+          "body": "Повторяемость.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Delivery",
+          "body": "Частые безопасные релизы.",
+          "tone": "cyan"
+        },
+        {
+          "label": "DevSecOps",
+          "body": "Безопасность встроена.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Measurement",
+          "body": "Измерение и улучшение.",
+          "tone": "cyan"
+        }
+      ]
+    },
+    {
+      "id": "lifecycle",
+      "title": "DevOps Lifecycle",
+      "span": 4,
+      "tone": "cyan",
+      "type": "graph",
+      "nodes": [
+        {
+          "id": "plan",
+          "lines": [
+            "Plan"
+          ],
+          "x": 16,
+          "y": 16,
+          "w": 120,
+          "h": 44,
+          "tone": "blue"
+        },
+        {
+          "id": "code",
+          "lines": [
+            "Code"
+          ],
+          "x": 164,
+          "y": 16,
+          "w": 120,
+          "h": 44,
+          "tone": "blue"
+        },
+        {
+          "id": "build",
+          "lines": [
+            "Build"
+          ],
+          "x": 312,
+          "y": 16,
+          "w": 120,
+          "h": 44,
+          "tone": "blue"
+        },
+        {
+          "id": "test",
+          "lines": [
+            "Test"
+          ],
+          "x": 460,
+          "y": 16,
+          "w": 120,
+          "h": 44,
+          "tone": "blue"
+        },
+        {
+          "id": "release",
+          "lines": [
+            "Release"
+          ],
+          "x": 460,
+          "y": 150,
+          "w": 120,
+          "h": 44,
+          "tone": "green"
+        },
+        {
+          "id": "deploy",
+          "lines": [
+            "Deploy"
+          ],
+          "x": 312,
+          "y": 150,
+          "w": 120,
+          "h": 44,
+          "tone": "green"
+        },
+        {
+          "id": "operate",
+          "lines": [
+            "Operate"
+          ],
+          "x": 164,
+          "y": 150,
+          "w": 120,
+          "h": 44,
+          "tone": "green"
+        },
+        {
+          "id": "monitor",
+          "lines": [
+            "Monitor"
+          ],
+          "x": 16,
+          "y": 150,
+          "w": 120,
+          "h": 44,
+          "tone": "green"
+        },
+        {
+          "id": "feedback",
+          "lines": [
+            "Feedback",
+            "Dev ↔ Ops"
+          ],
+          "x": 225,
+          "y": 83,
+          "w": 150,
+          "h": 50,
+          "tone": "pink"
+        }
+      ],
+      "edges": [
+        {
+          "from": "plan",
+          "to": "code"
+        },
+        {
+          "from": "code",
+          "to": "build"
+        },
+        {
+          "from": "build",
+          "to": "test"
+        },
+        {
+          "from": "test",
+          "to": "release"
+        },
+        {
+          "from": "release",
+          "to": "deploy"
+        },
+        {
+          "from": "deploy",
+          "to": "operate"
+        },
+        {
+          "from": "operate",
+          "to": "monitor"
+        },
+        {
+          "from": "monitor",
+          "to": "plan"
+        },
+        {
+          "from": "monitor",
+          "to": "feedback"
+        },
+        {
+          "from": "feedback",
+          "to": "plan"
+        }
+      ],
+      "caption": "CI → Continuous Delivery / Deployment · обратная связь возвращает наблюдения в планирование."
+    },
+    {
+      "id": "approaches",
+      "title": "DevOps / CI/CD / GitOps",
+      "span": 3,
+      "tone": "blue",
+      "type": "table",
+      "headers": [
+        "Подход",
+        "Суть и роль"
+      ],
+      "rows": [
+        [
+          "DevOps",
+          "Культура и практики сквозной поставки и эксплуатации."
+        ],
+        [
+          "CI/CD",
+          "Автоматизация интеграции, тестирования и доставки."
+        ],
+        [
+          "GitOps",
+          "Декларативное состояние в Git; reconciliation."
+        ],
+        [
+          "DevSecOps",
+          "Безопасность на всех этапах."
+        ],
+        [
+          "SRE",
+          "Инженерия надёжности: SLO, error budgets, toil."
+        ]
+      ]
+    },
+    {
+      "id": "calms",
+      "title": "Принципы · CALMS",
+      "span": 3,
+      "tone": "green",
+      "type": "list",
+      "items": [
+        {
+          "label": "C · Culture",
+          "body": "Сотрудничество и общая ответственность.",
+          "tone": "cyan"
+        },
+        {
+          "label": "A · Automation",
+          "body": "Устранение повторяющейся ручной работы.",
+          "tone": "blue"
+        },
+        {
+          "label": "L · Lean",
+          "body": "Меньше потерь, фокус на ценности.",
+          "tone": "amber"
+        },
+        {
+          "label": "M · Measurement",
+          "body": "Метрики, прозрачность, feedback.",
+          "tone": "green"
+        },
+        {
+          "label": "S · Sharing",
+          "body": "Обмен знаниями и инструментами.",
+          "tone": "pink"
+        }
+      ]
+    },
+    {
+      "id": "pipeline",
+      "title": "CI/CD · от коммита до production",
+      "span": 6,
+      "tone": "pink",
+      "type": "flow",
+      "items": [
+        {
+          "label": "01 · Code",
+          "body": "Git (GitLab / GitHub) · merge request · review · protected branches",
+          "tone": "red"
+        },
+        {
+          "label": "02 · CI",
+          "body": "Build · unit / integration tests · lint · SAST",
+          "tone": "blue"
+        },
+        {
+          "label": "03 · Scan",
+          "body": "SCA · container vulnerabilities · secret scan · policy checks",
+          "tone": "cyan"
+        },
+        {
+          "label": "04 · Package",
+          "body": "Docker image · immutable digest · SBOM · artifact registry",
+          "tone": "blue"
+        },
+        {
+          "label": "05 · CD",
+          "body": "Kubernetes deploy · rolling / canary / blue-green · approvals",
+          "tone": "pink"
+        },
+        {
+          "label": "06 · Verify",
+          "body": "Health checks · metrics / logs · SLO / alerting · rollback",
+          "tone": "green"
+        }
+      ]
+    },
+    {
+      "id": "dora",
+      "title": "DORA · delivery performance",
+      "span": 3,
+      "tone": "amber",
+      "type": "table",
+      "headers": [
+        "Метрика",
+        "Что измеряет"
+      ],
+      "rows": [
+        [
+          "Deployment frequency",
+          "Частота production deployments ↑"
+        ],
+        [
+          "Change lead time",
+          "Время от commit до production ↓"
+        ],
+        [
+          "Change fail rate",
+          "Доля deployments с вмешательством ↓"
+        ],
+        [
+          "Failed deployment recovery time",
+          "Время восстановления после неудачного deployment ↓"
+        ],
+        [
+          "Deployment rework rate",
+          "Доля незапланированных deployments из-за инцидентов ↓"
+        ]
+      ]
+    },
+    {
+      "id": "practices",
+      "title": "Практики DevOps",
+      "span": 3,
+      "tone": "blue",
+      "type": "list",
+      "items": [
+        {
+          "label": "IaC",
+          "body": "Terraform, Ansible · воспроизводимость.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Containers",
+          "body": "Docker · переносимый runtime.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Orchestration",
+          "body": "Kubernetes · desired state и масштабирование.",
+          "tone": "cyan"
+        },
+        {
+          "label": "GitOps",
+          "body": "Argo CD, Flux · reconciliation.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Security-as-Code",
+          "body": "Policy, SCA, image scanning.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Observability",
+          "body": "Metrics, logs, traces · OpenTelemetry.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Feature flags",
+          "body": "Разделение deploy и release.",
+          "tone": "cyan"
+        }
+      ]
+    },
+    {
+      "id": "architecture",
+      "title": "Архитектура · delivery & feedback",
+      "span": 6,
+      "tone": "cyan",
+      "type": "graph",
+      "nodes": [
+        {
+          "id": "dev",
+          "lines": [
+            "Dev",
+            "Git repository"
+          ],
+          "x": 8,
+          "y": 27,
+          "w": 120,
+          "h": 62,
+          "tone": "pink"
+        },
+        {
+          "id": "ci",
+          "lines": [
+            "CI/CD",
+            "Build & test"
+          ],
+          "x": 159,
+          "y": 27,
+          "w": 120,
+          "h": 62,
+          "tone": "blue"
+        },
+        {
+          "id": "registry",
+          "lines": [
+            "Registry",
+            "Images · SBOM"
+          ],
+          "x": 310,
+          "y": 27,
+          "w": 120,
+          "h": 62,
+          "tone": "blue"
+        },
+        {
+          "id": "runtime",
+          "lines": [
+            "Runtime",
+            "Kubernetes"
+          ],
+          "x": 466,
+          "y": 27,
+          "w": 126,
+          "h": 62,
+          "tone": "cyan"
+        },
+        {
+          "id": "iac",
+          "lines": [
+            "IaC / GitOps",
+            "Desired state"
+          ],
+          "x": 159,
+          "y": 155,
+          "w": 145,
+          "h": 50,
+          "tone": "pink"
+        },
+        {
+          "id": "ops",
+          "lines": [
+            "Ops / SRE",
+            "Telemetry · SLO"
+          ],
+          "x": 441,
+          "y": 155,
+          "w": 151,
+          "h": 50,
+          "tone": "green"
+        }
+      ],
+      "edges": [
+        {
+          "from": "dev",
+          "to": "ci"
+        },
+        {
+          "from": "ci",
+          "to": "registry"
+        },
+        {
+          "from": "registry",
+          "to": "runtime"
+        },
+        {
+          "from": "iac",
+          "to": "ci"
+        },
+        {
+          "from": "iac",
+          "to": "runtime"
+        },
+        {
+          "from": "runtime",
+          "to": "ops"
+        },
+        {
+          "from": "ops",
+          "to": "dev"
+        }
+      ],
+      "caption": "GitOps: изменение desired state → reconciliation; runtime telemetry → эксплуатация → backlog разработки."
+    },
+    {
+      "id": "tools",
+      "title": "Инструменты · экосистемы",
+      "span": 3,
+      "tone": "pink",
+      "type": "table",
+      "headers": [
+        "Слой",
+        "Примеры"
+      ],
+      "rows": [
+        [
+          "SCM / Code",
+          "GitLab · GitHub · Bitbucket"
+        ],
+        [
+          "CI/CD",
+          "Jenkins · GitLab CI · GitHub Actions"
+        ],
+        [
+          "IaC",
+          "Terraform · Ansible · Pulumi"
+        ],
+        [
+          "K8s / CD",
+          "Kubernetes · Argo CD · Flux"
+        ],
+        [
+          "Observability",
+          "Prometheus · Grafana · OpenTelemetry"
+        ],
+        [
+          "Security",
+          "Trivy · Snyk · OPA"
+        ]
+      ]
+    },
+    {
+      "id": "benefits",
+      "title": "Выигрыши для команд и бизнеса",
+      "span": 3,
+      "tone": "green",
+      "type": "list",
+      "items": [
+        {
+          "label": "Скорость",
+          "body": "Быстрая доставка и эксперименты.",
+          "tone": "green"
+        },
+        {
+          "label": "Стабильность",
+          "body": "Меньше рисков изменений.",
+          "tone": "green"
+        },
+        {
+          "label": "Восстановление",
+          "body": "Сокращение времени простоя.",
+          "tone": "green"
+        },
+        {
+          "label": "Предсказуемость",
+          "body": "Измеримый, повторяемый delivery.",
+          "tone": "green"
+        }
+      ]
+    },
+    {
+      "id": "antipatterns",
+      "title": "Анти-паттерны",
+      "span": 2,
+      "tone": "red",
+      "type": "list",
+      "items": [
+        {
+          "label": "Silos",
+          "body": "Dev и Ops разделены.",
+          "tone": "red"
+        },
+        {
+          "label": "Manual",
+          "body": "Ручные операции.",
+          "tone": "red"
+        },
+        {
+          "label": "No SLO",
+          "body": "Нет измеримых целей.",
+          "tone": "red"
+        },
+        {
+          "label": "Unsafe release",
+          "body": "Нет quality gates.",
+          "tone": "red"
+        },
+        {
+          "label": "Late security",
+          "body": "Проверки постфактум.",
+          "tone": "red"
+        }
+      ]
+    },
+    {
+      "id": "maturity",
+      "title": "Зрелость · пример модели",
+      "span": 4,
+      "tone": "blue",
+      "type": "levels",
+      "items": [
+        {
+          "label": "L0",
+          "body": "Ручные процессы, silos.",
+          "tone": "neutral"
+        },
+        {
+          "label": "L1",
+          "body": "CI, базовая автоматизация.",
+          "tone": "blue"
+        },
+        {
+          "label": "L2",
+          "body": "CD, IaC, мониторинг, SLO.",
+          "tone": "cyan"
+        },
+        {
+          "label": "L3",
+          "body": "GitOps, observability, security gates.",
+          "tone": "green"
+        },
+        {
+          "label": "L4",
+          "body": "Platform engineering, self-service, оптимизация.",
+          "tone": "pink"
+        }
+      ]
+    },
+    {
+      "id": "takeaways",
+      "title": "Цель и выводы",
+      "span": 3,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Time to Value",
+          "body": "Сократить путь от идеи до безопасного работающего сервиса.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Не набор инструментов",
+          "body": "Культура, люди, практики и ответственность.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Надёжность",
+          "body": "Скорость без потери безопасности и стабильности.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Непрерывный цикл",
+          "body": "Автоматизация, измерение, обратная связь и улучшение.",
+          "tone": "cyan"
+        }
+      ]
+    }
+  ],
+  "translation": {
+    "source_id": "devops-approach",
+    "source_digest": "b21b068442de5716589979739da05906018328d4449bff15f665ebfc010ca855"
+  }
+}

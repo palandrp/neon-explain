@@ -19,22 +19,62 @@ def import_document(c, document, audit, show=False):
             raise catalog.Conflict('ID already exists with different content or is archived; use revision-aware tools.')
         record=existing
     else:
-        record=catalog.save(c,document,None,audit)
+        record=catalog.save(c,document,None,audit,allow_stale=True)
     if show: catalog.show(c,document['id'],record['revision'],audit)
     return catalog.metadata(record)
 
+
+
+def import_localized_bundle(c, documents, audit, show=False):
+    """Import sources and translations atomically; promote only matching legacy content."""
+    from .schema import validate
+    documents=list(documents)
+    if not documents: raise ValidationError('Empty localization bundle.')
+    by_id={}
+    for d in documents:
+        validate(d)
+        if d['id'] in by_id: raise ValidationError('Duplicate document ID in bundle.')
+        by_id[d['id']]=d
+    sources=[d for d in documents if not d.get('translation')]
+    variants=[d for d in documents if d.get('translation')]
+    for d in sources:
+        try: old=catalog.get(c,d['id'])
+        except catalog.NotFound: old=None
+        if old and old['document']!=d:
+            if old['archived']: raise catalog.Conflict('Archived source: '+d['id'])
+            # Only promote a source when a supplied translation matches its content.
+            # Source attribution may differ between imported package releases.
+            def content(doc):
+                return {k:v for k,v in doc.items() if k not in ('id','translation','sources')}
+            matches=[v for v in variants if v['translation']['source_id']==d['id'] and
+                     v['language']==old['document']['language'] and content(v)==content(old['document'])]
+            if d['language']!='en' or old['document']['language']=='en' or not matches:
+                raise catalog.Conflict('Source has local edits or differs from bundle: '+d['id'])
+            # Preserve the former source including original attribution in its history.
+            catalog.save(c,d,old['revision'],audit)
+        else: import_document(c,d,audit)
+    for d in variants:
+        source=catalog.get(c,d['translation']['source_id'])
+        if d['translation']['source_digest']!=catalog.digest(source['document']):
+            raise catalog.Conflict('Translation does not match the source in bundle: '+d['id'])
+        import_document(c,d,audit)
+    if show:
+        first=sources[0] if sources else documents[0]
+        catalog.show(c,first['id'],catalog.get(c,first['id'])['revision'],audit)
+    return len(documents)
 
 def main():
     from neon_core import db
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--ndjson',action='store_true',help='Read one document per line.')
+    parser.add_argument('--localizations',action='store_true',help='Import a related bundle and promote matching non-English sources.')
     parser.add_argument('--show',action='store_true',help='Select the first imported document.')
     args=parser.parse_args()
     def decode(raw):
         if len(raw)>MAX_LINE: raise ValidationError('Import document too large.')
         return json.loads(raw.decode('utf-8'),object_pairs_hook=reject_duplicates,parse_constant=reject_constant)
     try:
-        if args.ndjson:
+        if args.ndjson or args.localizations:
             def documents():
                 while raw:=sys.stdin.buffer.readline(MAX_LINE+1):
                     if raw.strip(): yield decode(raw)
@@ -42,10 +82,14 @@ def main():
             def documents(): yield decode(sys.stdin.buffer.read(MAX_LINE+1))
         with db.transaction(write=True) as c:
             db.check_schema(c)
-            count=0
-            for document in documents():
-                import_document(c,document,lambda *a:db.audit(c,'cli:catalog',*a),args.show and count==0)
-                count+=1
+            audit=lambda *a:db.audit(c,'cli:catalog',*a)
+            if args.localizations:
+                count=import_localized_bundle(c,documents(),audit,args.show)
+            else:
+                count=0
+                for document in documents():
+                    import_document(c,document,audit,args.show and count==0)
+                    count+=1
         print(f'Imported or matched {count} documents.')
     except (ValueError,UnicodeError,RecursionError) as exc:
         raise SystemExit(f'Import rejected: {exc}') from None

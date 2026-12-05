@@ -1,7 +1,8 @@
 """Document storage, immutable revisions and indexed discovery."""
 import json
+import hashlib
 from datetime import datetime, timezone
-from .schema import SLUG, check, validate, ValidationError
+from .schema import DOC_ID, LOCALE_SEPARATOR, check, validate, ValidationError
 
 CATALOG_LIMIT = 100  # Maximum search page size.
 
@@ -18,7 +19,7 @@ def now():
 
 
 def get(c, ident, revision=None):
-    check(ident, SLUG, 'id')
+    check(ident, DOC_ID, 'id')
     if revision is not None and (type(revision) is not int or revision < 1):
         raise ValidationError('Invalid revision.')
     row = c.execute('SELECT r.document,r.rev,r.archived FROM explanation_revisions r JOIN explanations e ON e.id=r.id WHERE r.id=? AND r.rev=coalesce(?,e.rev)', (ident, revision)).fetchone()
@@ -26,9 +27,38 @@ def get(c, ident, revision=None):
     return {'document': json.loads(row[0]), 'revision': row[1], 'archived': bool(row[2])}
 
 
+def source_id(ident):
+    return ident.split(LOCALE_SEPARATOR,1)[0]
+
+
+def digest(document):
+    return hashlib.sha256(json.dumps(document,sort_keys=True,ensure_ascii=False,separators=(',',':')).encode()).hexdigest()
+
+
+def family_rows(c, ident):
+    root=source_id(ident); prefix=root+LOCALE_SEPARATOR
+    # B-tree range over the unique ID index; no catalog scan.
+    return c.execute('SELECT id,language,rev,archived FROM explanations WHERE id=? OR (id>=? AND id<?) ORDER BY id',
+                     (root,prefix,prefix[:-1]+'.')).fetchall()
+
+
+def describe(c, ident, revision=None):
+    record=get(c,ident,revision)
+    root=source_id(ident)
+    source=record if root==ident and revision is None else get(c,root)
+    fingerprint=digest(source['document'])
+    locales=[]
+    for row in family_rows(c,ident):
+        if row[3]: continue
+        link=None if row[0]==root else c.execute(
+            "SELECT json_extract(document,'$.translation.source_digest') FROM explanation_revisions WHERE id=? AND rev=?",(row[0],row[2])).fetchone()[0]
+        locales.append({'id':row[0],'language':row[1],'revision':row[2],'stale':row[0]!=root and link!=fingerprint})
+    return record | {'source_id':root,'source_digest':digest(record['document']) if ident==root else fingerprint,
+                     'localizations':locales}
+
 def metadata(record):
     d=record['document']
-    return {k:d[k] for k in ('id','title','subtitle','language','tags')} | {'revision':record['revision'],'tile_count':len(d['tiles']),'archived':record['archived']}
+    return {k:d[k] for k in ('id','title','subtitle','language','tags')} | {'revision':record['revision'],'tile_count':len(d['tiles']),'archived':record['archived'],'source_id':source_id(d['id'])}
 
 
 def _text(value):
@@ -44,7 +74,7 @@ def _page(limit, offset):
         raise ValidationError('Invalid page limit or offset.')
 
 
-def search(c, query='', limit=30, offset=0, include_archived=False):
+def search(c, query='', limit=30, offset=0, include_archived=False, *, grouped=False):
     _page(limit, offset)
     if type(include_archived) is not bool: raise ValidationError('Invalid archive filter.')
     if not isinstance(query,str) or len(query)>200 or any(0xD800<=ord(ch)<=0xDFFF or ord(ch)<32 for ch in query):
@@ -52,7 +82,9 @@ def search(c, query='', limit=30, offset=0, include_archived=False):
     phrase=' '.join(query.casefold().split()); tokens=phrase.split()
     cols='e.id,e.title,e.subtitle,e.language,e.tags,e.rev,e.tile_count,e.archived'
     if not tokens:
-        rows=c.execute(f'SELECT {cols} FROM explanations e WHERE '+('1' if include_archived else 'e.archived=0')+' ORDER BY e.id LIMIT ? OFFSET ?', (limit,offset))
+        filters=['1' if include_archived else 'e.archived=0']
+        if grouped: filters.append("instr(e.id,'--l10n--')=0")
+        rows=c.execute(f'SELECT {cols} FROM explanations e WHERE '+ ' AND '.join(filters)+' ORDER BY e.id LIMIT ? OFFSET ?', (limit,offset))
     else:
         # FTS5 trigram filters substrings of three or more Unicode characters.
         # Short terms use a bounded per-row text predicate, never parse JSON.
@@ -69,18 +101,29 @@ def search(c, query='', limit=30, offset=0, include_archived=False):
             rank+=' + CASE WHEN instr(e.title_fold,?)>0 THEN 20 WHEN instr(e.id,?)>0 THEN 12 WHEN instr(e.tags_fold,?)>0 THEN 8 WHEN instr(e.subtitle_fold,?)>0 THEN 4 ELSE 1 END'
             scores.extend([t]*4)
         rank+=')'
-        rows=c.execute(f'SELECT {cols}, {rank} AS score FROM explanation_fts f JOIN explanations e ON e.fts_id=f.rowid WHERE '+ ' AND '.join(filters)+' ORDER BY score DESC,e.id LIMIT ? OFFSET ?',(*scores,*params,limit,offset))
-    return [{'id':r[0],'title':r[1],'subtitle':r[2],'language':r[3],'tags':json.loads(r[4]),'revision':r[5],'tile_count':r[6],'archived':bool(r[7])} for r in rows]
+        matched='FROM explanation_fts f JOIN explanations e ON e.fts_id=f.rowid WHERE '+ ' AND '.join(filters)
+        if grouped:
+            root_expr="CASE WHEN instr(e.id,'--l10n--')>0 THEN substr(e.id,1,instr(e.id,'--l10n--')-1) ELSE e.id END"
+            sql=f'WITH matches AS (SELECT {root_expr} AS source_id,{rank} AS score {matched}), ranked AS (SELECT source_id,max(score) AS score FROM matches GROUP BY source_id) SELECT {cols} FROM ranked JOIN explanations e ON e.id=ranked.source_id ORDER BY ranked.score DESC,e.id LIMIT ? OFFSET ?'
+        else: sql=f'SELECT {cols}, {rank} AS score {matched} ORDER BY score DESC,e.id LIMIT ? OFFSET ?'
+        rows=c.execute(sql,(*scores,*params,limit,offset))
+    result=[{'id':r[0],'title':r[1],'subtitle':r[2],'language':r[3],'tags':json.loads(r[4]),'revision':r[5],'tile_count':r[6],'archived':bool(r[7]),'source_id':source_id(r[0])} for r in rows]
+    if grouped:
+        for entry in result:
+            entry['languages']=[r[1] for r in family_rows(c,entry['id']) if not r[3]]
+    return result
 
 
 def display(c):
     row=c.execute("SELECT d.explanation_id,e.rev,d.rev FROM explain_display d LEFT JOIN explanations e ON e.id=d.explanation_id WHERE d.id='active'").fetchone()
-    return {'id':row[0],'revision':row[1],'display_revision':row[2]} if row else {'id':None,'revision':None,'display_revision':0}
+    marker={'id':row[0],'revision':row[1],'display_revision':row[2]} if row else {'id':None,'revision':None,'display_revision':0}
+    marker['localization_revision']=[[r[0],r[2],r[3]] for r in family_rows(c,marker['id'])] if marker['id'] else []
+    return marker
 
 
 def active(c):
     marker=display(c)
-    return {'display':marker,'explanation':get(c,marker['id']) if marker['id'] else None}
+    return {'display':marker,'explanation':describe(c,marker['id']) if marker['id'] else None}
 
 
 def _write(c, document, old, archived, audit, action):
@@ -97,7 +140,7 @@ def _write(c, document, old, archived, audit, action):
     return new
 
 
-def save(c, document, expected_revision, audit):
+def save(c, document, expected_revision, audit, *, allow_stale=False):
     validate(document)
     if expected_revision is not None and (type(expected_revision) is not int or expected_revision<1): raise ValidationError('Invalid expected revision.')
     try: old=get(c,document['id'])
@@ -107,6 +150,18 @@ def save(c, document, expected_revision, audit):
     elif old['revision']!=expected_revision: raise Conflict('Revision changed. Read current explanation and retry.')
     elif old['archived']: raise Conflict('Restore archived explanation before editing.')
     if old and old['document']==document: return old
+    link=document.get('translation')
+    if link:
+        source=get(c,link['source_id'])
+        if source['archived'] or source['document'].get('translation'):
+            raise Conflict('Translation requires an active source document.')
+        if source['document']['language'].lower()==document['language'].lower():
+            raise ValidationError('Translation language must differ from source.')
+        if not allow_stale and link['source_digest']!=digest(source['document']):
+            raise Conflict('Source changed. Read its current document before translating.')
+    elif old and old['document']['language'].lower()!=document['language'].lower():
+        if any(r[0]!=document['id'] and not r[3] for r in family_rows(c,document['id'])):
+            raise Conflict('Cannot change the source language while translations exist.')
     return _write(c,document,old,False,audit,'update' if old else 'create')
 
 
@@ -139,7 +194,7 @@ def clear(c,audit): return _select(c,None,audit)
 
 
 def revisions(c,ident,limit=30,offset=0):
-    check(ident,SLUG,'id');_page(limit,offset)
+    check(ident,DOC_ID,'id');_page(limit,offset)
     if not c.execute('SELECT 1 FROM explanations WHERE id=?',(ident,)).fetchone(): raise NotFound('Explanation not found.')
     return [{'revision':r[0],'archived':bool(r[1]),'created':r[2]} for r in c.execute('SELECT rev,archived,created FROM explanation_revisions WHERE id=? ORDER BY rev DESC LIMIT ? OFFSET ?',(ident,limit,offset))]
 
@@ -148,6 +203,12 @@ def restore(c,ident,revision,expected_revision,audit):
     old=get(c,ident); target=get(c,ident,revision)
     if type(expected_revision) is not int or expected_revision!=old['revision']: raise Conflict('Revision changed.')
     if not old['archived'] and old['document']==target['document']: return old
+    if target['document'].get('translation'):
+        source=get(c,source_id(ident))
+        if source['archived']: raise Conflict('Restore the source before its translation.')
+        if source['document']['language'].lower()==target['document']['language'].lower(): raise Conflict('Translation language matches the current source.')
+    elif target['document']['language'].lower()!=old['document']['language'].lower() and any(r[0]!=ident and not r[3] for r in family_rows(c,ident)):
+        raise Conflict('Archive translations before restoring a different source language.')
     return _write(c,target['document'],old,False,audit,'restore')
 
 
@@ -155,5 +216,7 @@ def archive(c,ident,expected_revision,audit):
     old=get(c,ident)
     if type(expected_revision) is not int or expected_revision!=old['revision']: raise Conflict('Revision changed.')
     if old['archived']: return old
+    if ident==source_id(ident) and any(r[0]!=ident and not r[3] for r in family_rows(c,ident)):
+        raise Conflict('Archive translations before archiving their source.')
     if display(c)['id']==ident: clear(c,audit)
     return _write(c,old['document'],old,True,audit,'archive')

@@ -8,7 +8,7 @@ Linux or WSL2 with Git, Bash, Python 3 and Docker Engine/Desktop with Compose v2
 
 ```sh
 ./scripts/start.sh --agent
-./scripts/import.sh --show catalog/*.json
+./scripts/import.sh --localizations --show catalog/*.json
 ./scripts/mcp-smoke.sh
 ```
 
@@ -27,9 +27,21 @@ Sign in at `http://localhost:8096` (default) with the configured password (14–
 ## Workspace
 
 - **Explain** follows the shared display. The browser checks for changes every two seconds.
-- **Catalog** searches and previews documents without changing the shared display. **Following agent** resumes synchronization.
+- **Catalog** searches across languages and lists one entry per source, with its available locales. Previews do not change the shared display. **Following agent** resumes synchronization.
 - **Focus view** hides the Core shell; Escape exits. Typography scales with available viewport height. Dense sheets scroll; diagrams and tables may scroll within their tiles.
+- **Locale** selects a saved translation as a local preview without changing the shared display. Translations whose source changed are marked stale.
 - **Agent chat** opens the optional overlay. Enter sends a message; ≡ opens history; × closes it. Sending resumes shared-display mode. The draft and transcript survive sheet changes but not refresh or sign-out.
+
+| Key | Action |
+| --- | --- |
+| `F` | Toggle focus view |
+| `A` | Toggle agent chat (administrator) |
+| `C` | Open catalog |
+| `/` | Open or focus catalog search |
+| `L` | Focus the locale selector |
+| `Esc` | Close chat history, dismiss focused chat or leave focus view |
+
+Shortcuts do not intercept typing or modal dialogs.
 
 Authenticated users can read the catalog. Writes require MCP credentials or host import access. Chat requires a local administrator and a configured gateway.
 
@@ -60,7 +72,7 @@ MCP uses the application image and SQLite volume on an internal Docker network, 
 | --- | --- |
 | `get_schema` | DSL schema and semantic constraints |
 | `search_explanations` | Ranked full-text search; `limit`, `offset`, `include_archived` |
-| `get_explanation` | Full JSON document; optional `revision` |
+| `get_explanation` | Full JSON, source ID and digest, available localizations with stale flags; optional `revision` |
 | `validate_explanation` | Validate without writing |
 | `save_explanation` | Create or replace; `expected_revision` required (`null` for a new ID) |
 | `replace_tile` | Replace an existing tile by ID; current revision required |
@@ -71,7 +83,7 @@ MCP uses the application image and SQLite volume on an internal Docker network, 
 | `show_explanation` | Select a non-archived document; current revision required |
 | `clear_display` | Clear selection; retain catalog data |
 
-Search with short topic keywords and retrieve candidate documents before selecting. If none fits, retrieve the schema, validate a draft, save it and select its returned revision. Edit the `tiles` array to change layout. On a revision conflict, reread before retrying.
+Search with short topic keywords and retrieve candidate documents before selecting. Search results include `source_id` to group translations. Author sources in English; use the requested language, otherwise the language of the user message. Reuse a current saved localization before translating. If none fits, retrieve the schema, validate a draft, save it and select its returned revision. Edit the `tiles` array to change layout. On a revision conflict, reread before retrying.
 
 ### Chat gateway
 
@@ -173,6 +185,12 @@ The contract is defined in `neon_explain/schema.py` and exposed by `get_schema`.
 
 Documents contain 1–24 tiles with unique IDs and spans of 2–12 columns. Desktop, tablet and mobile grids use 12, 6 and 1 columns. Validation checks table dimensions, graph bounds, node overlap and edge references. Inspect dense graphs visually; automatic edge routing and exact glyph fit are not guaranteed. Content is plain text, not executable markup. Validation does not establish factual accuracy.
 
+### Localizations
+
+Each translation is a regular revisioned document. Its ID is `<source-id>--l10n--<lowercase-language>`, e.g. `tcp-basics--l10n--ru`. Set `language` to the target locale and add `translation: {"source_id":"tcp-basics","source_digest":"<digest from get_explanation>"}`. Keep the source unchanged; translate its text, preserving meaning and tile IDs. `source_digest` is SHA-256 of the source JSON serialized with sorted keys, UTF-8 and compact separators.
+
+`get_explanation` lists current, non-archived variants and flags those whose source digest no longer matches. Refresh stale translations using their current revision. Historical revisions remain readable. Archive variants before archiving their source.
+
 ## Data
 
 SQLite is the runtime source of truth. Files in `catalog/` are portable imports excluded from the runtime image. SQLite requires JSON functions and FTS5 with the trigram tokenizer.
@@ -188,13 +206,15 @@ Writes update revisions, metadata, FTS and audit in one transaction. Search matc
 
 ```sh
 ./scripts/import.sh FILE.json
-./scripts/import.sh --show catalog/*.json
+./scripts/import.sh --localizations --show catalog/*.json
 umask 077
 ./scripts/export-catalog.sh > private/catalog.ndjson
 ./scripts/import.sh --ndjson private/catalog.ndjson
 ```
 
 Import creates revision 1. Identical content is a no-op; conflicting or archived IDs require revision-aware MCP operations. Each file is atomic; `--show` selects the first imported document. No rebuild or restart is required. Archive excludes documents from normal search, not historical reads. Restore copies historical content into a new revision.
+
+Use `--localizations` for a bundle of related JSON files. It imports sources before translations in one transaction and promotes a matching legacy non-English source to the supplied English source while retaining its previous revision. A differing or locally edited source rejects the bundle; import or edit it separately through revision-aware operations. Repeating the same import is a no-op.
 
 NDJSON includes current non-archived documents only. Use a SQLite backup to preserve accounts, audit, archive state, revision history and display selection.
 

@@ -2,11 +2,12 @@
 set -euo pipefail
 show=0
 ndjson=0
+localizations=0
 while [[ ${1:-} == --* ]]; do
-  case "$1" in --show) show=1;; --ndjson) ndjson=1;; *) echo 'Usage: scripts/import.sh [--show] [--ndjson] FILE...' >&2; exit 2;; esac
+  case "$1" in --show) show=1;; --ndjson) ndjson=1;; --localizations) localizations=1;; *) echo 'Usage: scripts/import.sh [--show] [--ndjson|--localizations] FILE...' >&2; exit 2;; esac
   shift
 done
-[[ $# -gt 0 ]] || { echo 'Usage: scripts/import.sh [--show] [--ndjson] FILE...' >&2; exit 2; }
+[[ $# -gt 0 ]] || { echo 'Usage: scripts/import.sh [--show] [--ndjson|--localizations] FILE...' >&2; exit 2; }
 files=()
 for file in "$@"; do
   [[ -f $file && -r $file ]] || { echo 'Input file missing or unreadable.' >&2; exit 2; }
@@ -16,6 +17,21 @@ export NEON_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 cd "$NEON_ROOT"
 export NEON_PORT="${NEON_PORT:-8096}"
 source core/scripts/common.sh
+if (( localizations )); then
+  if (( ndjson )); then echo 'Choose --ndjson or --localizations.' >&2; exit 2; fi
+  args=(--localizations)
+  if (( show )); then args+=(--show); fi
+  python3 -c 'import json,sys; from pathlib import Path
+def unique(pairs):
+    result={}
+    for k,v in pairs:
+        if k in result: raise ValueError("Duplicate JSON key")
+        result[k]=v
+    return result
+rows=[json.dumps(json.loads(Path(name).read_text(encoding="utf-8"),object_pairs_hook=unique),ensure_ascii=True,allow_nan=False) for name in sys.argv[1:]]
+print("\n".join(rows))' "${files[@]}" | docker compose exec -T app python -m neon_explain.data_cli "${args[@]}"
+  exit
+fi
 for file in "${files[@]}"; do
   args=()
   if (( show )); then args+=(--show); fi

@@ -7,7 +7,7 @@ from .schema import ValidationError
 
 
 def snapshot(c, role):
-    return {'catalog':catalog.search(c,limit=catalog.CATALOG_LIMIT),'chat_enabled':chat.enabled(role),**catalog.active(c)}
+    return {'catalog':catalog.search(c,limit=catalog.CATALOG_LIMIT,grouped=True),'chat_enabled':chat.enabled(role),**catalog.active(c)}
 
 
 def handle(handler,path,method):
@@ -33,11 +33,11 @@ def handle(handler,path,method):
                     raise ValidationError('Invalid catalog query parameters.')
                 try: offset=int(params.get('offset',['0'])[0])
                 except ValueError as exc: raise ValidationError('Invalid page offset.') from exc
-                result=catalog.search(c,query=params.get('query',[''])[0],limit=catalog.CATALOG_LIMIT,offset=offset)
+                result=catalog.search(c,query=params.get('query',[''])[0],limit=catalog.CATALOG_LIMIT,offset=offset,grouped=True)
             else:
                 params=parse_qs(urlsplit(handler.path).query)
                 if set(params)!={'id'} or len(params['id'])!=1: raise ValidationError('One id parameter required.')
-                result=catalog.get(c,params['id'][0])
+                result=catalog.describe(c,params['id'][0])
         except catalog.NotFound as exc: raise Error(404,str(exc)) from exc
         except ValidationError as exc: raise Error(400,str(exc)) from exc
     handler.send(200,result)

@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "id": "devops-approach",
-  "title": "DevOps — культура, практики и инструменты",
-  "subtitle": "Интеграция разработки, эксплуатации и бизнеса для быстрой, надёжной и безопасной поставки ценности.",
-  "language": "ru",
+  "title": "DevOps — culture, practices and tools",
+  "subtitle": "Integrating development, operations and business to deliver value quickly, reliably and securely.",
+  "language": "en",
   "tags": [
     "devops",
     "ci/cd",
@@ -11,8 +11,7 @@
     "sre",
     "dora",
     "engineering",
-    "delivery",
-    "девопс"
+    "delivery"
   ],
   "sources": [
     "DevOps infographic (Russian-language reference; author not recorded).",
@@ -21,63 +20,63 @@
   "tiles": [
     {
       "id": "definition",
-      "title": "Что такое DevOps?",
+      "title": "What is DevOps?",
       "span": 3,
       "tone": "cyan",
       "type": "list",
       "items": [
         {
-          "label": "Культура и подход",
-          "body": "Dev, Ops, безопасность и бизнес совместно отвечают за поставку ценности.",
+          "label": "Culture and approach",
+          "body": "Dev, Ops, security and business share responsibility for delivering value.",
           "tone": "cyan"
         },
         {
-          "label": "Практики и процессы",
-          "body": "Ускорение и повышение качества поставки ПО через автоматизацию.",
+          "label": "Practices and processes",
+          "body": "Faster, higher-quality software delivery through automation.",
           "tone": "cyan"
         },
         {
-          "label": "Обратная связь",
-          "body": "Измеримость, совместная ответственность, непрерывное улучшение.",
+          "label": "Feedback",
+          "body": "Measurement, shared responsibility and continuous improvement.",
           "tone": "cyan"
         },
         {
-          "label": "Истоки · 2009",
-          "body": "DevOpsDays, раннее развитие движения; широкое внедрение в 2010-х.",
+          "label": "Origins · 2009",
+          "body": "DevOpsDays, early development of the movement; widespread adoption in the 2010s.",
           "tone": "neutral"
         }
       ]
     },
     {
       "id": "ideas",
-      "title": "Ключевые идеи",
+      "title": "Key ideas",
       "span": 2,
       "tone": "pink",
       "type": "list",
       "items": [
         {
-          "label": "Ценность",
-          "body": "Единая цель команд.",
+          "label": "Value",
+          "body": "A shared team objective.",
           "tone": "cyan"
         },
         {
           "label": "Automation",
-          "body": "Повторяемость.",
+          "body": "Repeatability.",
           "tone": "cyan"
         },
         {
           "label": "Delivery",
-          "body": "Частые безопасные релизы.",
+          "body": "Frequent, safe releases.",
           "tone": "cyan"
         },
         {
           "label": "DevSecOps",
-          "body": "Безопасность встроена.",
+          "body": "Built-in security.",
           "tone": "cyan"
         },
         {
           "label": "Measurement",
-          "body": "Измерение и улучшение.",
+          "body": "Measure and improve.",
           "tone": "cyan"
         }
       ]
@@ -232,7 +231,7 @@
           "to": "plan"
         }
       ],
-      "caption": "CI → Continuous Delivery / Deployment · обратная связь возвращает наблюдения в планирование."
+      "caption": "CI → Continuous Delivery / Deployment · feedback brings observations back into planning."
     },
     {
       "id": "approaches",
@@ -241,69 +240,69 @@
       "tone": "blue",
       "type": "table",
       "headers": [
-        "Подход",
-        "Суть и роль"
+        "Approach",
+        "Purpose and role"
       ],
       "rows": [
         [
           "DevOps",
-          "Культура и практики сквозной поставки и эксплуатации."
+          "Culture and practices for end-to-end delivery and operations."
         ],
         [
           "CI/CD",
-          "Автоматизация интеграции, тестирования и доставки."
+          "Automated integration, testing and delivery."
         ],
         [
           "GitOps",
-          "Декларативное состояние в Git; reconciliation."
+          "Declarative state in Git; reconciliation."
         ],
         [
           "DevSecOps",
-          "Безопасность на всех этапах."
+          "Security at every stage."
         ],
         [
           "SRE",
-          "Инженерия надёжности: SLO, error budgets, toil."
+          "Reliability engineering: SLOs, error budgets, toil."
         ]
       ]
     },
     {
       "id": "calms",
-      "title": "Принципы · CALMS",
+      "title": "Principles · CALMS",
       "span": 3,
       "tone": "green",
       "type": "list",
       "items": [
         {
           "label": "C · Culture",
-          "body": "Сотрудничество и общая ответственность.",
+          "body": "Collaboration and shared responsibility.",
           "tone": "cyan"
         },
         {
           "label": "A · Automation",
-          "body": "Устранение повторяющейся ручной работы.",
+          "body": "Eliminate repetitive manual work.",
           "tone": "blue"
         },
         {
           "label": "L · Lean",
-          "body": "Меньше потерь, фокус на ценности.",
+          "body": "Reduce waste; focus on value.",
           "tone": "amber"
         },
         {
           "label": "M · Measurement",
-          "body": "Метрики, прозрачность, feedback.",
+          "body": "Metrics, transparency, feedback.",
           "tone": "green"
         },
         {
           "label": "S · Sharing",
-          "body": "Обмен знаниями и инструментами.",
+          "body": "Share knowledge and tools.",
           "tone": "pink"
         }
       ]
     },
     {
       "id": "pipeline",
-      "title": "CI/CD · от коммита до production",
+      "title": "CI/CD · from commit to production",
       "span": 6,
       "tone": "pink",
       "type": "flow",
@@ -347,52 +346,52 @@
       "tone": "amber",
       "type": "table",
       "headers": [
-        "Метрика",
-        "Что измеряет"
+        "Metric",
+        "What it measures"
       ],
       "rows": [
         [
           "Deployment frequency",
-          "Частота production deployments ↑"
+          "Frequency of production deployments ↑"
         ],
         [
           "Change lead time",
-          "Время от commit до production ↓"
+          "Time from commit to production ↓"
         ],
         [
           "Change fail rate",
-          "Доля deployments с вмешательством ↓"
+          "Share of deployments requiring intervention ↓"
         ],
         [
           "Failed deployment recovery time",
-          "Время восстановления после неудачного deployment ↓"
+          "Time to recover from a failed deployment ↓"
         ],
         [
           "Deployment rework rate",
-          "Доля незапланированных deployments из-за инцидентов ↓"
+          "Share of unplanned deployments due to incidents ↓"
         ]
       ]
     },
     {
       "id": "practices",
-      "title": "Практики DevOps",
+      "title": "DevOps practices",
       "span": 3,
       "tone": "blue",
       "type": "list",
       "items": [
         {
           "label": "IaC",
-          "body": "Terraform, Ansible · воспроизводимость.",
+          "body": "Terraform, Ansible · reproducibility.",
           "tone": "cyan"
         },
         {
           "label": "Containers",
-          "body": "Docker · переносимый runtime.",
+          "body": "Docker · portable runtime.",
           "tone": "cyan"
         },
         {
           "label": "Orchestration",
-          "body": "Kubernetes · desired state и масштабирование.",
+          "body": "Kubernetes · desired state and scaling.",
           "tone": "cyan"
         },
         {
@@ -412,14 +411,14 @@
         },
         {
           "label": "Feature flags",
-          "body": "Разделение deploy и release.",
+          "body": "Separate deployment from release.",
           "tone": "cyan"
         }
       ]
     },
     {
       "id": "architecture",
-      "title": "Архитектура · delivery & feedback",
+      "title": "Architecture · delivery & feedback",
       "span": 6,
       "tone": "cyan",
       "type": "graph",
@@ -527,17 +526,17 @@
           "to": "dev"
         }
       ],
-      "caption": "GitOps: изменение desired state → reconciliation; runtime telemetry → эксплуатация → backlog разработки."
+      "caption": "GitOps: desired state change → reconciliation; runtime telemetry → operations → development backlog."
     },
     {
       "id": "tools",
-      "title": "Инструменты · экосистемы",
+      "title": "Tools · ecosystems",
       "span": 3,
       "tone": "pink",
       "type": "table",
       "headers": [
-        "Слой",
-        "Примеры"
+        "Layer",
+        "Examples"
       ],
       "rows": [
         [
@@ -568,87 +567,87 @@
     },
     {
       "id": "benefits",
-      "title": "Выигрыши для команд и бизнеса",
+      "title": "Benefits for teams and business",
       "span": 3,
       "tone": "green",
       "type": "list",
       "items": [
         {
-          "label": "Скорость",
-          "body": "Быстрая доставка и эксперименты.",
+          "label": "Speed",
+          "body": "Faster delivery and experimentation.",
           "tone": "green"
         },
         {
-          "label": "Стабильность",
-          "body": "Меньше рисков изменений.",
+          "label": "Stability",
+          "body": "Lower change risk.",
           "tone": "green"
         },
         {
-          "label": "Восстановление",
-          "body": "Сокращение времени простоя.",
+          "label": "Recovery",
+          "body": "Reduced downtime.",
           "tone": "green"
         },
         {
-          "label": "Предсказуемость",
-          "body": "Измеримый, повторяемый delivery.",
+          "label": "Predictability",
+          "body": "Measurable, repeatable delivery.",
           "tone": "green"
         }
       ]
     },
     {
       "id": "antipatterns",
-      "title": "Анти-паттерны",
+      "title": "Anti-patterns",
       "span": 2,
       "tone": "red",
       "type": "list",
       "items": [
         {
           "label": "Silos",
-          "body": "Dev и Ops разделены.",
+          "body": "Dev and Ops are separated.",
           "tone": "red"
         },
         {
           "label": "Manual",
-          "body": "Ручные операции.",
+          "body": "Manual operations.",
           "tone": "red"
         },
         {
           "label": "No SLO",
-          "body": "Нет измеримых целей.",
+          "body": "No measurable objectives.",
           "tone": "red"
         },
         {
           "label": "Unsafe release",
-          "body": "Нет quality gates.",
+          "body": "No quality gates.",
           "tone": "red"
         },
         {
           "label": "Late security",
-          "body": "Проверки постфактум.",
+          "body": "Checks after the fact.",
           "tone": "red"
         }
       ]
     },
     {
       "id": "maturity",
-      "title": "Зрелость · пример модели",
+      "title": "Maturity · example model",
       "span": 4,
       "tone": "blue",
       "type": "levels",
       "items": [
         {
           "label": "L0",
-          "body": "Ручные процессы, silos.",
+          "body": "Manual processes, silos.",
           "tone": "neutral"
         },
         {
           "label": "L1",
-          "body": "CI, базовая автоматизация.",
+          "body": "CI, basic automation.",
           "tone": "blue"
         },
         {
           "label": "L2",
-          "body": "CD, IaC, мониторинг, SLO.",
+          "body": "CD, IaC, monitoring, SLOs.",
           "tone": "cyan"
         },
         {
@@ -658,36 +657,36 @@
         },
         {
           "label": "L4",
-          "body": "Platform engineering, self-service, оптимизация.",
+          "body": "Platform engineering, self-service, optimization.",
           "tone": "pink"
         }
       ]
     },
     {
       "id": "takeaways",
-      "title": "Цель и выводы",
+      "title": "Goals and takeaways",
       "span": 3,
       "tone": "cyan",
       "type": "list",
       "items": [
         {
           "label": "Time to Value",
-          "body": "Сократить путь от идеи до безопасного работающего сервиса.",
+          "body": "Shorten the path from idea to a secure working service.",
           "tone": "cyan"
         },
         {
-          "label": "Не набор инструментов",
-          "body": "Культура, люди, практики и ответственность.",
+          "label": "Not a toolset",
+          "body": "Culture, people, practices and responsibility.",
           "tone": "cyan"
         },
         {
-          "label": "Надёжность",
-          "body": "Скорость без потери безопасности и стабильности.",
+          "label": "Reliability",
+          "body": "Speed without sacrificing security or stability.",
           "tone": "cyan"
         },
         {
-          "label": "Непрерывный цикл",
-          "body": "Автоматизация, измерение, обратная связь и улучшение.",
+          "label": "Continuous cycle",
+          "body": "Automation, measurement, feedback and improvement.",
           "tone": "cyan"
         }
       ]

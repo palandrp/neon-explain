@@ -20,5 +20,5 @@ docker compose build app
 ./scripts/publish.sh off
 if [[ -n $was_agent ]]; then docker compose --profile agent stop mcp; fi
 docker compose up -d --no-build --wait --wait-timeout 120 app
-if [[ ${1:-} == --agent || -n $was_agent ]]; then ./scripts/agent.sh up; fi
+if [[ ${1:-} == --agent || -n $was_agent ]]; then ./scripts/mcp.sh up; fi
 printf '\nReady. Open http://localhost:%s (or configured LOCAL_URL). Create the first account with:\n  docker compose exec app python -m %s.cli user you@example.com admin --local\n' "$NEON_PORT" "$NEON_RUNTIME_MODULE"

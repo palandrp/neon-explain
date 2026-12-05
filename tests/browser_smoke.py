@@ -8,7 +8,7 @@ from neon_explain.schema import validate
 # Browser harness mimics the documented Core extension globals. Not an integration test of Core.
 base='''<style>:root{color-scheme:dark;--bg:#090c14;--panel:#101622;--panel2:#151d2a;--line:#273447;--text:#e6edf8;--muted:#90a2b9;--cyan:#43f2db;--pink:#ff63bf;--red:#ff7790;--amber:#ffcb77;--blue:#83adff;font-family:Inter,ui-sans-serif,system-ui,sans-serif;font-size:14px}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 75% 0,#162034 0,transparent 46%),var(--bg);color:var(--text)}button{cursor:pointer;border:1px solid var(--line);border-radius:7px;background:var(--panel2);padding:8px 12px;color:var(--text);font:inherit}h1,h2,h3,p{margin:0}.shell{display:grid;grid-template-columns:214px minmax(0,1fr);min-height:100vh}.side{position:sticky;top:0;height:100vh;background:#0a0f19;border-right:1px solid var(--line);padding:22px 15px;display:flex;flex-direction:column;gap:22px}.main{padding:25px 40px;min-width:0}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:22px}.brand{font-size:17px;font-weight:800;letter-spacing:1px}.brand span{color:var(--pink)}.eyebrow{font-size:11px;letter-spacing:2px;color:var(--cyan)}.nav{display:grid;gap:4px}.nav button{border:0;text-align:left;background:none;color:var(--muted);padding:11px 12px}.nav button.active{color:var(--cyan);background:#14312f;border-left:2px solid var(--cyan)}.sidefoot{margin-top:auto;display:grid;gap:8px}@media(max-width:760px){.shell{display:block}.side{position:relative;height:auto}}</style>'''
 core='''const NEON_UI={guide:{pages:{}}};const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const attr=esc;let session={user:{role:'admin'}},page='dashboard',state={display:{id:'devops-approach',revision:1,display_revision:1},catalog:[],explanation:RECORD};let api=async path=>{if(path.includes('/active'))return {display:state.display,explanation:state.explanation};if(path.includes('display'))return state.display;if(path.includes('document'))return state.explanation;if(path.includes('catalog')){window.lastCatalogQuery=path;return state.catalog}};function toast(message){throw Error(message)}function renderView(){document.querySelector('#view').innerHTML='<div class=guide-context>Core guide</div>'+NEON_UI.views()[page]();NEON_UI.bind(page)}async function enterPage(p){page=p;await NEON_UI.enter(p);renderView()}document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.nav)await enterPage(b.dataset.nav);else await NEON_UI.action(b.dataset,b)});'''.replace('RECORD',json.dumps({'document':SEED,'revision':1},ensure_ascii=False))
-html='<!doctype html><meta charset=utf-8>'+base+'<style>'+ (root/'static/explain.css').read_text()+'</style><body><div class=shell><aside class=side><div class=brand>NEON <span>//</span> EXPLAIN</div><div class=eyebrow>EXPLANATIONS</div><nav class=nav><button class=active>01 Explain</button><button data-nav=catalog>02 Catalog</button><button>03 Audit trail</button><button>04 Access control</button></nav><div class=sidefoot><small>Local account · admin</small><button>Sign out</button><small>v0.1.12 / Core v0.1.3</small></div></aside><main class=main><header class=top><div><div class=eyebrow>VISUAL REFERENCE</div><h1>Explain</h1></div><button>↻ Refresh</button></header><div id=view></div></main></div><script>'+core+'\n'+(root/'static/ui-config.js').read_text()+'\n'+(root/'static/renderer.js').read_text()+'\n'+(root/'static/chat.js').read_text()+'\n'+(root/'static/app.js').read_text()+'\nNEON_UI.onLoad();renderView();</script>'
+html='<!doctype html><meta charset=utf-8>'+base+'<style>'+ (root/'static/explain.css').read_text()+'</style><body><div class=shell><aside class=side><div class=brand>NEON <span>//</span> EXPLAIN</div><div class=eyebrow>EXPLANATIONS</div><nav class=nav><button class=active>01 Explain</button><button data-nav=catalog>02 Catalog</button><button>03 Audit trail</button><button>04 Access control</button></nav><div class=sidefoot><small>Local account · admin</small><button>Sign out</button><small>Product / Core</small></div></aside><main class=main><header class=top><div><div class=eyebrow>VISUAL REFERENCE</div><h1>Explain</h1></div><button>↻ Refresh</button></header><div id=view></div></main></div><script>'+core+'\n'+(root/'static/ui-config.js').read_text()+'\n'+(root/'static/renderer.js').read_text()+'\n'+(root/'static/chat.js').read_text()+'\n'+(root/'static/app.js').read_text()+'\nNEON_UI.onLoad();renderView();</script>'
 # Exercise the same renderer with an unrelated, deliberately narrow document.
 item = dict(label='Queue', body='x'*120, tone='cyan')
 base_tile = dict(title='Generic component', span=2, tone='cyan')
@@ -60,6 +60,7 @@ with sync_playwright() as p:
     }""")
     pg.evaluate("""doc=>{state.display={id:doc.id,revision:3,display_revision:2};state.explanation={document:doc,revision:3};NEON_UI.onLoad();renderView()}""",fixture)
     assert pg.locator('.ex-tile').count()==5
+    assert pg.locator('#explain-sheet').evaluate("e=>Number(e.style.getPropertyValue('--ex-scale'))>=1"), 'Dense fixture must not shrink'
     assert pg.locator('.ex-type-flow .ex-flow').evaluate("e=>getComputedStyle(e).display==='grid'")
     assert pg.locator('.ex-graph-scroll').evaluate('e=>e.scrollWidth>e.clientWidth')
     paths=pg.locator('.ex-edge').evaluate_all("els=>els.map(e=>e.getAttribute('d'))")
@@ -135,6 +136,18 @@ with sync_playwright() as p:
     assert pg.locator('.ex-tile').count()==15
     assert pg.locator('.ex-chat-status').text_content()=='Working…'
     assert fits(), 'SRE desktop sheet exceeds viewport height'
+    for width,height in ((1920,1080),(2048,1152),(2560,1440),(3840,2160)):
+        pg.set_viewport_size({'width':width,'height':height})
+        pg.evaluate('fitExplainSheet()')
+        sizing=pg.locator('#explain-sheet').evaluate("""e=>({scale:Number(e.style.getPropertyValue('--ex-scale')), bottom:e.getBoundingClientRect().bottom, width:e.clientWidth, font:parseFloat(getComputedStyle(e).fontSize)})""")
+        assert sizing['scale']>=1, (width,height,sizing)
+        if width>=2048:assert sizing['scale']>1, sizing
+        assert sizing['bottom']<=height, (width,height,sizing)
+        assert pg.evaluate('document.documentElement.scrollWidth<=innerWidth'), sizing
+        assert sizing['width']>=width-260, sizing
+        print(f'SRE {width}x{height}: {sizing}')
+    pg.set_viewport_size({'width':1920,'height':1080})
+    pg.evaluate('fitExplainSheet()')
     pg.set_viewport_size({'width':390,'height':844})
     assert pg.evaluate('document.documentElement.scrollWidth<=innerWidth')
     pg.set_viewport_size({'width':1920,'height':1080})

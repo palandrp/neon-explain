@@ -2,14 +2,6 @@
 
 Local-first catalog and renderer for declarative visual explanations. External agents access the catalog and control the display through MCP. [NEON Core](https://github.com/palandrp/neon-core) provides identity, RBAC, audit, diagnostics, SQLite and deployment.
 
-| Interface | Version |
-| --- | --- |
-| Product | 0.1.12 |
-| Core | 0.1.3 (commit in `CORE_COMMIT`), API 1 |
-| Explanation DSL | 1 |
-| Database schema | 2 |
-| MCP | 2025-06-18, 2025-11-25 |
-
 ## Installation
 
 Requirements: Git, Bash, Python 3, Docker Engine/Desktop with Compose v2.24+ and a browser. Run on Linux or WSL2 with Docker integration. Initial setup requires network access to fetch Core and build the image. The first build downloads the base image and packages; subsequent builds reuse the local build cache. Startup validates Compose settings and builds the application image before stopping an existing deployment.
@@ -34,7 +26,7 @@ Enter a 14–1024 character password and sign in at the configured origin. A fre
 
 ## Workspace
 
-**Explain** follows the shared display selected through MCP. **Catalog** searches and previews documents without changing that display. **Following agent** returns to shared mode. **Focus view** hides the Core shell; Escape exits focus mode. Wide diagrams and tables scroll within their tiles.
+**Explain** follows the shared display selected through MCP. **Catalog** searches and previews documents without changing that display. **Following agent** returns to shared mode. **Focus view** hides the Core shell; Escape exits focus mode. Desktop typography grows to use available viewport height, up to a bounded scale. Dense sheets and small screens scroll rather than shrink; wide diagrams and tables scroll within their tiles. The chat overlay does not affect sheet layout.
 
 The browser polls the shared display every two seconds. Selecting another document or saving a new revision of the active document updates following browsers without reloading the page. All authenticated users can read the catalog. Catalog writes require the MCP credential or host-side import access.
 
@@ -43,7 +35,7 @@ The browser polls the shared display every two seconds. Selecting another docume
 An MCP client can manage the catalog and shared display without using the chat bridge. The agent must support authenticated, stateless Streamable HTTP and tool calls. MCP runs as a separate unprivileged process using the application image and SQLite volume. It listens on the internal Docker network `neon-explain-agent`, without a published host port. Its bearer token is independent of Core accounts.
 
 ```sh
-./scripts/agent.sh up
+./scripts/mcp.sh up
 ./scripts/mcp-smoke.sh
 docker network connect neon-explain-agent <agent-container>
 ```
@@ -57,7 +49,7 @@ Configure the agent's MCP client:
 | Transport | Streamable HTTP, stateless JSON responses |
 | Authorization | `Bearer <NEON_EXPLAIN_MCP_TOKEN>` from `private/mcp.env` |
 
-GET and HEAD return 405. Clients that probe these methods must tolerate 405 or disable the probe. SSE, MCP sessions and remote OAuth are unsupported. Restart or reload the client and verify tool discovery. See [MCP transports](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports).
+GET and HEAD return 405. Clients that probe these methods must tolerate 405 or disable the probe. SSE, MCP sessions and remote OAuth are unsupported. Restart or reload the client and verify tool discovery. See [MCP specification](https://modelcontextprotocol.io/specification).
 
 ### MCP tools
 
@@ -129,24 +121,27 @@ The bridge admits one request at a time, with a 180-second socket timeout. It se
 
 ### Example: Hermes Agent
 
-Merge [`docs/hermes.example.yaml`](docs/hermes.example.yaml) into the agent's `config.yaml` and set `NEON_EXPLAIN_MCP_TOKEN` in its private environment. Enable its API server:
+For an existing running Hermes Agent Platform container:
 
-```dotenv
-API_SERVER_ENABLED=true
-API_SERVER_HOST=0.0.0.0
-API_SERVER_PORT=8642
-API_SERVER_KEY=<private-random-key>
+```sh
+./scripts/agent.sh hermes-connect
+# Or select a running container and its mounted state directory:
+./scripts/agent.sh hermes-connect <container> /opt/data
 ```
 
-Use the generic chat settings above with `NEON_EXPLAIN_AGENT_MODEL=hermes-agent` and `NEON_EXPLAIN_AGENT_KEY` equal to `API_SERVER_KEY`. Attach both networks and restart the agent with its gateway process.
+The adapter discovers the `hermes-agent-platform` Compose service `hermes` or uses the specified container. It attaches the private MCP and chat networks, verifies MCP tool discovery from the container, merges the `neon_explain` server into the mounted `config.yaml`, and sets the required gateway and MCP credentials in its `.env`. Existing API port and valid key are retained. Other YAML values are preserved; YAML formatting and comments may change when the server entry is updated. Explain's gateway settings are written to `private/settings.env`. Credentials are not printed.
 
-For compatibility, installations that set only `NEON_EXPLAIN_HERMES_KEY` retain the original `neon-explain-hermes:8642` endpoint and `hermes-agent` identifier. Setting any of the four generic variables selects the generic configuration instead; the legacy key is not used as a fallback.
+The adapter never starts, stops, builds or restarts either application or the external gateway. Apply the settings through the agent's own gateway controls (for Hermes, `hermes gateway run` if the gateway is not running) and `./scripts/start.sh --agent` for Explain. Attachments persist for the lifetime of the container; use the Compose network configuration above for recreation, with the actual container DNS name or a configured stable alias. Configuration and network attachment are not a distributed transaction; rerun the adapter after resolving errors. Use a dedicated agent instance: enabling the API binds it to all container networks.
+
+For manual setup, merge [`docs/hermes.example.yaml`](docs/hermes.example.yaml) into the agent's configuration, set `NEON_EXPLAIN_MCP_TOKEN`, and enable its API server with `API_SERVER_ENABLED=true`, `API_SERVER_HOST=0.0.0.0`, `API_SERVER_PORT` and `API_SERVER_KEY`. Configure Explain's gateway as above with model `hermes-agent` and the same key.
+
+Add other agent adapters as `scripts/agent_adapters/<name>.py`; the dispatcher exposes them as `<name>-connect`. An MCP-only agent need not expose a chat gateway.
 
 References: [MCP configuration](https://hermes-agent.nousresearch.com/docs/reference/mcp-config-reference), [API server](https://hermes-agent.nousresearch.com/docs/user-guide/features/api-server).
 
 ## Document format
 
-`neon_explain/schema.py` defines DSL v1; `get_schema` exposes the same contract to agents. A document contains its ID, language, title, tags, source references and an ordered tile array.
+`neon_explain/schema.py` defines the DSL; `get_schema` exposes the same contract to agents. A document contains its ID, language, title, tags, source references and an ordered tile array.
 
 ```json
 {
@@ -213,7 +208,7 @@ Portable NDJSON export includes current non-archived content only. Use a databas
 
 ### Database compatibility
 
-Schema 2 requires a compatible database or an empty app volume. In-place migration from schema 1 is unsupported. Before replacing an incompatible deployment, export its documents and back up the database while the old application is still running. The export helper supports both schema versions.
+The application requires a compatible database or an empty app volume. In-place migration from an incompatible schema is unsupported. Before replacing an incompatible deployment, export its documents and back up the database while the old application is still running. The export helper reads the supported catalog layouts.
 
 ```sh
 umask 077
@@ -228,7 +223,8 @@ Verify both outputs and retain the old image, volume or independently restorable
 | Command | Purpose |
 | --- | --- |
 | `./scripts/start.sh [--agent]` | Build and start; restart MCP if enabled or previously running |
-| `./scripts/agent.sh {up,off,status,logs}` | Manage MCP without recreating the app; `up` requires a healthy matching app image |
+| `./scripts/mcp.sh {up,off,status,logs}` | Manage MCP without recreating the app; `up` requires a healthy matching app image |
+| `./scripts/agent.sh hermes-connect [container] [state-dir]` | Configure and connect an existing external agent |
 | `./scripts/mcp-smoke.sh` | Read-only MCP wire check |
 | `./scripts/backup.sh` | Online SQLite backup to `private/backups/` |
 | `./scripts/restore.sh BACKUP` | Confirm and restore a compatible database; stop publication and MCP |
@@ -298,7 +294,7 @@ python tests/benchmark_catalog.py --documents 10000 --samples 100
 
 1. Run Core integration and MCP smoke tests; confirm app and MCP are healthy with `docker compose --profile agent ps`.
 2. Sign in, import the sample sheets and verify catalog search, focus mode and rendering.
-3. Connect an MCP-capable agent; verify twelve tools. Request SRE, then DevOps. Confirm that the agent retrieves candidate documents and switches the active sheet without creating duplicates. Edit a test sheet, reject a stale revision, archive and restore it, and clear the display. Verify chat continuity and deny viewer chat requests.
+3. Connect an MCP-capable agent; verify MCP tool discovery. Request SRE, then DevOps. Confirm that the agent retrieves candidate documents and switches the active sheet without creating duplicates. Edit a test sheet, reject a stale revision, archive and restore it, and clear the display. Verify chat continuity and deny viewer chat requests.
 4. Restore a database backup on a disposable deployment; verify documents, revisions, index and display. Confirm MCP remains stopped until explicitly started.
 5. For public deployments, complete Core's external OAuth/Funnel acceptance and verify that neither agent endpoint is publicly accessible.
 

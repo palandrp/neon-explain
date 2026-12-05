@@ -57,16 +57,26 @@ esac
     def calls(self):
         return self.log.read_text() if self.log.exists() else ''
 
-    def test_agent_only_starts_mcp(self):
-        r=self.run_script('agent.sh','up')
+    def test_agent_dispatcher_only_runs_connection_adapters(self):
+        for command in ('up','off','status','logs','chatgpt-codex-connect','../hermes-connect'):
+            self.assertNotEqual(self.run_script('agent.sh',command).returncode,0)
+        self.assertEqual(self.calls(),'')
+        self.write('scripts/agent_adapters/sample.py', 'import sys; print(" ".join(sys.argv[1:]))\n')
+        result=self.run_script('agent.sh','sample-connect','target')
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertEqual(result.stdout.strip(),'target')
+        self.assertEqual(self.calls(),'')
+
+    def test_mcp_only_starts_mcp(self):
+        r=self.run_script('mcp.sh','up')
         self.assertEqual(r.returncode,0,r.stderr)
         self.assertIn('up -d --no-deps --no-build --wait --wait-timeout 120 mcp',self.calls())
         self.assertNotIn('up -d app',self.calls())
 
-    def test_agent_rejects_missing_unhealthy_or_stale_app(self):
+    def test_mcp_rejects_missing_unhealthy_or_stale_app(self):
         for env in ({'APP_ID':''}, {'APP_STATE':'unhealthy sha256:expected'}, {'APP_STATE':'healthy sha256:stale'}):
             with self.subTest(env=env):
-                r=self.run_script('agent.sh','up',**env)
+                r=self.run_script('mcp.sh','up',**env)
                 self.assertNotEqual(r.returncode,0)
                 self.assertNotIn('up -d',self.calls())
 

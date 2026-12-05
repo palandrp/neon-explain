@@ -27,11 +27,36 @@ function searchCatalog(input){
   },250);
 }
 async function followDisplay(){const epoch=++explainEpoch;const active=await api('/api/explain/active');if(epoch!==explainEpoch)return;explainFollow=true;explainRecord=active.explanation;explainDisplay=active.display;explainPollFailed=false;await enterPage('dashboard')}
+// Use spare viewport height for typography; never shrink below the normal layout.
+function fitExplainSheet(){
+  const sheet=document.getElementById('explain-sheet');
+  if(!sheet)return;
+  const set=scale=>sheet.style.setProperty('--ex-scale',String(scale));
+  set(1);
+  if(!sheet.querySelector('.ex-grid')||!matchMedia('(min-width:1201px) and (min-height:700px)').matches||matchMedia('print').matches)return;
+  // Leave clearance for the fixed composer independent of its visibility.
+  const clearance=session?.user?.role==='admin'?54:12;
+  const available=window.innerHeight-sheet.getBoundingClientRect().top-window.scrollY-clearance;
+  const fits=()=>sheet.getBoundingClientRect().height<=available&&sheet.scrollWidth<=sheet.clientWidth+1;
+  if(!fits())return;
+  let low=1,high=Math.max(1.8,Math.min(2.4,window.innerHeight/900));
+  set(high);
+  if(fits())return;
+  for(let i=0;i<9;i++){
+    const mid=(low+high)/2;set(mid);
+    if(fits())low=mid;else high=mid;
+  }
+  set(low);
+}
+window.addEventListener('resize',fitExplainSheet);
+window.addEventListener('beforeprint',()=>document.getElementById('explain-sheet')?.style.removeProperty('--ex-scale'));
+window.addEventListener('afterprint',fitExplainSheet);
+document.fonts?.ready.then(fitExplainSheet);
 function renderUpdatedSheet(){
   const active=document.activeElement;
   const key=active?.matches('.ex-controls button')?Object.keys(active.dataset)[0]:null;
   const sheet=document.getElementById('explain-sheet');
-  if(sheet)sheet.outerHTML=explainSheet(explainRecord,explainFollow);else renderView();
+  if(sheet){sheet.outerHTML=explainSheet(explainRecord,explainFollow);fitExplainSheet()}else renderView();
   if(key)document.querySelectorAll('.ex-controls button').forEach(button=>{
     if(Object.hasOwn(button.dataset,key))button.focus({preventScroll:true});
   });
@@ -62,7 +87,7 @@ Object.assign(NEON_UI,{
       await loadCatalogPage('',0,epoch);
     }
   },
-  bind(p){if(p==='dashboard')exChatMount();if(p==='catalog')document.getElementById('ex-search')?.addEventListener('input',e=>searchCatalog(e.target))},
+  bind(p){if(p==='dashboard'){fitExplainSheet();exChatMount();}if(p==='catalog')document.getElementById('ex-search')?.addEventListener('input',e=>searchCatalog(e.target))},
   async action(d){
     if(d.exChat){exChatToggle(!exChatOpen);return}
     if(Object.hasOwn(d,'exChatHistory')){exChatHistoryToggle(!exChatHistoryOpen);return}

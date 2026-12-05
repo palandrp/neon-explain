@@ -12,6 +12,6 @@ echo 'Restore replaces the live database, revokes sessions and stops publication
 printf 'Type RESTORE to continue: '
 read -r answer
 [[ "$answer" == RESTORE ]] || exit 1
-./scripts/agent.sh off
+./scripts/mcp.sh off
 printf 'RESTORE\n' | bash core/scripts/restore.sh "$file"
 echo 'Restore finished. Restart MCP and publication explicitly if needed.'

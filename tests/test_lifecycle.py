@@ -16,16 +16,29 @@ class LifecycleTests(unittest.TestCase):
         shutil.copytree(project/'scripts', self.root/'scripts')
         shutil.copytree(project/'neon_explain', self.root/'neon_explain', ignore=shutil.ignore_patterns('__pycache__'))
         (self.root/'core/scripts').mkdir(parents=True)
+        (self.root/'core/deploy').mkdir()
+        (self.root/'core/deploy/Dockerfile').touch()
         (self.root/'bin').mkdir()
         self.log = self.root/'calls'
         self.env = {**os.environ, 'PATH':str(self.root/'bin')+':'+os.environ['PATH'],
-                    'CALL_LOG':str(self.log), 'APP_ID':'app123', 'APP_STATE':'healthy sha256:expected'}
+                    'CALL_LOG':str(self.log), 'APP_ID':'app123', 'APP_STATE':'healthy sha256:expected', 'MCP_ID':'', 'FAIL_BUILD':'0', 'FAIL_DOCKER':'0', 'FAIL_CONFIG':'0', 'BAD_CONTEXT':'0'}
         self.write('scripts/fetch-core.sh', '#!/bin/bash\nexit 0\n')
-        self.write('core/scripts/common.sh', 'validate_compose() { echo preflight >> "$CALL_LOG"; }\n')
+        self.write('core/scripts/common.sh', 'NEON_RUNTIME_MODULE=neon_core\nvalidate_compose() { echo preflight >> "$CALL_LOG"; }\n')
+        self.write('scripts/bootstrap.sh', '#!/bin/bash\necho bootstrap >> "$CALL_LOG"\n')
+        self.write('scripts/publish.sh', '#!/bin/bash\necho publish "$*" >> "$CALL_LOG"\n')
         self.write('core/scripts/restore.sh', 'read -r answer; [[ "$answer" == RESTORE ]] || exit 1; printf "restore %s\\n" "$1" >> "$CALL_LOG"\n')
         self.write('bin/docker', '''#!/bin/bash
 printf 'docker %s\\n' "$*" >> "$CALL_LOG"
 case "$*" in
+  'info --format '* ) [[ $FAIL_DOCKER == 0 ]] ;;
+  'compose --profile agent config --format json')
+    [[ $FAIL_CONFIG == 0 ]] || exit 1
+    context=$PWD
+    if [[ $BAD_CONTEXT == 1 ]]; then context=$PWD/core/deploy; fi
+    python3 -c 'import json,sys; print(json.dumps({"services":{"app":{"build":{"context":sys.argv[1],"dockerfile":"core/deploy/Dockerfile"}}}}))' "$context"
+    ;;
+  'compose build app') [[ $FAIL_BUILD == 0 ]] ;;
+  'compose --profile agent ps -q --status running mcp') printf '%s\\n' "$MCP_ID" ;;
   'compose ps -q --status running app') printf '%s\\n' "$APP_ID" ;;
   'image inspect --format '* ) echo sha256:expected ;;
   'inspect --format '* ) echo "$APP_STATE" ;;
@@ -47,7 +60,7 @@ esac
     def test_agent_only_starts_mcp(self):
         r=self.run_script('agent.sh','up')
         self.assertEqual(r.returncode,0,r.stderr)
-        self.assertIn('up -d --no-deps --no-build --wait mcp',self.calls())
+        self.assertIn('up -d --no-deps --no-build --wait --wait-timeout 120 mcp',self.calls())
         self.assertNotIn('up -d app',self.calls())
 
     def test_agent_rejects_missing_unhealthy_or_stale_app(self):
@@ -69,3 +82,37 @@ esac
         self.assertEqual(r.returncode,0,r.stderr)
         calls=self.calls().splitlines()
         self.assertEqual(calls,['docker compose --profile agent stop mcp',f'restore {outside}/backup.sqlite3'])
+
+    def test_start_builds_before_stopping_and_waits(self):
+        r=self.run_script('start.sh',MCP_ID='mcp123')
+        self.assertEqual(r.returncode,0,r.stderr)
+        calls=self.calls().splitlines()
+        expected=['bootstrap','preflight','docker compose --profile agent config --format json',
+                  'docker compose build app','publish off','docker compose --profile agent stop mcp',
+                  'docker compose up -d --no-build --wait --wait-timeout 120 app',
+                  'docker compose --profile agent up -d --no-deps --no-build --wait --wait-timeout 120 mcp']
+        self.assertEqual(calls.count('bootstrap'),1)
+        self.assertEqual(sorted(expected,key=calls.index),expected)
+
+    def test_start_failure_leaves_running_services_untouched(self):
+        for failure in ('FAIL_DOCKER','FAIL_CONFIG','BAD_CONTEXT','FAIL_BUILD'):
+            with self.subTest(failure=failure):
+                self.log.unlink(missing_ok=True)
+                r=self.run_script('start.sh','--agent',MCP_ID='mcp123',**{failure:'1'})
+                self.assertNotEqual(r.returncode,0)
+                self.assertNotIn('publish off',self.calls())
+                self.assertNotIn('stop mcp',self.calls())
+                self.assertNotIn('up -d',self.calls())
+
+    def test_start_rejects_wrong_resolved_build_path(self):
+        r=self.run_script('start.sh','--agent',BAD_CONTEXT='1')
+        self.assertNotEqual(r.returncode,0)
+        self.assertIn('Compose build preflight failed',r.stderr)
+        self.assertNotIn('docker compose build app',self.calls())
+
+    def test_start_without_agent(self):
+        r=self.run_script('start.sh')
+        self.assertEqual(r.returncode,0,r.stderr)
+        self.assertIn('docker compose up -d --no-build --wait --wait-timeout 120 app',self.calls())
+        self.assertNotIn('stop mcp',self.calls())
+        self.assertNotIn(' --wait --wait-timeout 120 mcp',self.calls())

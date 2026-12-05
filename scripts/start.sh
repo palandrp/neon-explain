@@ -4,10 +4,21 @@ export NEON_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 cd "$NEON_ROOT"
 export NEON_PORT="${NEON_PORT:-8096}"
 [[ $# -le 1 && ( $# == 0 || ${1:-} == --agent ) ]] || { echo 'Usage: scripts/start.sh [--agent]' >&2; exit 2; }
+for tool in git python3 docker; do
+  command -v "$tool" >/dev/null || { echo "Required command not found: $tool" >&2; exit 1; }
+done
+docker compose version >/dev/null || { echo 'Docker Compose v2 is required.' >&2; exit 1; }
+docker info --format '{{.ServerVersion}}' >/dev/null || { echo 'Docker Engine is unavailable.' >&2; exit 1; }
 ./scripts/bootstrap.sh
-# Keep a running MCP service on the same image and schema as the app.
 source core/scripts/common.sh
+validate_compose
+docker compose --profile agent config --format json | python3 scripts/validate-build.py
 was_agent=$(docker compose --profile agent ps -q --status running mcp)
+# Build before stopping running services; a failed build leaves them untouched.
+docker compose build app
+# The publication sidecar shares the app network namespace.
+./scripts/publish.sh off
 if [[ -n $was_agent ]]; then docker compose --profile agent stop mcp; fi
-bash core/scripts/start.sh
+docker compose up -d --no-build --wait --wait-timeout 120 app
 if [[ ${1:-} == --agent || -n $was_agent ]]; then ./scripts/agent.sh up; fi
+printf '\nReady. Open http://localhost:%s (or configured LOCAL_URL). Create the first account with:\n  docker compose exec app python -m %s.cli user you@example.com admin --local\n' "$NEON_PORT" "$NEON_RUNTIME_MODULE"

@@ -4,7 +4,7 @@ Local-first catalog and renderer for declarative visual explanations. External a
 
 | Interface | Version |
 | --- | --- |
-| Product | 0.1.10 |
+| Product | 0.1.12 |
 | Core | 0.1.3 (commit in `CORE_COMMIT`), API 1 |
 | Explanation DSL | 1 |
 | Database schema | 2 |
@@ -12,7 +12,7 @@ Local-first catalog and renderer for declarative visual explanations. External a
 
 ## Installation
 
-Requirements: Git, Bash, Python 3, Docker Engine/Desktop with Compose v2.24+ and a browser. Run on Linux or WSL2 with Docker integration. Initial setup requires network access to fetch Core and build the image.
+Requirements: Git, Bash, Python 3, Docker Engine/Desktop with Compose v2.24+ and a browser. Run on Linux or WSL2 with Docker integration. Initial setup requires network access to fetch Core and build the image. The first build downloads the base image and packages; subsequent builds reuse the local build cache. Startup validates Compose settings and builds the application image before stopping an existing deployment.
 
 ```sh
 ./scripts/start.sh --agent
@@ -235,7 +235,7 @@ Verify both outputs and retain the old image, volume or independently restorable
 | `./scripts/publish.sh {init,on,off,status}` | Manage Tailscale publication |
 | `./scripts/configure-oauth.sh` | Configure Google OAuth for public access |
 
-Run lifecycle commands sequentially. If a rebuild fails, MCP remains stopped. After restore, verify app health and data before starting MCP or publication. To rotate the MCP token, stop MCP, replace the secret in both private environments and restart MCP and the agent.
+Run lifecycle commands sequentially. If the image build fails, running services are left untouched. If startup fails after publication and MCP have been stopped, inspect the application logs before restarting them. After restore, verify app health and data before starting MCP or publication. To rotate the MCP token, stop MCP, replace the secret in both private environments and restart MCP and the agent.
 
 Preserve `private/`, the Compose project name, volume keys (`app_data`, `tailscale_state`) and database filename across compatible releases. `docker compose down -v` destroys both volumes. Stop MCP before manual restore or schema changes. Back up private configuration separately from SQLite.
 
@@ -267,7 +267,7 @@ CORE_COMMIT      Core dependency pin
 compose.yaml     App, MCP and publication sidecar
 ```
 
-Git repositories track Core as a submodule at `core/`. Source archives contain no gitlink; `./scripts/fetch-core.sh` fetches the revision in `CORE_COMMIT`. Both modes reject mismatched or dirty Core checkouts.
+Git repositories track Core as a submodule at `core/`. Source archives include `.gitmodules` but contain no gitlink; `./scripts/fetch-core.sh` fetches the revision in `CORE_COMMIT`. Both modes reject mismatched or dirty Core checkouts.
 
 To register Core when importing the source archive into a Git repository, run from the repository root:
 

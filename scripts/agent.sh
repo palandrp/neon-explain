@@ -15,7 +15,7 @@ case "${1:-status}" in
     actual=$(docker inspect --format '{{.State.Health.Status}} {{.Image}}' "$app")
     [[ "$actual" == "healthy $expected" ]] || { echo 'Application is unhealthy or uses another image. Run scripts/start.sh --agent.' >&2; exit 1; }
     # Never recreate the app (and invalidate its Tailscale network namespace) here.
-    docker compose --profile agent up -d --no-deps --no-build --wait mcp
+    docker compose --profile agent up -d --no-deps --no-build --wait --wait-timeout 120 mcp
     ;;
   off) docker compose --profile agent stop mcp ;;
   status) docker compose --profile agent ps mcp ;;

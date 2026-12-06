@@ -1,8 +1,9 @@
 """Small, closed JSON Schema subset. The schema is both the agent contract and validator input."""
 import json
+import math
 import re
 from .visual_assets import registry, ID_PATTERN, MAX_ID_LENGTH
-from . import diagrams
+from . import diagrams, charts
 
 MAX_BYTES = 96 * 1024
 
@@ -43,6 +44,7 @@ VARIANTS = [
     tile_variant('flow',items=arr(ITEM,2,7)),
     tile_variant('levels',items=arr(ITEM,2,6)),
     *diagrams.variants(BASE,SLUG,TONE,ASSET_ID),
+    *charts.variants(BASE,TONE),
 ]
 TILE = {'oneOf':VARIANTS}
 SCHEMA = {'$schema':'https://json-schema.org/draft/2020-12/schema', **obj({
@@ -84,6 +86,8 @@ def check(value, spec, path='$'):
         if 'pattern' in spec and not re.fullmatch(spec['pattern'],value): fail('invalid identifier')
     elif kind=='integer':
         if type(value) is not int or not spec['minimum']<=value<=spec['maximum']: fail('integer out of range')
+    elif kind=='number':
+        if type(value) not in (int,float) or not spec['minimum']<=value<=spec['maximum'] or not math.isfinite(value): fail('finite number out of range')
     else: fail('unsupported schema rule')
 
 
@@ -115,6 +119,7 @@ def validate(document):
         if tile['type']=='table' and any(len(row)!=len(tile['headers']) for row in tile['rows']): raise ValidationError(f"{tile['id']}: table row width mismatch")
         try:
             diagrams.validate(tile)
-        except diagrams.DiagramError as exc:
+            charts.validate(tile)
+        except (diagrams.DiagramError, charts.ChartError) as exc:
             raise ValidationError(str(exc)) from exc
     return document

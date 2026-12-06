@@ -189,12 +189,22 @@ The contract is defined in `neon_explain/schema.py` and exposed by `get_schema`.
 | `loop` | Two connected lobes of ordered steps |
 | `hierarchy` | Rooted tree |
 | `architecture` | Layered topology with directed connections and optional infrastructure objects |
+| `chart` | Bar, line, donut, histogram and heatmap data |
+| `metric` | Single numerical value with unit |
+| `gauge` | Value within an explicit range |
+| `formula` | Plain-text expression and variable definitions |
 
 Documents contain 1–24 tiles with unique IDs and spans of 2–12 columns. Desktop, tablet and mobile grids use 12, 6 and 1 columns. Validation checks table dimensions, graph bounds, node overlap and edge references. Inspect dense graphs visually; automatic edge routing and exact glyph fit are not guaranteed. Content uses plain text and registered visual asset IDs, not executable markup. Validation does not establish factual accuracy.
 
 ### Diagrams
 
 Automatic diagrams require no node coordinates. Use `cycle` for recurring steps, `loop` for two-phase feedback, `hierarchy` for a rooted tree, and `architecture` for a layered topology. Discover limits and object parameters with `get_visual_capabilities` and `get_schema`. The diagram module contract and standalone tests are in [`neon_explain/diagrams/CONTRACT.md`](neon_explain/diagrams/CONTRACT.md). Large diagrams scroll within their tile; routing does not guarantee crossing-free edges.
+
+### Quantitative tiles
+
+Use `chart`, `metric`, `gauge` and `formula` for numerical explanations. Chart coordinates are computed from data. Every numerical tile declares a unit and `data_kind`: `illustrative`, `observed` or `derived`. Observations and derived values require a source or derivation; the renderer displays provenance. Line charts use equally spaced categories; histogram area encodes counts. Full data tables remain available under each chart. Formula expressions are displayed as text, not executed.
+
+See [`neon_explain/charts/CONTRACT.md`](neon_explain/charts/CONTRACT.md) for the module interface and standalone tests. The agent discovers chart types and limits through `get_visual_capabilities` and `get_schema`.
 
 ### Visual assets
 

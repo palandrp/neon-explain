@@ -286,6 +286,14 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(json.loads(call('get_explanation',{'id':diagram['id']})['content'][0]['text'])['document'],diagram)
         with self.transaction() as c:self.assertEqual(catalog.active(c)['explanation']['document'],diagram)
 
+        chart=json.loads(Path(__file__).with_name('chart_fixture.json').read_text())
+        self.assertEqual(set(capabilities['chart_types']),{'bar','line','donut','histogram','heatmap'})
+        self.assertFalse(call('validate_explanation',{'document':chart})['isError'])
+        self.assertFalse(call('save_explanation',{'document':chart,'expected_revision':None})['isError'])
+        self.assertFalse(call('show_explanation',{'id':chart['id'],'expected_revision':1})['isError'])
+        self.assertEqual(json.loads(call('get_explanation',{'id':chart['id']})['content'][0]['text'])['document'],chart)
+        with self.transaction() as c:self.assertEqual(catalog.active(c)['explanation']['document'],chart)
+
         variant=json.loads((Path(__file__).resolve().parents[1]/'catalog/devops.ru.json').read_text())
         root=json.loads(call('get_explanation',{'id':DEFAULT_ID})['content'][0]['text'])
         variant['translation']['source_digest']=root['source_digest']

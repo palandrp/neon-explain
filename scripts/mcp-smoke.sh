@@ -25,7 +25,9 @@ def call(name,args):
     return json.loads(result['content'][0]['text'])
 assert call('search_assets',{'query':'rocket'})['items'][0]['id']=='lucide:rocket'
 assert call('get_asset',{'id':'lucide:rocket'})['id']=='lucide:rocket'
-assert 'list' in call('get_visual_capabilities',{})['tile_types']
+capabilities=call('get_visual_capabilities',{})
+assert {'list','chart','metric','gauge','formula'} <= set(capabilities['tile_types'])
+assert set(capabilities['chart_types'])=={'bar','line','donut','histogram','heatmap'}
 assert call('get_schema',{})['schema']['properties']['schema_version']['const']==1
 for candidate in call('search_explanations',{'limit':3}):
     ident=candidate['id']

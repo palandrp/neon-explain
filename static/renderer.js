@@ -23,7 +23,7 @@ function tileHTML(tile,index) {
     case 'list': content=`<div class="ex-list">${tile.items.map(itemHTML).join('')}</div>`;break;
     case 'table': content=tableHTML(tile);break;
     case 'flow': case 'levels':content=`<div class="ex-${tile.type}">${tile.items.map(itemHTML).join('')}</div>`;break;
-    default: content=NEONDiagrams.render(tile,{renderIcon:exIcon})||'<p>Unsupported tile type.</p>';
+    default: content=NEONCharts.render(tile)||NEONDiagrams.render(tile,{renderIcon:exIcon})||'<p>Unsupported tile type.</p>';
   }
   return `<section class="ex-tile ex-span-${exSpan(tile.span)} ex-tone-${exTone(tile.tone)} ex-type-${exAttr(tile.type)}" aria-labelledby="ex-t-${index}"><header><span class="ex-index">${String(index+1).padStart(2,'0')}</span>${exIcon(tile.icon)}<h2 id="ex-t-${index}">${exEsc(tile.title)}</h2></header>${content}</section>`;
 }

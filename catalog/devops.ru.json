@@ -28,25 +28,30 @@
       "items": [
         {
           "label": "Культура и подход",
-          "body": "Dev, Ops, безопасность и бизнес совместно отвечают за поставку ценности.",
-          "tone": "cyan"
+          "body": "Dev, Ops, безопасность и смежные команды совместно отвечают за поставку ценности пользователю.",
+          "tone": "cyan",
+          "icon": "lucide:users"
         },
         {
           "label": "Практики и процессы",
-          "body": "Ускорение и повышение качества поставки ПО через автоматизацию.",
-          "tone": "cyan"
+          "body": "Практики, процессы и инструменты ускоряют поставку ПО и повышают её качество.",
+          "tone": "cyan",
+          "icon": "lucide:workflow"
         },
         {
           "label": "Обратная связь",
-          "body": "Измеримость, совместная ответственность, непрерывное улучшение.",
-          "tone": "cyan"
+          "body": "Автоматизация, совместная ответственность, измеримость и непрерывное улучшение.",
+          "tone": "cyan",
+          "icon": "lucide:repeat"
         },
         {
           "label": "Истоки · 2009",
           "body": "DevOpsDays, раннее развитие движения; широкое внедрение в 2010-х.",
-          "tone": "neutral"
+          "tone": "neutral",
+          "icon": "lucide:book-open"
         }
-      ]
+      ],
+      "icon": "lucide:users"
     },
     {
       "id": "ideas",
@@ -57,182 +62,124 @@
       "items": [
         {
           "label": "Ценность",
-          "body": "Единая цель команд.",
-          "tone": "cyan"
+          "body": "Единая цель — ценность для пользователя.",
+          "tone": "cyan",
+          "icon": "lucide:users"
         },
         {
           "label": "Automation",
-          "body": "Повторяемость.",
-          "tone": "cyan"
+          "body": "Автоматизация и повторяемость процессов.",
+          "tone": "cyan",
+          "icon": "lucide:settings"
         },
         {
           "label": "Delivery",
           "body": "Частые безопасные релизы.",
-          "tone": "cyan"
+          "tone": "cyan",
+          "icon": "lucide:rocket"
         },
         {
           "label": "DevSecOps",
-          "body": "Безопасность встроена.",
-          "tone": "cyan"
+          "body": "Надёжность и безопасность встроены в процесс.",
+          "tone": "cyan",
+          "icon": "lucide:shield-check"
         },
         {
           "label": "Measurement",
           "body": "Измерение и улучшение.",
-          "tone": "cyan"
+          "tone": "cyan",
+          "icon": "lucide:chart-no-axes-column"
         }
-      ]
+      ],
+      "icon": "lucide:lightbulb"
     },
     {
       "id": "lifecycle",
       "title": "DevOps Lifecycle",
       "span": 4,
       "tone": "cyan",
-      "type": "graph",
+      "icon": "lucide:infinity",
+      "type": "loop",
       "nodes": [
         {
           "id": "plan",
           "lines": [
-            "Plan"
+            "Plan",
+            "Планирование"
           ],
-          "x": 16,
-          "y": 16,
-          "w": 120,
-          "h": 44,
-          "tone": "blue"
+          "tone": "blue",
+          "icon": "lucide:file-text"
         },
         {
           "id": "code",
           "lines": [
-            "Code"
+            "Code",
+            "Разработка"
           ],
-          "x": 164,
-          "y": 16,
-          "w": 120,
-          "h": 44,
-          "tone": "blue"
+          "tone": "blue",
+          "icon": "lucide:code"
         },
         {
           "id": "build",
           "lines": [
-            "Build"
+            "Build",
+            "Сборка"
           ],
-          "x": 312,
-          "y": 16,
-          "w": 120,
-          "h": 44,
-          "tone": "blue"
+          "tone": "blue",
+          "icon": "lucide:package"
         },
         {
           "id": "test",
           "lines": [
-            "Test"
+            "Test",
+            "Тестирование"
           ],
-          "x": 460,
-          "y": 16,
-          "w": 120,
-          "h": 44,
-          "tone": "blue"
+          "tone": "blue",
+          "icon": "lucide:flask-conical"
         },
         {
           "id": "release",
           "lines": [
-            "Release"
+            "Release",
+            "Выпуск"
           ],
-          "x": 460,
-          "y": 150,
-          "w": 120,
-          "h": 44,
-          "tone": "green"
+          "tone": "green",
+          "icon": "lucide:rocket"
         },
         {
           "id": "deploy",
           "lines": [
-            "Deploy"
+            "Deploy",
+            "Развёртывание"
           ],
-          "x": 312,
-          "y": 150,
-          "w": 120,
-          "h": 44,
-          "tone": "green"
+          "tone": "green",
+          "icon": "lucide:container"
         },
         {
           "id": "operate",
           "lines": [
-            "Operate"
+            "Operate",
+            "Эксплуатация"
           ],
-          "x": 164,
-          "y": 150,
-          "w": 120,
-          "h": 44,
-          "tone": "green"
+          "tone": "green",
+          "icon": "lucide:server"
         },
         {
           "id": "monitor",
           "lines": [
-            "Monitor"
+            "Monitor",
+            "Наблюдение"
           ],
-          "x": 16,
-          "y": 150,
-          "w": 120,
-          "h": 44,
-          "tone": "green"
-        },
-        {
-          "id": "feedback",
-          "lines": [
-            "Feedback",
-            "Dev ↔ Ops"
-          ],
-          "x": 225,
-          "y": 83,
-          "w": 150,
-          "h": 50,
-          "tone": "pink"
+          "tone": "green",
+          "icon": "lucide:activity"
         }
       ],
-      "edges": [
-        {
-          "from": "plan",
-          "to": "code"
-        },
-        {
-          "from": "code",
-          "to": "build"
-        },
-        {
-          "from": "build",
-          "to": "test"
-        },
-        {
-          "from": "test",
-          "to": "release"
-        },
-        {
-          "from": "release",
-          "to": "deploy"
-        },
-        {
-          "from": "deploy",
-          "to": "operate"
-        },
-        {
-          "from": "operate",
-          "to": "monitor"
-        },
-        {
-          "from": "monitor",
-          "to": "plan"
-        },
-        {
-          "from": "monitor",
-          "to": "feedback"
-        },
-        {
-          "from": "feedback",
-          "to": "plan"
-        }
+      "split": 4,
+      "labels": [
+        "DEV",
+        "OPS"
       ],
-      "caption": "CI → Continuous Delivery / Deployment · обратная связь возвращает наблюдения в планирование."
+      "caption": "Continuous Integration → Continuous Delivery / Deployment; наблюдения возвращаются в планирование."
     },
     {
       "id": "approaches",
@@ -265,6 +212,44 @@
           "SRE",
           "Инженерия надёжности: SLO, error budgets, toil."
         ]
+      ],
+      "icon": "lucide:workflow",
+      "cell_icons": [
+        {
+          "row": 0,
+          "column": 0,
+          "icons": [
+            "lucide:infinity"
+          ]
+        },
+        {
+          "row": 1,
+          "column": 0,
+          "icons": [
+            "lucide:workflow"
+          ]
+        },
+        {
+          "row": 2,
+          "column": 0,
+          "icons": [
+            "lucide:git-branch"
+          ]
+        },
+        {
+          "row": 3,
+          "column": 0,
+          "icons": [
+            "lucide:shield-check"
+          ]
+        },
+        {
+          "row": 4,
+          "column": 0,
+          "icons": [
+            "lucide:settings"
+          ]
+        }
       ]
     },
     {
@@ -276,30 +261,36 @@
       "items": [
         {
           "label": "C · Culture",
-          "body": "Сотрудничество и общая ответственность.",
-          "tone": "cyan"
+          "body": "Сотрудничество, открытость и общая ответственность.",
+          "tone": "cyan",
+          "icon": "lucide:users"
         },
         {
           "label": "A · Automation",
           "body": "Устранение повторяющейся ручной работы.",
-          "tone": "blue"
+          "tone": "blue",
+          "icon": "lucide:settings"
         },
         {
           "label": "L · Lean",
           "body": "Меньше потерь, фокус на ценности.",
-          "tone": "amber"
+          "tone": "amber",
+          "icon": "lucide:target"
         },
         {
           "label": "M · Measurement",
           "body": "Метрики, прозрачность, feedback.",
-          "tone": "green"
+          "tone": "green",
+          "icon": "lucide:chart-no-axes-column"
         },
         {
           "label": "S · Sharing",
-          "body": "Обмен знаниями и инструментами.",
-          "tone": "pink"
+          "body": "Обмен знаниями, практиками и инструментами.",
+          "tone": "pink",
+          "icon": "lucide:book-open"
         }
-      ]
+      ],
+      "icon": "lucide:layers"
     },
     {
       "id": "pipeline",
@@ -310,35 +301,42 @@
       "items": [
         {
           "label": "01 · Code",
-          "body": "Git (GitLab / GitHub) · merge request · review · protected branches",
-          "tone": "red"
+          "body": "Git (GitLab / GitHub), merge request, code review, защищённые ветки.",
+          "tone": "red",
+          "icon": "lucide:git-branch"
         },
         {
           "label": "02 · CI",
-          "body": "Build · unit / integration tests · lint · SAST",
-          "tone": "blue"
+          "body": "Сборка, unit/integration tests, lint, SAST.",
+          "tone": "blue",
+          "icon": "lucide:settings"
         },
         {
           "label": "03 · Scan",
-          "body": "SCA · container vulnerabilities · secret scan · policy checks",
-          "tone": "cyan"
+          "body": "SCA, сканирование образов и секретов, политики (OPA).",
+          "tone": "cyan",
+          "icon": "lucide:shield-check"
         },
         {
           "label": "04 · Package",
-          "body": "Docker image · immutable digest · SBOM · artifact registry",
-          "tone": "blue"
+          "body": "Docker image, SBOM, неизменяемый digest, registry (ECR / Harbor).",
+          "tone": "blue",
+          "icon": "lucide:package"
         },
         {
           "label": "05 · CD",
-          "body": "Kubernetes deploy · rolling / canary / blue-green · approvals",
-          "tone": "pink"
+          "body": "Развёртывание Kubernetes: rolling, canary, blue/green; подтверждение.",
+          "tone": "pink",
+          "icon": "lucide:rocket"
         },
         {
           "label": "06 · Verify",
-          "body": "Health checks · metrics / logs · SLO / alerting · rollback",
-          "tone": "green"
+          "body": "Health checks, метрики/логи, SLO/алерты, автоматический rollback.",
+          "tone": "green",
+          "icon": "lucide:activity"
         }
-      ]
+      ],
+      "icon": "lucide:git-branch"
     },
     {
       "id": "dora",
@@ -371,6 +369,44 @@
           "Deployment rework rate",
           "Доля незапланированных deployments из-за инцидентов ↓"
         ]
+      ],
+      "icon": "lucide:chart-no-axes-column",
+      "cell_icons": [
+        {
+          "row": 0,
+          "column": 0,
+          "icons": [
+            "lucide:git-branch"
+          ]
+        },
+        {
+          "row": 1,
+          "column": 0,
+          "icons": [
+            "lucide:gauge"
+          ]
+        },
+        {
+          "row": 2,
+          "column": 0,
+          "icons": [
+            "lucide:siren"
+          ]
+        },
+        {
+          "row": 3,
+          "column": 0,
+          "icons": [
+            "lucide:refresh-cw"
+          ]
+        },
+        {
+          "row": 4,
+          "column": 0,
+          "icons": [
+            "lucide:repeat"
+          ]
+        }
       ]
     },
     {
@@ -382,119 +418,121 @@
       "items": [
         {
           "label": "IaC",
-          "body": "Terraform, Ansible · воспроизводимость.",
-          "tone": "cyan"
+          "body": "Инфраструктура как код (Terraform, Ansible): воспроизводимость.",
+          "tone": "cyan",
+          "icon": "lucide:layers"
         },
         {
           "label": "Containers",
-          "body": "Docker · переносимый runtime.",
-          "tone": "cyan"
+          "body": "Стандартная переносимая среда (Docker).",
+          "tone": "cyan",
+          "icon": "brand:docker"
         },
         {
           "label": "Orchestration",
-          "body": "Kubernetes · desired state и масштабирование.",
-          "tone": "cyan"
+          "body": "Управление и масштабирование (Kubernetes).",
+          "tone": "cyan",
+          "icon": "brand:kubernetes"
         },
         {
           "label": "GitOps",
-          "body": "Argo CD, Flux · reconciliation.",
-          "tone": "cyan"
+          "body": "Декларативное управление через Git (Argo CD, Flux).",
+          "tone": "cyan",
+          "icon": "lucide:git-branch"
         },
         {
           "label": "Security-as-Code",
-          "body": "Policy, SCA, image scanning.",
-          "tone": "cyan"
+          "body": "Политики, сканирование, комплаенс (OPA, Trivy).",
+          "tone": "cyan",
+          "icon": "lucide:shield-check"
         },
         {
           "label": "Observability",
-          "body": "Metrics, logs, traces · OpenTelemetry.",
-          "tone": "cyan"
+          "body": "Метрики, логи, трейсы (Prometheus, Grafana, OpenTelemetry).",
+          "tone": "cyan",
+          "icon": "lucide:activity"
         },
         {
           "label": "Feature flags",
           "body": "Разделение deploy и release.",
-          "tone": "cyan"
+          "tone": "cyan",
+          "icon": "lucide:settings"
         }
-      ]
+      ],
+      "icon": "lucide:settings"
     },
     {
       "id": "architecture",
       "title": "Архитектура · delivery & feedback",
       "span": 6,
       "tone": "cyan",
-      "type": "graph",
+      "icon": "lucide:network",
+      "type": "architecture",
       "nodes": [
         {
           "id": "dev",
           "lines": [
             "Dev",
-            "Git repository"
+            "Git"
           ],
-          "x": 8,
-          "y": 27,
-          "w": 120,
-          "h": 62,
-          "tone": "pink"
+          "tone": "pink",
+          "icon": "lucide:git-branch",
+          "layer": 0
         },
         {
           "id": "ci",
           "lines": [
             "CI/CD",
-            "Build & test"
+            "Сборка и тесты"
           ],
-          "x": 159,
-          "y": 27,
-          "w": 120,
-          "h": 62,
-          "tone": "blue"
-        },
-        {
-          "id": "registry",
-          "lines": [
-            "Registry",
-            "Images · SBOM"
-          ],
-          "x": 310,
-          "y": 27,
-          "w": 120,
-          "h": 62,
-          "tone": "blue"
-        },
-        {
-          "id": "runtime",
-          "lines": [
-            "Runtime",
-            "Kubernetes"
-          ],
-          "x": 466,
-          "y": 27,
-          "w": 126,
-          "h": 62,
-          "tone": "cyan"
+          "tone": "blue",
+          "icon": "lucide:settings",
+          "layer": 1
         },
         {
           "id": "iac",
           "lines": [
             "IaC / GitOps",
-            "Desired state"
+            "Terraform / Helm"
           ],
-          "x": 159,
-          "y": 155,
-          "w": 145,
-          "h": 50,
-          "tone": "pink"
+          "tone": "pink",
+          "icon": "lucide:layers",
+          "layer": 1
+        },
+        {
+          "id": "registry",
+          "lines": [
+            "Registry",
+            "Образы · SBOM"
+          ],
+          "tone": "blue",
+          "layer": 2,
+          "object": {
+            "kind": "database"
+          }
+        },
+        {
+          "id": "runtime",
+          "lines": [
+            "Kubernetes",
+            "Приложения"
+          ],
+          "tone": "cyan",
+          "layer": 3,
+          "object": {
+            "kind": "cluster",
+            "count": 3
+          }
         },
         {
           "id": "ops",
           "lines": [
             "Ops / SRE",
-            "Telemetry · SLO"
+            "Метрики · SLO"
           ],
-          "x": 441,
-          "y": 155,
-          "w": 151,
-          "h": 50,
-          "tone": "green"
+          "tone": "green",
+          "icon": "lucide:activity",
+          "layer": 4
         }
       ],
       "edges": [
@@ -527,7 +565,7 @@
           "to": "dev"
         }
       ],
-      "caption": "GitOps: изменение desired state → reconciliation; runtime telemetry → эксплуатация → backlog разработки."
+      "caption": "GitOps: изменение desired state → reconciliation; мониторинг, логи, трейсы и инциденты возвращаются в backlog."
     },
     {
       "id": "tools",
@@ -564,6 +602,45 @@
           "Security",
           "Trivy · Snyk · OPA"
         ]
+      ],
+      "icon": "lucide:package",
+      "cell_icons": [
+        {
+          "row": 0,
+          "column": 1,
+          "icons": [
+            "brand:gitlab"
+          ]
+        },
+        {
+          "row": 1,
+          "column": 1,
+          "icons": [
+            "brand:gitlab"
+          ]
+        },
+        {
+          "row": 2,
+          "column": 1,
+          "icons": [
+            "brand:terraform",
+            "brand:ansible"
+          ]
+        },
+        {
+          "row": 3,
+          "column": 1,
+          "icons": [
+            "brand:kubernetes"
+          ]
+        },
+        {
+          "row": 4,
+          "column": 1,
+          "icons": [
+            "brand:prometheus"
+          ]
+        }
       ]
     },
     {
@@ -575,25 +652,36 @@
       "items": [
         {
           "label": "Скорость",
-          "body": "Быстрая доставка и эксперименты.",
-          "tone": "green"
+          "body": "Быстрая доставка изменений и экспериментов.",
+          "tone": "green",
+          "icon": "lucide:rocket"
         },
         {
           "label": "Стабильность",
-          "body": "Меньше рисков изменений.",
-          "tone": "green"
+          "body": "Стабильность и доступность сервисов; меньше рисков изменений.",
+          "tone": "green",
+          "icon": "lucide:shield-check"
         },
         {
           "label": "Восстановление",
-          "body": "Сокращение времени простоя.",
-          "tone": "green"
+          "body": "Снижение операционных рисков и времени восстановления.",
+          "tone": "green",
+          "icon": "lucide:refresh-cw"
         },
         {
           "label": "Предсказуемость",
-          "body": "Измеримый, повторяемый delivery.",
-          "tone": "green"
+          "body": "Предсказуемая масштабируемая инфраструктура.",
+          "tone": "green",
+          "icon": "lucide:layers"
+        },
+        {
+          "label": "Прозрачность",
+          "body": "Измеримые процессы и результаты.",
+          "tone": "green",
+          "icon": "lucide:chart-no-axes-column"
         }
-      ]
+      ],
+      "icon": "lucide:target"
     },
     {
       "id": "antipatterns",
@@ -605,29 +693,35 @@
         {
           "label": "Silos",
           "body": "Dev и Ops разделены.",
-          "tone": "red"
+          "tone": "red",
+          "icon": "lucide:users"
         },
         {
           "label": "Manual",
           "body": "Ручные операции.",
-          "tone": "red"
+          "tone": "red",
+          "icon": "lucide:settings"
         },
         {
           "label": "No SLO",
           "body": "Нет измеримых целей.",
-          "tone": "red"
+          "tone": "red",
+          "icon": "lucide:target"
         },
         {
           "label": "Unsafe release",
-          "body": "Нет quality gates.",
-          "tone": "red"
+          "body": "Частые изменения без контроля качества.",
+          "tone": "red",
+          "icon": "lucide:siren"
         },
         {
           "label": "Late security",
           "body": "Проверки постфактум.",
-          "tone": "red"
+          "tone": "red",
+          "icon": "lucide:shield-check"
         }
-      ]
+      ],
+      "icon": "lucide:shield-check"
     },
     {
       "id": "maturity",
@@ -637,31 +731,37 @@
       "type": "levels",
       "items": [
         {
-          "label": "L0",
+          "label": "L0 · Начальный",
           "body": "Ручные процессы, silos.",
-          "tone": "neutral"
+          "tone": "neutral",
+          "icon": "lucide:users"
         },
         {
-          "label": "L1",
-          "body": "CI, базовая автоматизация.",
-          "tone": "blue"
+          "label": "L1 · Базовый",
+          "body": "CI, базовая автоматизация, контейнеры.",
+          "tone": "blue",
+          "icon": "lucide:settings"
         },
         {
-          "label": "L2",
-          "body": "CD, IaC, мониторинг, SLO.",
-          "tone": "cyan"
+          "label": "L2 · Развивающийся",
+          "body": "CD, IaC, базовый мониторинг, SLO.",
+          "tone": "cyan",
+          "icon": "lucide:workflow"
         },
         {
-          "label": "L3",
-          "body": "GitOps, observability, security gates.",
-          "tone": "green"
+          "label": "L3 · Продвинутый",
+          "body": "GitOps, полная observability, безопасность в pipeline.",
+          "tone": "green",
+          "icon": "lucide:git-branch"
         },
         {
-          "label": "L4",
-          "body": "Platform engineering, self-service, оптимизация.",
-          "tone": "pink"
+          "label": "L4 · Оптимизированный",
+          "body": "Platform engineering, self-service, непрерывное улучшение.",
+          "tone": "pink",
+          "icon": "lucide:layers"
         }
-      ]
+      ],
+      "icon": "lucide:layers"
     },
     {
       "id": "takeaways",
@@ -673,28 +773,33 @@
         {
           "label": "Time to Value",
           "body": "Сократить путь от идеи до безопасного работающего сервиса.",
-          "tone": "cyan"
+          "tone": "cyan",
+          "icon": "lucide:target"
         },
         {
           "label": "Не набор инструментов",
           "body": "Культура, люди, практики и ответственность.",
-          "tone": "cyan"
+          "tone": "cyan",
+          "icon": "lucide:users"
         },
         {
           "label": "Надёжность",
           "body": "Скорость без потери безопасности и стабильности.",
-          "tone": "cyan"
+          "tone": "cyan",
+          "icon": "lucide:shield-check"
         },
         {
           "label": "Непрерывный цикл",
           "body": "Автоматизация, измерение, обратная связь и улучшение.",
-          "tone": "cyan"
+          "tone": "cyan",
+          "icon": "lucide:repeat"
         }
-      ]
+      ],
+      "icon": "lucide:book-open"
     }
   ],
   "translation": {
     "source_id": "devops-approach",
-    "source_digest": "b21b068442de5716589979739da05906018328d4449bff15f665ebfc010ca855"
+    "source_digest": "a8e5e2dc608ee8ac7be4f6b998e87e3382f6366fee1b828ff218e657c09b4715"
   }
 }

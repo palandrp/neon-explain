@@ -3,11 +3,12 @@ set -euo pipefail
 show=0
 ndjson=0
 localizations=0
+upgrade=
 while [[ ${1:-} == --* ]]; do
-  case "$1" in --show) show=1;; --ndjson) ndjson=1;; --localizations) localizations=1;; *) echo 'Usage: scripts/import.sh [--show] [--ndjson|--localizations] FILE...' >&2; exit 2;; esac
+  case "$1" in --upgrade-from) [[ $# -ge 2 && -r $2 && -f $2 ]] || { echo 'Expected digest file required.' >&2; exit 2; }; upgrade=$(realpath "$2"); localizations=1; shift;; --show) show=1;; --ndjson) ndjson=1;; --localizations) localizations=1;; *) echo 'Usage: scripts/import.sh [--show] [--ndjson|--localizations|--upgrade-from DIGESTS.json] FILE...' >&2; exit 2;; esac
   shift
 done
-[[ $# -gt 0 ]] || { echo 'Usage: scripts/import.sh [--show] [--ndjson|--localizations] FILE...' >&2; exit 2; }
+[[ $# -gt 0 ]] || { echo 'Usage: scripts/import.sh [--show] [--ndjson|--localizations|--upgrade-from DIGESTS.json] FILE...' >&2; exit 2; }
 files=()
 for file in "$@"; do
   [[ -f $file && -r $file ]] || { echo 'Input file missing or unreadable.' >&2; exit 2; }
@@ -21,6 +22,7 @@ if (( localizations )); then
   if (( ndjson )); then echo 'Choose --ndjson or --localizations.' >&2; exit 2; fi
   args=(--localizations)
   if (( show )); then args+=(--show); fi
+  if [[ -n $upgrade ]]; then args+=(--upgrade); fi
   python3 -c 'import json,sys; from pathlib import Path
 def unique(pairs):
     result={}
@@ -29,7 +31,7 @@ def unique(pairs):
         result[k]=v
     return result
 rows=[json.dumps(json.loads(Path(name).read_text(encoding="utf-8"),object_pairs_hook=unique),ensure_ascii=True,allow_nan=False) for name in sys.argv[1:]]
-print("\n".join(rows))' "${files[@]}" | docker compose exec -T app python -m neon_explain.data_cli "${args[@]}"
+print("\n".join(rows))' ${upgrade:+"$upgrade"} "${files[@]}" | docker compose exec -T app python -m neon_explain.data_cli "${args[@]}"
   exit
 fi
 for file in "${files[@]}"; do

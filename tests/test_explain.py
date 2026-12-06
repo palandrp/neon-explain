@@ -127,7 +127,7 @@ class StoreTests(unittest.TestCase):
         candidates=self.tools.search_explanations('sre')
         self.assertEqual([m['id'] for m in candidates],['sre-approach','devops-approach'])
         docs=[self.tools.get_explanation(m['id']) for m in candidates]
-        self.assertEqual(len(docs[0]['document']['tiles']),15)
+        self.assertEqual(len(docs[0]['document']['tiles']),16)
         self.assertEqual(len(docs[1]['document']['tiles']),14)
         self.assertEqual(docs[0]['revision'],1)
         for record in docs:
@@ -164,9 +164,9 @@ class StoreTests(unittest.TestCase):
     def test_validation(self):
         cases=[]
         d=self.draft();d['tiles'][1]['id']=d['tiles'][0]['id'];cases.append(d)
-        d=self.draft();d['tiles'][2]['edges'][0]['to']='absent';cases.append(d)
-        d=self.draft();d['tiles'][2]['nodes'][0]['w']=999;cases.append(d)
-        d=self.draft();d['tiles'][2]['nodes'][1]['x']=d['tiles'][2]['nodes'][0]['x'];cases.append(d)
+        d=self.draft();d['tiles'][2]['nodes'][1]['id']=d['tiles'][2]['nodes'][0]['id'];cases.append(d)
+        d=self.draft();d['tiles'][2]['split']=999;cases.append(d)
+        d=self.draft();d['tiles'][2]['split']=1;cases.append(d)
         d=self.draft();d['tiles'][3]['rows'][0].append('extra');cases.append(d)
         d=self.draft();d['tiles'][0]['span']=True;cases.append(d)
         d=self.draft();d['id']='../../etc/passwd';cases.append(d)

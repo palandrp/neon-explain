@@ -243,6 +243,14 @@ Import creates revision 1. Identical content is a no-op; conflicting or archived
 
 Use `--localizations` for a bundle of related JSON files. It imports sources before translations in one transaction and promotes a matching legacy non-English source to the supplied English source while retaining its previous revision. A differing or locally edited source rejects the bundle; import or edit it separately through revision-aware operations. Repeating the same import is a no-op.
 
+For a curated catalog update, pass the expected digests of the previous documents:
+
+```sh
+./scripts/import.sh --upgrade-from catalog/upgrade/visual-content.json catalog/*.json
+```
+
+The digest file maps document IDs to SHA-256 hashes of canonical JSON (sorted keys, UTF-8, compact separators). All documents must match the expected digest or the new content, or be absent; archived or independently edited documents reject the entire import. Sources are written before translations, with revision history retained. The active selection is unchanged unless `--show` is specified.
+
 NDJSON includes current non-archived documents only. Use a SQLite backup to preserve accounts, audit, archive state, revision history and display selection.
 
 ### Database compatibility

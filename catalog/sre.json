@@ -31,30 +31,36 @@
       "items": [
         {
           "label": "Discipline",
-          "body": "Software Engineering + Operations.",
-          "tone": "cyan"
+          "body": "Engineering discipline at the intersection of software development and operations.",
+          "tone": "cyan",
+          "icon": "lucide:settings"
         },
         {
           "label": "Focus",
           "body": "Reliability, availability, performance and efficiency.",
-          "tone": "cyan"
+          "tone": "cyan",
+          "icon": "lucide:activity"
         },
         {
           "label": "Method",
-          "body": "Measurable SLOs, automation, data-driven decisions.",
-          "tone": "cyan"
+          "body": "Measurable objectives (SLOs), automation and data-driven decisions.",
+          "tone": "cyan",
+          "icon": "lucide:target"
         },
         {
           "label": "Risk",
-          "body": "Failures are inevitable; manage their consequences.",
-          "tone": "amber"
+          "body": "Accept inevitable failures and manage risk rather than aiming for zero incidents.",
+          "tone": "amber",
+          "icon": "lucide:scale"
         },
         {
           "label": "Origins",
           "body": "Google, 2003; Site Reliability Engineering books (2016, 2018).",
-          "tone": "neutral"
+          "tone": "neutral",
+          "icon": "lucide:book-open"
         }
-      ]
+      ],
+      "icon": "lucide:settings"
     },
     {
       "id": "comparison",
@@ -83,6 +89,30 @@
           "Reliability as an engineering problem",
           "SLOs, automation, risk, error budget"
         ]
+      ],
+      "icon": "lucide:scale",
+      "cell_icons": [
+        {
+          "row": 0,
+          "column": 0,
+          "icons": [
+            "lucide:server"
+          ]
+        },
+        {
+          "row": 1,
+          "column": 0,
+          "icons": [
+            "lucide:infinity"
+          ]
+        },
+        {
+          "row": 2,
+          "column": 0,
+          "icons": [
+            "lucide:settings"
+          ]
+        }
       ]
     },
     {
@@ -94,30 +124,36 @@
       "items": [
         {
           "label": "Measurement",
-          "body": "SLI/SLO.",
-          "tone": "blue"
+          "body": "Measure reliability using SLIs and SLOs.",
+          "tone": "blue",
+          "icon": "lucide:chart-no-axes-column"
         },
         {
           "label": "Automation",
           "body": "Automate repetitive work.",
-          "tone": "cyan"
+          "tone": "cyan",
+          "icon": "lucide:settings"
         },
         {
           "label": "Risk",
-          "body": "Balance reliability, speed and cost.",
-          "tone": "amber"
+          "body": "Explicit trade-off between reliability, delivery speed and cost.",
+          "tone": "amber",
+          "icon": "lucide:scale"
         },
         {
           "label": "Embrace failure",
           "body": "Design for failure and fast recovery.",
-          "tone": "red"
+          "tone": "red",
+          "icon": "lucide:siren"
         },
         {
           "label": "Responsibility",
           "body": "Collaborate with development and business.",
-          "tone": "green"
+          "tone": "green",
+          "icon": "lucide:users"
         }
-      ]
+      ],
+      "icon": "lucide:target"
     },
     {
       "id": "practices",
@@ -129,44 +165,53 @@
         {
           "label": "SLI / SLO / SLA",
           "body": "Define and monitor.",
-          "tone": "cyan"
+          "tone": "cyan",
+          "icon": "lucide:target"
         },
         {
           "label": "Error budget",
-          "body": "Prioritize changes.",
-          "tone": "amber"
+          "body": "Manage error budgets and prioritize changes.",
+          "tone": "amber",
+          "icon": "lucide:gauge"
         },
         {
           "label": "Observability",
           "body": "Metrics, logs, traces.",
-          "tone": "blue"
+          "tone": "blue",
+          "icon": "lucide:activity"
         },
         {
           "label": "Incidents",
-          "body": "Blameless postmortem.",
-          "tone": "red"
+          "body": "Incident response and blameless postmortems.",
+          "tone": "red",
+          "icon": "lucide:siren"
         },
         {
           "label": "Releases",
           "body": "Canary, blue/green, rollout.",
-          "tone": "pink"
+          "tone": "pink",
+          "icon": "lucide:rocket"
         },
         {
           "label": "Automation",
           "body": "IaC, GitOps, self-healing.",
-          "tone": "cyan"
+          "tone": "cyan",
+          "icon": "lucide:settings"
         },
         {
           "label": "Capacity",
           "body": "Capacity and cost planning.",
-          "tone": "neutral"
+          "tone": "neutral",
+          "icon": "lucide:chart-no-axes-column"
         },
         {
           "label": "Resilience",
           "body": "Reliable design, chaos engineering.",
-          "tone": "green"
+          "tone": "green",
+          "icon": "lucide:shield-check"
         }
-      ]
+      ],
+      "icon": "lucide:workflow"
     },
     {
       "id": "service-levels",
@@ -180,25 +225,50 @@
       ],
       "rows": [
         [
-          "SLI · Indicator",
+          "SLI · Service Level Indicator",
           "Measurable quality indicator: availability, latency, error rate."
         ],
         [
-          "SLO · Objective",
+          "SLO · Service Level Objective",
           "Target SLI value, e.g. ≥99.9% over 30 days."
         ],
         [
-          "SLA · Agreement",
-          "Formal commitment to the user; terms and compensation."
+          "SLA · Service Level Agreement",
+          "Formal commitment to the user: contract, penalties or compensation."
         ]
+      ],
+      "icon": "lucide:gauge",
+      "cell_icons": [
+        {
+          "row": 0,
+          "column": 0,
+          "icons": [
+            "lucide:activity"
+          ]
+        },
+        {
+          "row": 1,
+          "column": 0,
+          "icons": [
+            "lucide:target"
+          ]
+        },
+        {
+          "row": 2,
+          "column": 0,
+          "icons": [
+            "lucide:file-text"
+          ]
+        }
       ]
     },
     {
       "id": "lifecycle",
       "title": "Reliability lifecycle",
-      "span": 3,
+      "span": 4,
       "tone": "cyan",
-      "type": "graph",
+      "icon": "lucide:refresh-cw",
+      "type": "cycle",
       "nodes": [
         {
           "id": "slo",
@@ -206,59 +276,44 @@
             "Define SLO",
             "Reliability target"
           ],
-          "x": 10,
-          "y": 10,
-          "w": 174,
-          "h": 52,
-          "tone": "pink"
+          "tone": "pink",
+          "icon": "lucide:target"
         },
         {
           "id": "sli",
           "lines": [
             "Measure SLI",
-            "Collect data"
+            "Collect and analyze"
           ],
-          "x": 213,
-          "y": 10,
-          "w": 174,
-          "h": 52,
-          "tone": "blue"
+          "tone": "blue",
+          "icon": "lucide:chart-no-axes-column"
         },
         {
           "id": "budget",
           "lines": [
-            "Error budget",
-            "Manage risk"
+            "Manage risk",
+            "Error budget"
           ],
-          "x": 416,
-          "y": 10,
-          "w": 174,
-          "h": 52,
-          "tone": "green"
+          "tone": "green",
+          "icon": "lucide:scale"
         },
         {
           "id": "automate",
           "lines": [
             "Automate",
-            "Resilience"
+            "Resilience & scaling"
           ],
-          "x": 416,
-          "y": 150,
-          "w": 174,
-          "h": 52,
-          "tone": "amber"
+          "tone": "amber",
+          "icon": "lucide:settings"
         },
         {
           "id": "incidents",
           "lines": [
             "Respond",
-            "Incidents / postmortem"
+            "Recover service"
           ],
-          "x": 213,
-          "y": 150,
-          "w": 174,
-          "h": 52,
-          "tone": "red"
+          "tone": "red",
+          "icon": "lucide:siren"
         },
         {
           "id": "improve",
@@ -266,98 +321,89 @@
             "Improve",
             "Address causes"
           ],
-          "x": 10,
-          "y": 150,
-          "w": 174,
-          "h": 52,
-          "tone": "cyan"
+          "tone": "cyan",
+          "icon": "lucide:refresh-cw"
         }
       ],
-      "edges": [
-        {
-          "from": "slo",
-          "to": "sli"
-        },
-        {
-          "from": "sli",
-          "to": "budget"
-        },
-        {
-          "from": "budget",
-          "to": "automate"
-        },
-        {
-          "from": "automate",
-          "to": "incidents"
-        },
-        {
-          "from": "incidents",
-          "to": "improve"
-        },
-        {
-          "from": "improve",
-          "to": "slo"
-        }
-      ],
-      "caption": "Goals → data → risk → automation → recovery → continuous improvement."
+      "center": "SRE",
+      "caption": "Objectives → data → risk → automation → recovery → continuous improvement."
     },
     {
       "id": "error-budget",
       "title": "Error Budget",
+      "span": 2,
+      "tone": "amber",
+      "icon": "lucide:gauge",
+      "type": "metric",
+      "value": 43.2,
+      "unit": "min",
+      "label": "Allowed downtime over 30 days at 99.9% SLO",
+      "data_kind": "derived",
+      "source": "30 × 24 × 60 × (1 − 0.999) = 43.2; time-based availability SLI.",
+      "caption": "Error budget = 100% − SLO = 0.1%. While budget remains, changes may proceed; when exhausted, prioritize stability and suspend risky changes."
+    },
+    {
+      "id": "budget-comparison",
+      "title": "Downtime budget by availability SLO",
       "span": 3,
       "tone": "amber",
-      "type": "list",
-      "items": [
+      "icon": "lucide:chart-no-axes-column",
+      "type": "chart",
+      "chart_type": "bar",
+      "labels": [
+        "99%",
+        "99.9%",
+        "99.99%"
+      ],
+      "series": [
         {
-          "label": "Error budget",
-          "body": "Allowed unreliability: 100% − SLO.",
-          "tone": "amber"
-        },
-        {
-          "label": "Example",
-          "body": "99.9% SLO over 30 days → 0.1% budget (43.2 min for a time-based SLI).",
-          "tone": "pink"
-        },
-        {
-          "label": "Budget remains",
-          "body": "Changes can proceed.",
-          "tone": "green"
-        },
-        {
-          "label": "Exhausted",
-          "body": "Prioritize stability; suspend risky changes.",
-          "tone": "red"
+          "label": "Minutes",
+          "tone": "amber",
+          "values": [
+            432,
+            43.2,
+            4.32
+          ]
         }
-      ]
+      ],
+      "unit": "min",
+      "data_kind": "derived",
+      "source": "30 days = 43,200 min; 43,200 × (1 − SLO).",
+      "caption": "For a time-based availability SLI. 99%: 7 h 12 min; 99.9%: 43.2 min; 99.99%: 4.32 min."
     },
     {
       "id": "observability",
       "title": "Observability",
-      "span": 3,
+      "span": 2,
       "tone": "blue",
       "type": "list",
       "items": [
         {
           "label": "Metrics",
           "body": "Numerical indicators (Prometheus).",
-          "tone": "green"
+          "tone": "green",
+          "icon": "lucide:chart-no-axes-column"
         },
         {
           "label": "Logs",
           "body": "Events and operational details.",
-          "tone": "pink"
+          "tone": "pink",
+          "icon": "lucide:file-text"
         },
         {
           "label": "Traces",
           "body": "End-to-end request path (OpenTelemetry).",
-          "tone": "blue"
+          "tone": "blue",
+          "icon": "lucide:workflow"
         },
         {
           "label": "Context",
           "body": "Correlation ID, metadata, dashboards, alerts.",
-          "tone": "cyan"
+          "tone": "cyan",
+          "icon": "lucide:search"
         }
-      ]
+      ],
+      "icon": "lucide:activity"
     },
     {
       "id": "responsibilities",
@@ -369,34 +415,41 @@
         {
           "label": "Platform",
           "body": "Kubernetes, VMs, services, infrastructure.",
-          "tone": "blue"
+          "tone": "blue",
+          "icon": "lucide:cloud"
         },
         {
           "label": "Operations",
-          "body": "IaC, GitOps, CI/CD.",
-          "tone": "cyan"
+          "body": "IaC (Terraform/Ansible), GitOps, CI/CD.",
+          "tone": "cyan",
+          "icon": "lucide:settings"
         },
         {
           "label": "Observability",
           "body": "Monitoring, logs, traces, SLOs.",
-          "tone": "blue"
+          "tone": "blue",
+          "icon": "lucide:activity"
         },
         {
           "label": "Incidents",
           "body": "On-call, diagnosis, recovery, postmortem.",
-          "tone": "red"
+          "tone": "red",
+          "icon": "lucide:siren"
         },
         {
           "label": "Capacity",
           "body": "Planning, scaling, optimization.",
-          "tone": "amber"
+          "tone": "amber",
+          "icon": "lucide:gauge"
         },
         {
           "label": "Cost",
           "body": "SRE / FinOps: reliability at reasonable cost.",
-          "tone": "green"
+          "tone": "green",
+          "icon": "lucide:scale"
         }
-      ]
+      ],
+      "icon": "lucide:layers"
     },
     {
       "id": "incidents",
@@ -408,29 +461,35 @@
         {
           "label": "Detect",
           "body": "Alert, monitoring signal, user or system report.",
-          "tone": "red"
+          "tone": "red",
+          "icon": "lucide:siren"
         },
         {
           "label": "Triage",
           "body": "Assess impact, severity and priority.",
-          "tone": "amber"
+          "tone": "amber",
+          "icon": "lucide:search"
         },
         {
           "label": "Mitigate",
           "body": "Remove the cause or apply a workaround.",
-          "tone": "blue"
+          "tone": "blue",
+          "icon": "lucide:settings"
         },
         {
           "label": "Resolve",
           "body": "Restore service and verify SLOs.",
-          "tone": "green"
+          "tone": "green",
+          "icon": "lucide:shield-check"
         },
         {
           "label": "Learn",
           "body": "Postmortem, causes and prevention measures.",
-          "tone": "pink"
+          "tone": "pink",
+          "icon": "lucide:file-text"
         }
-      ]
+      ],
+      "icon": "lucide:siren"
     },
     {
       "id": "reliable-operations",
@@ -442,34 +501,40 @@
         {
           "label": "Releases",
           "body": "Canary, blue/green, rolling update, feature flags.",
-          "tone": "pink"
+          "tone": "pink",
+          "icon": "lucide:rocket"
         },
         {
           "label": "Resilience",
           "body": "Retry, timeout, circuit breaker, bulkhead, rate limiting.",
-          "tone": "blue"
+          "tone": "blue",
+          "icon": "lucide:network"
         },
         {
           "label": "Failure testing",
-          "body": "Chaos Mesh, Litmus.",
-          "tone": "amber"
+          "body": "Chaos engineering (Chaos Mesh, Litmus).",
+          "tone": "amber",
+          "icon": "lucide:flask-conical"
         },
         {
           "label": "Self-healing",
           "body": "Health checks, liveness/readiness, restart, autoscaling.",
-          "tone": "cyan"
+          "tone": "cyan",
+          "icon": "lucide:refresh-cw"
         },
         {
           "label": "HA",
           "body": "Multi-zone design, replication, graceful degradation.",
-          "tone": "green"
+          "tone": "green",
+          "icon": "lucide:cloud"
         }
-      ]
+      ],
+      "icon": "lucide:shield-check"
     },
     {
       "id": "toolchain",
       "title": "Tools",
-      "span": 2,
+      "span": 3,
       "tone": "blue",
       "type": "table",
       "headers": [
@@ -501,6 +566,31 @@
           "Platform",
           "Kubernetes, Argo CD"
         ]
+      ],
+      "icon": "lucide:package",
+      "cell_icons": [
+        {
+          "row": 0,
+          "column": 1,
+          "icons": [
+            "brand:prometheus"
+          ]
+        },
+        {
+          "row": 4,
+          "column": 1,
+          "icons": [
+            "brand:terraform",
+            "brand:ansible"
+          ]
+        },
+        {
+          "row": 5,
+          "column": 1,
+          "icons": [
+            "brand:kubernetes"
+          ]
+        }
       ]
     },
     {
@@ -534,85 +624,137 @@
           "Jobs",
           "Successful jobs ≥99.95%"
         ]
+      ],
+      "icon": "lucide:chart-no-axes-column",
+      "cell_icons": [
+        {
+          "row": 0,
+          "column": 0,
+          "icons": [
+            "lucide:activity"
+          ]
+        },
+        {
+          "row": 1,
+          "column": 0,
+          "icons": [
+            "lucide:gauge"
+          ]
+        },
+        {
+          "row": 2,
+          "column": 0,
+          "icons": [
+            "lucide:siren"
+          ]
+        },
+        {
+          "row": 3,
+          "column": 0,
+          "icons": [
+            "lucide:chart-no-axes-column"
+          ]
+        },
+        {
+          "row": 4,
+          "column": 0,
+          "icons": [
+            "lucide:workflow"
+          ]
+        }
       ]
     },
     {
       "id": "patterns",
       "title": "Architectural patterns",
-      "span": 5,
+      "span": 3,
       "tone": "blue",
       "type": "list",
       "items": [
         {
           "label": "Load balancing",
-          "body": "Distribute load.",
-          "tone": "cyan"
+          "body": "Distribute requests across instances.",
+          "tone": "cyan",
+          "icon": "lucide:network"
         },
         {
           "label": "Replication / HA",
-          "body": "Redundancy.",
-          "tone": "blue"
+          "body": "Redundancy and high availability.",
+          "tone": "blue",
+          "icon": "lucide:server"
         },
         {
           "label": "Sharding",
-          "body": "Scaling.",
-          "tone": "blue"
+          "body": "Partition data for scale.",
+          "tone": "blue",
+          "icon": "lucide:layers"
         },
         {
           "label": "Multi-AZ / Region",
           "body": "Isolate failure domains.",
-          "tone": "green"
+          "tone": "green",
+          "icon": "lucide:cloud"
         },
         {
           "label": "Queues",
-          "body": "Decouple components.",
-          "tone": "pink"
+          "body": "Decouple components and process asynchronously.",
+          "tone": "pink",
+          "icon": "lucide:package"
         },
         {
           "label": "Circuit breaker",
           "body": "Limit cascading failures.",
-          "tone": "amber"
+          "tone": "amber",
+          "icon": "lucide:shield-check"
         },
         {
           "label": "Caching",
-          "body": "Performance.",
-          "tone": "cyan"
+          "body": "Reduce latency and backend load.",
+          "tone": "cyan",
+          "icon": "lucide:database"
         }
-      ]
+      ],
+      "icon": "lucide:network"
     },
     {
       "id": "conclusions",
       "title": "Key takeaways",
-      "span": 4,
+      "span": 3,
       "tone": "green",
       "type": "list",
       "items": [
         {
           "label": "Engineering",
           "body": "SRE is reliability engineering, not just operations.",
-          "tone": "cyan"
+          "tone": "cyan",
+          "icon": "lucide:settings"
         },
         {
           "label": "SLO + error budget",
           "body": "Measurable risk management.",
-          "tone": "amber"
+          "tone": "amber",
+          "icon": "lucide:target"
         },
         {
           "label": "Incidents",
           "body": "Fast recovery and learning matter.",
-          "tone": "red"
+          "tone": "red",
+          "icon": "lucide:refresh-cw"
         },
         {
           "label": "Foundation",
           "body": "Automation, observability, resilient design.",
-          "tone": "blue"
+          "tone": "blue",
+          "icon": "lucide:shield-check"
         },
         {
           "label": "Goal",
           "body": "Reliable, scalable and cost-efficient services.",
-          "tone": "green"
+          "tone": "green",
+          "icon": "lucide:users"
         }
-      ]
+      ],
+      "icon": "lucide:book-open"
     }
   ]
 }

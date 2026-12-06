@@ -27,25 +27,30 @@
       "items": [
         {
           "label": "Culture and approach",
-          "body": "Dev, Ops, security and business share responsibility for delivering value.",
-          "tone": "cyan"
+          "body": "Dev, Ops, security and adjacent teams share responsibility for delivering user value.",
+          "tone": "cyan",
+          "icon": "lucide:users"
         },
         {
           "label": "Practices and processes",
-          "body": "Faster, higher-quality software delivery through automation.",
-          "tone": "cyan"
+          "body": "Practices, processes and tools accelerate software delivery and improve quality.",
+          "tone": "cyan",
+          "icon": "lucide:workflow"
         },
         {
           "label": "Feedback",
-          "body": "Measurement, shared responsibility and continuous improvement.",
-          "tone": "cyan"
+          "body": "Automation, shared ownership, measurement and continuous improvement.",
+          "tone": "cyan",
+          "icon": "lucide:repeat"
         },
         {
           "label": "Origins · 2009",
           "body": "DevOpsDays, early development of the movement; widespread adoption in the 2010s.",
-          "tone": "neutral"
+          "tone": "neutral",
+          "icon": "lucide:book-open"
         }
-      ]
+      ],
+      "icon": "lucide:users"
     },
     {
       "id": "ideas",
@@ -56,182 +61,116 @@
       "items": [
         {
           "label": "Value",
-          "body": "A shared team objective.",
-          "tone": "cyan"
+          "body": "A shared goal: value for the user.",
+          "tone": "cyan",
+          "icon": "lucide:users"
         },
         {
           "label": "Automation",
-          "body": "Repeatability.",
-          "tone": "cyan"
+          "body": "Automate processes and make them repeatable.",
+          "tone": "cyan",
+          "icon": "lucide:settings"
         },
         {
           "label": "Delivery",
           "body": "Frequent, safe releases.",
-          "tone": "cyan"
+          "tone": "cyan",
+          "icon": "lucide:rocket"
         },
         {
           "label": "DevSecOps",
-          "body": "Built-in security.",
-          "tone": "cyan"
+          "body": "Reliability and security are built into delivery.",
+          "tone": "cyan",
+          "icon": "lucide:shield-check"
         },
         {
           "label": "Measurement",
           "body": "Measure and improve.",
-          "tone": "cyan"
+          "tone": "cyan",
+          "icon": "lucide:chart-no-axes-column"
         }
-      ]
+      ],
+      "icon": "lucide:lightbulb"
     },
     {
       "id": "lifecycle",
       "title": "DevOps Lifecycle",
       "span": 4,
       "tone": "cyan",
-      "type": "graph",
+      "icon": "lucide:infinity",
+      "type": "loop",
       "nodes": [
         {
           "id": "plan",
           "lines": [
             "Plan"
           ],
-          "x": 16,
-          "y": 16,
-          "w": 120,
-          "h": 44,
-          "tone": "blue"
+          "tone": "blue",
+          "icon": "lucide:file-text"
         },
         {
           "id": "code",
           "lines": [
             "Code"
           ],
-          "x": 164,
-          "y": 16,
-          "w": 120,
-          "h": 44,
-          "tone": "blue"
+          "tone": "blue",
+          "icon": "lucide:code"
         },
         {
           "id": "build",
           "lines": [
             "Build"
           ],
-          "x": 312,
-          "y": 16,
-          "w": 120,
-          "h": 44,
-          "tone": "blue"
+          "tone": "blue",
+          "icon": "lucide:package"
         },
         {
           "id": "test",
           "lines": [
             "Test"
           ],
-          "x": 460,
-          "y": 16,
-          "w": 120,
-          "h": 44,
-          "tone": "blue"
+          "tone": "blue",
+          "icon": "lucide:flask-conical"
         },
         {
           "id": "release",
           "lines": [
             "Release"
           ],
-          "x": 460,
-          "y": 150,
-          "w": 120,
-          "h": 44,
-          "tone": "green"
+          "tone": "green",
+          "icon": "lucide:rocket"
         },
         {
           "id": "deploy",
           "lines": [
             "Deploy"
           ],
-          "x": 312,
-          "y": 150,
-          "w": 120,
-          "h": 44,
-          "tone": "green"
+          "tone": "green",
+          "icon": "lucide:container"
         },
         {
           "id": "operate",
           "lines": [
             "Operate"
           ],
-          "x": 164,
-          "y": 150,
-          "w": 120,
-          "h": 44,
-          "tone": "green"
+          "tone": "green",
+          "icon": "lucide:server"
         },
         {
           "id": "monitor",
           "lines": [
             "Monitor"
           ],
-          "x": 16,
-          "y": 150,
-          "w": 120,
-          "h": 44,
-          "tone": "green"
-        },
-        {
-          "id": "feedback",
-          "lines": [
-            "Feedback",
-            "Dev ↔ Ops"
-          ],
-          "x": 225,
-          "y": 83,
-          "w": 150,
-          "h": 50,
-          "tone": "pink"
+          "tone": "green",
+          "icon": "lucide:activity"
         }
       ],
-      "edges": [
-        {
-          "from": "plan",
-          "to": "code"
-        },
-        {
-          "from": "code",
-          "to": "build"
-        },
-        {
-          "from": "build",
-          "to": "test"
-        },
-        {
-          "from": "test",
-          "to": "release"
-        },
-        {
-          "from": "release",
-          "to": "deploy"
-        },
-        {
-          "from": "deploy",
-          "to": "operate"
-        },
-        {
-          "from": "operate",
-          "to": "monitor"
-        },
-        {
-          "from": "monitor",
-          "to": "plan"
-        },
-        {
-          "from": "monitor",
-          "to": "feedback"
-        },
-        {
-          "from": "feedback",
-          "to": "plan"
-        }
+      "split": 4,
+      "labels": [
+        "DEV",
+        "OPS"
       ],
-      "caption": "CI → Continuous Delivery / Deployment · feedback brings observations back into planning."
+      "caption": "Continuous Integration → Continuous Delivery / Deployment; operational feedback informs planning."
     },
     {
       "id": "approaches",
@@ -264,6 +203,44 @@
           "SRE",
           "Reliability engineering: SLOs, error budgets, toil."
         ]
+      ],
+      "icon": "lucide:workflow",
+      "cell_icons": [
+        {
+          "row": 0,
+          "column": 0,
+          "icons": [
+            "lucide:infinity"
+          ]
+        },
+        {
+          "row": 1,
+          "column": 0,
+          "icons": [
+            "lucide:workflow"
+          ]
+        },
+        {
+          "row": 2,
+          "column": 0,
+          "icons": [
+            "lucide:git-branch"
+          ]
+        },
+        {
+          "row": 3,
+          "column": 0,
+          "icons": [
+            "lucide:shield-check"
+          ]
+        },
+        {
+          "row": 4,
+          "column": 0,
+          "icons": [
+            "lucide:settings"
+          ]
+        }
       ]
     },
     {
@@ -275,30 +252,36 @@
       "items": [
         {
           "label": "C · Culture",
-          "body": "Collaboration and shared responsibility.",
-          "tone": "cyan"
+          "body": "Collaboration, openness and shared responsibility.",
+          "tone": "cyan",
+          "icon": "lucide:users"
         },
         {
           "label": "A · Automation",
           "body": "Eliminate repetitive manual work.",
-          "tone": "blue"
+          "tone": "blue",
+          "icon": "lucide:settings"
         },
         {
           "label": "L · Lean",
           "body": "Reduce waste; focus on value.",
-          "tone": "amber"
+          "tone": "amber",
+          "icon": "lucide:target"
         },
         {
           "label": "M · Measurement",
           "body": "Metrics, transparency, feedback.",
-          "tone": "green"
+          "tone": "green",
+          "icon": "lucide:chart-no-axes-column"
         },
         {
           "label": "S · Sharing",
-          "body": "Share knowledge and tools.",
-          "tone": "pink"
+          "body": "Share knowledge, practices and tools.",
+          "tone": "pink",
+          "icon": "lucide:book-open"
         }
-      ]
+      ],
+      "icon": "lucide:layers"
     },
     {
       "id": "pipeline",
@@ -309,35 +292,42 @@
       "items": [
         {
           "label": "01 · Code",
-          "body": "Git (GitLab / GitHub) · merge request · review · protected branches",
-          "tone": "red"
+          "body": "Git (GitLab / GitHub), merge request, code review, protected branches.",
+          "tone": "red",
+          "icon": "lucide:git-branch"
         },
         {
           "label": "02 · CI",
-          "body": "Build · unit / integration tests · lint · SAST",
-          "tone": "blue"
+          "body": "Build, unit/integration tests, lint, SAST.",
+          "tone": "blue",
+          "icon": "lucide:settings"
         },
         {
           "label": "03 · Scan",
-          "body": "SCA · container vulnerabilities · secret scan · policy checks",
-          "tone": "cyan"
+          "body": "SCA, image and secret scanning, policy checks (OPA).",
+          "tone": "cyan",
+          "icon": "lucide:shield-check"
         },
         {
           "label": "04 · Package",
-          "body": "Docker image · immutable digest · SBOM · artifact registry",
-          "tone": "blue"
+          "body": "Docker image, SBOM, immutable digest, registry (ECR / Harbor).",
+          "tone": "blue",
+          "icon": "lucide:package"
         },
         {
           "label": "05 · CD",
-          "body": "Kubernetes deploy · rolling / canary / blue-green · approvals",
-          "tone": "pink"
+          "body": "Kubernetes: rolling, canary, blue/green; approvals.",
+          "tone": "pink",
+          "icon": "lucide:rocket"
         },
         {
           "label": "06 · Verify",
-          "body": "Health checks · metrics / logs · SLO / alerting · rollback",
-          "tone": "green"
+          "body": "Health checks, metrics/logs, SLO/alerts, automated rollback.",
+          "tone": "green",
+          "icon": "lucide:activity"
         }
-      ]
+      ],
+      "icon": "lucide:git-branch"
     },
     {
       "id": "dora",
@@ -370,6 +360,44 @@
           "Deployment rework rate",
           "Share of unplanned deployments due to incidents ↓"
         ]
+      ],
+      "icon": "lucide:chart-no-axes-column",
+      "cell_icons": [
+        {
+          "row": 0,
+          "column": 0,
+          "icons": [
+            "lucide:git-branch"
+          ]
+        },
+        {
+          "row": 1,
+          "column": 0,
+          "icons": [
+            "lucide:gauge"
+          ]
+        },
+        {
+          "row": 2,
+          "column": 0,
+          "icons": [
+            "lucide:siren"
+          ]
+        },
+        {
+          "row": 3,
+          "column": 0,
+          "icons": [
+            "lucide:refresh-cw"
+          ]
+        },
+        {
+          "row": 4,
+          "column": 0,
+          "icons": [
+            "lucide:repeat"
+          ]
+        }
       ]
     },
     {
@@ -381,59 +409,66 @@
       "items": [
         {
           "label": "IaC",
-          "body": "Terraform, Ansible · reproducibility.",
-          "tone": "cyan"
+          "body": "Infrastructure as Code (Terraform, Ansible): reproducibility.",
+          "tone": "cyan",
+          "icon": "lucide:layers"
         },
         {
           "label": "Containers",
-          "body": "Docker · portable runtime.",
-          "tone": "cyan"
+          "body": "Standard, portable runtime (Docker).",
+          "tone": "cyan",
+          "icon": "brand:docker"
         },
         {
           "label": "Orchestration",
-          "body": "Kubernetes · desired state and scaling.",
-          "tone": "cyan"
+          "body": "Manage and scale workloads (Kubernetes).",
+          "tone": "cyan",
+          "icon": "brand:kubernetes"
         },
         {
           "label": "GitOps",
-          "body": "Argo CD, Flux · reconciliation.",
-          "tone": "cyan"
+          "body": "Declarative management through Git (Argo CD, Flux).",
+          "tone": "cyan",
+          "icon": "lucide:git-branch"
         },
         {
           "label": "Security-as-Code",
-          "body": "Policy, SCA, image scanning.",
-          "tone": "cyan"
+          "body": "Policy, scanning and compliance (OPA, Trivy).",
+          "tone": "cyan",
+          "icon": "lucide:shield-check"
         },
         {
           "label": "Observability",
-          "body": "Metrics, logs, traces · OpenTelemetry.",
-          "tone": "cyan"
+          "body": "Metrics, logs and traces (Prometheus, Grafana, OpenTelemetry).",
+          "tone": "cyan",
+          "icon": "lucide:activity"
         },
         {
           "label": "Feature flags",
           "body": "Separate deployment from release.",
-          "tone": "cyan"
+          "tone": "cyan",
+          "icon": "lucide:settings"
         }
-      ]
+      ],
+      "icon": "lucide:settings"
     },
     {
       "id": "architecture",
       "title": "Architecture · delivery & feedback",
       "span": 6,
       "tone": "cyan",
-      "type": "graph",
+      "icon": "lucide:network",
+      "type": "architecture",
       "nodes": [
         {
           "id": "dev",
           "lines": [
             "Dev",
-            "Git repository"
+            "Git"
           ],
-          "x": 8,
-          "y": 27,
-          "w": 120,
-          "h": 62,
-          "tone": "pink"
+          "tone": "pink",
+          "icon": "lucide:git-branch",
+          "layer": 0
         },
         {
           "id": "ci",
@@ -441,11 +476,19 @@
             "CI/CD",
             "Build & test"
           ],
-          "x": 159,
-          "y": 27,
-          "w": 120,
-          "h": 62,
-          "tone": "blue"
+          "tone": "blue",
+          "icon": "lucide:settings",
+          "layer": 1
+        },
+        {
+          "id": "iac",
+          "lines": [
+            "IaC / GitOps",
+            "Terraform / Helm"
+          ],
+          "tone": "pink",
+          "icon": "lucide:layers",
+          "layer": 1
         },
         {
           "id": "registry",
@@ -453,35 +496,24 @@
             "Registry",
             "Images · SBOM"
           ],
-          "x": 310,
-          "y": 27,
-          "w": 120,
-          "h": 62,
-          "tone": "blue"
+          "tone": "blue",
+          "layer": 2,
+          "object": {
+            "kind": "database"
+          }
         },
         {
           "id": "runtime",
           "lines": [
-            "Runtime",
-            "Kubernetes"
+            "Kubernetes",
+            "Apps"
           ],
-          "x": 466,
-          "y": 27,
-          "w": 126,
-          "h": 62,
-          "tone": "cyan"
-        },
-        {
-          "id": "iac",
-          "lines": [
-            "IaC / GitOps",
-            "Desired state"
-          ],
-          "x": 159,
-          "y": 155,
-          "w": 145,
-          "h": 50,
-          "tone": "pink"
+          "tone": "cyan",
+          "layer": 3,
+          "object": {
+            "kind": "cluster",
+            "count": 3
+          }
         },
         {
           "id": "ops",
@@ -489,11 +521,9 @@
             "Ops / SRE",
             "Telemetry · SLO"
           ],
-          "x": 441,
-          "y": 155,
-          "w": 151,
-          "h": 50,
-          "tone": "green"
+          "tone": "green",
+          "icon": "lucide:activity",
+          "layer": 4
         }
       ],
       "edges": [
@@ -526,7 +556,7 @@
           "to": "dev"
         }
       ],
-      "caption": "GitOps: desired state change → reconciliation; runtime telemetry → operations → development backlog."
+      "caption": "GitOps: desired state change → reconciliation; monitoring, logs, traces and incidents feed the development backlog."
     },
     {
       "id": "tools",
@@ -563,6 +593,45 @@
           "Security",
           "Trivy · Snyk · OPA"
         ]
+      ],
+      "icon": "lucide:package",
+      "cell_icons": [
+        {
+          "row": 0,
+          "column": 1,
+          "icons": [
+            "brand:gitlab"
+          ]
+        },
+        {
+          "row": 1,
+          "column": 1,
+          "icons": [
+            "brand:gitlab"
+          ]
+        },
+        {
+          "row": 2,
+          "column": 1,
+          "icons": [
+            "brand:terraform",
+            "brand:ansible"
+          ]
+        },
+        {
+          "row": 3,
+          "column": 1,
+          "icons": [
+            "brand:kubernetes"
+          ]
+        },
+        {
+          "row": 4,
+          "column": 1,
+          "icons": [
+            "brand:prometheus"
+          ]
+        }
       ]
     },
     {
@@ -574,25 +643,36 @@
       "items": [
         {
           "label": "Speed",
-          "body": "Faster delivery and experimentation.",
-          "tone": "green"
+          "body": "Faster delivery of changes and experiments.",
+          "tone": "green",
+          "icon": "lucide:rocket"
         },
         {
           "label": "Stability",
-          "body": "Lower change risk.",
-          "tone": "green"
+          "body": "Higher service stability and availability; lower change risk.",
+          "tone": "green",
+          "icon": "lucide:shield-check"
         },
         {
           "label": "Recovery",
-          "body": "Reduced downtime.",
-          "tone": "green"
+          "body": "Lower operational risk and shorter recovery time.",
+          "tone": "green",
+          "icon": "lucide:refresh-cw"
         },
         {
           "label": "Predictability",
-          "body": "Measurable, repeatable delivery.",
-          "tone": "green"
+          "body": "Predictable, scalable infrastructure.",
+          "tone": "green",
+          "icon": "lucide:layers"
+        },
+        {
+          "label": "Transparency",
+          "body": "Measurable processes and outcomes.",
+          "tone": "green",
+          "icon": "lucide:chart-no-axes-column"
         }
-      ]
+      ],
+      "icon": "lucide:target"
     },
     {
       "id": "antipatterns",
@@ -604,29 +684,35 @@
         {
           "label": "Silos",
           "body": "Dev and Ops are separated.",
-          "tone": "red"
+          "tone": "red",
+          "icon": "lucide:users"
         },
         {
           "label": "Manual",
           "body": "Manual operations.",
-          "tone": "red"
+          "tone": "red",
+          "icon": "lucide:settings"
         },
         {
           "label": "No SLO",
           "body": "No measurable objectives.",
-          "tone": "red"
+          "tone": "red",
+          "icon": "lucide:target"
         },
         {
           "label": "Unsafe release",
-          "body": "No quality gates.",
-          "tone": "red"
+          "body": "Frequent changes without quality controls.",
+          "tone": "red",
+          "icon": "lucide:siren"
         },
         {
           "label": "Late security",
           "body": "Checks after the fact.",
-          "tone": "red"
+          "tone": "red",
+          "icon": "lucide:shield-check"
         }
-      ]
+      ],
+      "icon": "lucide:shield-check"
     },
     {
       "id": "maturity",
@@ -636,31 +722,37 @@
       "type": "levels",
       "items": [
         {
-          "label": "L0",
+          "label": "L0 · Initial",
           "body": "Manual processes, silos.",
-          "tone": "neutral"
+          "tone": "neutral",
+          "icon": "lucide:users"
         },
         {
-          "label": "L1",
-          "body": "CI, basic automation.",
-          "tone": "blue"
+          "label": "L1 · Basic",
+          "body": "CI, basic automation, containers.",
+          "tone": "blue",
+          "icon": "lucide:settings"
         },
         {
-          "label": "L2",
-          "body": "CD, IaC, monitoring, SLOs.",
-          "tone": "cyan"
+          "label": "L2 · Developing",
+          "body": "CD, IaC, basic monitoring, SLOs.",
+          "tone": "cyan",
+          "icon": "lucide:workflow"
         },
         {
-          "label": "L3",
-          "body": "GitOps, observability, security gates.",
-          "tone": "green"
+          "label": "L3 · Advanced",
+          "body": "GitOps, comprehensive observability, pipeline security.",
+          "tone": "green",
+          "icon": "lucide:git-branch"
         },
         {
-          "label": "L4",
-          "body": "Platform engineering, self-service, optimization.",
-          "tone": "pink"
+          "label": "L4 · Optimized",
+          "body": "Platform engineering, self-service, continuous improvement.",
+          "tone": "pink",
+          "icon": "lucide:layers"
         }
-      ]
+      ],
+      "icon": "lucide:layers"
     },
     {
       "id": "takeaways",
@@ -672,24 +764,29 @@
         {
           "label": "Time to Value",
           "body": "Shorten the path from idea to a secure working service.",
-          "tone": "cyan"
+          "tone": "cyan",
+          "icon": "lucide:target"
         },
         {
           "label": "Not a toolset",
           "body": "Culture, people, practices and responsibility.",
-          "tone": "cyan"
+          "tone": "cyan",
+          "icon": "lucide:users"
         },
         {
           "label": "Reliability",
           "body": "Speed without sacrificing security or stability.",
-          "tone": "cyan"
+          "tone": "cyan",
+          "icon": "lucide:shield-check"
         },
         {
           "label": "Continuous cycle",
           "body": "Automation, measurement, feedback and improvement.",
-          "tone": "cyan"
+          "tone": "cyan",
+          "icon": "lucide:repeat"
         }
-      ]
+      ],
+      "icon": "lucide:book-open"
     }
   ]
 }

@@ -52,14 +52,14 @@ function arcPoints(cx,cy,rx,ry,a,b){
   return Array.from({length:11},(_,i)=>ellipse(cx,cy,rx,ry,a+(b-a)*(i+1)/12));
 }
 function circular(tile){
-  const width=860,height=470,cx=430,cy=235,rx=300,ry=174,step=2*Math.PI/tile.nodes.length;
+  const width=860,height=340,cx=430,cy=170,rx=300,ry=110,step=2*Math.PI/tile.nodes.length;
   const angles=tile.nodes.map((_,i)=>-Math.PI/2+i*step);
   const nodes=tile.nodes.map((n,i)=>{const p=ellipse(cx,cy,rx,ry,angles[i]);return box(n,p.x-86,p.y-35);});
   const edges=nodes.map((n,i)=>edge(n,nodes[(i+1)%nodes.length],arcPoints(cx,cy,rx,ry,angles[i],angles[i]+step)));
   return {width,height,nodes,edges,centers:[{x:cx,y:cy,label:tile.center}],tracks:[{cx,cy,rx,ry}]};
 }
 function loop(tile){
-  const width=1000,height=400,cy=200,rx=160,ry=126;
+  const width=1000,height=334,cy=167,rx=160,ry=126;
   const groups=[tile.nodes.slice(0,tile.split),tile.nodes.slice(tile.split)];
   const nodes=[],edges=[],tracks=[],centers=[];
   for(let i=0;i<2;i++){
@@ -89,8 +89,8 @@ function hierarchy(tile){
 function architecture(tile){
   const count=Math.max(...tile.nodes.map(n=>n.layer))+1;
   const groups=Array.from({length:count},(_,i)=>tile.nodes.filter(n=>n.layer===i));
-  const rows=Math.max(...groups.map(g=>g.length)),w=184,h=104,dx=260,dy=138,top=56;
-  const width=2*48+w+(count-1)*dx,height=top+rows*dy-dy+h+34;
+  const rows=Math.max(...groups.map(g=>g.length)),w=184,h=104,dx=260,dy=124,top=48;
+  const width=2*48+w+(count-1)*dx,height=top+rows*dy-dy+h+26;
   const nodes=groups.flatMap((g,i)=>g.map((n,j)=>box(n,48+i*dx,top+(rows-g.length)*dy/2+j*dy,w,h)));
   const byId=new Map(nodes.map(n=>[n.id,n]));
   const edges=tile.edges.map((e,i)=>{

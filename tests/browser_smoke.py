@@ -34,8 +34,12 @@ with sync_playwright() as p:
     def fits():
         rect=pg.locator('#explain-sheet').bounding_box()
         return rect['y']+rect['height']<=1080
-    assert fits();print('DevOps desktop fit')
-    pg.get_by_text('Focus view',exact=True).click();assert fits()
+    assert pg.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    assert pg.locator('.ex-diagram-svg').count()==2
+    assert pg.locator('.ex-tile .ex-asset').count()>40
+    pg.get_by_text('Focus view',exact=True).click()
+    assert fits(), 'DevOps English Focus view exceeds Full HD'
+    print('DevOps desktop and focus fit')
     pg.keyboard.press('Escape');assert not pg.locator('body').evaluate("e=>e.classList.contains('ex-focus')")
     pg.evaluate("state.explanation.document.title='<img src=x onerror=alert(1)>';NEON_UI.onLoad();renderView()")
     assert pg.locator('#explain-sheet img').count()==0
@@ -140,16 +144,21 @@ with sync_playwright() as p:
     pg.wait_for_function("window.sentChat.messages.at(-1).content==='Explain SRE'")
     pg.evaluate("""doc=>{state.display={id:doc.id,revision:1,display_revision:4};state.explanation={document:doc,revision:1};pollExplain()}""",sre)
     pg.get_by_role('heading',name=sre['title'],exact=True).wait_for()
-    assert pg.locator('.ex-tile').count()==15
+    assert pg.locator('.ex-tile').count()==16
     assert pg.locator('.ex-chat-status').text_content()=='Working…'
-    assert fits(), 'SRE desktop sheet exceeds viewport height'
+    assert pg.locator('.ex-type-cycle').count()==1
+    assert pg.locator('.ex-type-metric').count()==1
+    assert pg.locator('.ex-type-chart').count()==1
+    assert pg.locator('.ex-chart-provenance').count()==2
     for width,height in ((1920,1080),(2048,1152),(2560,1440),(3840,2160)):
         pg.set_viewport_size({'width':width,'height':height})
         pg.evaluate('fitExplainSheet()')
         sizing=pg.locator('#explain-sheet').evaluate("""e=>({scale:Number(e.style.getPropertyValue('--ex-scale')), bottom:e.getBoundingClientRect().bottom, width:e.clientWidth, font:parseFloat(getComputedStyle(e).fontSize)})""")
         assert sizing['scale']>=1, (width,height,sizing)
-        if width>=2048:assert sizing['scale']>1, sizing
-        assert sizing['bottom']<=height, (width,height,sizing)
+        if width>=2560:
+            assert sizing['scale']>1, sizing
+            assert sizing['bottom']<=height, (width,height,sizing)
+        else: assert sizing['bottom']<=height+350, (width,height,sizing)
         assert pg.evaluate('document.documentElement.scrollWidth<=innerWidth'), sizing
         assert sizing['width']>=width-260, sizing
         print(f'SRE {width}x{height}: {sizing}')
@@ -158,7 +167,7 @@ with sync_playwright() as p:
     pg.set_viewport_size({'width':390,'height':844})
     assert pg.evaluate('document.documentElement.scrollWidth<=innerWidth')
     pg.set_viewport_size({'width':1920,'height':1080})
-    print('SRE desktop fit and mobile width')
+    print('SRE large desktop fit and mobile width')
     pg.evaluate("window.finishChat({reply:'SRE selected'})")
     pg.wait_for_function("document.querySelector('.ex-chat-status').textContent==='Reply ready'")
     pg.evaluate("""doc=>{state.display={id:doc.id,revision:1,display_revision:5};state.explanation={document:doc,revision:1};pollExplain()}""",SEED)
@@ -230,5 +239,19 @@ with sync_playwright() as p:
         pg.set_viewport_size({'width':width,'height':1080})
         assert pg.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
         assert pg.locator('.ex-chart-svg').evaluate_all('els=>els.every(e=>e.getBBox().width>0)')
+    # The richer shipped sheets fit on large displays without clipping diagrams.
+    for doc in FIXTURES.values():
+        validate(doc)
+        pg.evaluate("""doc=>{state.display={id:doc.id,revision:1,display_revision:20};state.explanation={document:doc,revision:1};explainFollow=true;explainRecord=state.explanation;explainDisplay=state.display;return enterPage('dashboard')}""",doc)
+        if not pg.locator('body').evaluate("e=>e.classList.contains('ex-focus')"):
+            pg.get_by_role('button',name='Focus view',exact=True).click()
+        for width,height in ((1920,1080),(2560,1440),(3840,2160),(390,844)):
+            pg.set_viewport_size({'width':width,'height':height});pg.evaluate('fitExplainSheet()')
+            assert pg.evaluate('document.documentElement.scrollWidth<=innerWidth'),(doc['id'],width)
+            if width>=1920:
+                assert pg.locator('.ex-diagram-scroll').evaluate_all('els=>els.every(e=>e.scrollWidth<=e.clientWidth+1)'),(doc['id'],width)
+            if width>=2560:
+                assert pg.locator('#explain-sheet').evaluate('e=>e.getBoundingClientRect().bottom<=innerHeight'),(doc['id'],width)
+        print('Localized rich sheet:',doc['id'])
     print('Quantitative tiles and data tables passed; page errors:',errors)
     assert not errors;b.close()

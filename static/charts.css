@@ -1,7 +1,7 @@
 /* Quantitative rendering; only the host's palette and typography are inherited. */
 .ex-chart-scroll{max-width:100%;overflow-x:auto;min-width:0}
 .ex-chart-scroll:focus-visible,.ex-chart-data summary:focus-visible{outline:1px solid var(--cyan);outline-offset:2px}
-.ex-chart-svg{display:block;width:auto;min-width:100%;max-width:none;height:auto;overflow:hidden}
+.ex-chart-svg{display:block;width:auto;min-width:360px;max-width:100%;height:auto;margin-inline:auto;overflow:hidden}
 .ex-chart-label,.ex-chart-total,.ex-chart-heat-label{font:12px system-ui,sans-serif;fill:var(--muted)}
 .ex-chart-total{font-size:17px;font-weight:750;fill:var(--text)}
 .ex-chart-gridline{stroke:var(--line);stroke-width:1;fill:none}

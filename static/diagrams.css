@@ -1,8 +1,8 @@
 /* Automatic diagrams own their geometry; the host supplies theme tokens and tile width. */
 .ex-diagram-scroll{max-width:100%;overflow-x:auto;min-width:0}
 .ex-diagram-scroll:focus-visible{outline:1px solid var(--cyan);outline-offset:2px}
-.ex-diagram-svg{display:block;width:auto;height:auto;max-width:none;margin-inline:auto;overflow:hidden}
-.ex-diagram-cycle,.ex-diagram-loop{min-width:100%}
+.ex-diagram-svg{display:block;width:auto;height:auto;max-width:100%;min-width:0;margin-inline:auto;overflow:hidden}
+.ex-diagram-cycle,.ex-diagram-loop,.ex-diagram-architecture{min-width:480px}
 .ex-diagram-svg .ex-asset-positioned{width:22px;height:22px;color:var(--ex-accent);overflow:hidden}
 .ex-diagram-node{fill:color-mix(in srgb,var(--ex-accent) 9%,#0c1420);stroke:var(--ex-accent);stroke-width:1.4}
 .ex-diagram-track{fill:none;stroke:var(--ex-accent);stroke-width:12;opacity:.13}

@@ -4,8 +4,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from neon_explain.visual_assets import registry, RegistryError
-from neon_explain.visual_assets.local import LocalRegistry
-from neon_explain.visual_assets.build import compile_bundle, sanitize, TARGET
+from neon_explain.visual_assets.local import LocalRegistry, BRAND_PACK, MANIFEST
+from neon_explain.visual_assets.build import compile_bundle, sanitize, TARGET, contrast_ratio, contrast_plate
 from neon_explain.visual_assets.import_lucide import merge
 
 
@@ -36,8 +36,34 @@ class RegistryTests(unittest.TestCase):
         self.assertGreaterEqual(r.search()['total'],72)
         self.assertGreaterEqual(r.search(category='technology',limit=100)['total'],13)
 
+    def test_curated_brand_pack_and_contrast(self):
+        r=registry()
+        for label,ident in [('Jenkins','jenkins'),('Pulumi','pulumi'),('Argo CD','argocd'),
+                            ('Flux','flux'),('Snyk','snyk'),('Fluent Bit','fluentbit'),
+                            ('Jaeger','jaeger'),('Opsgenie','opsgenie'),('Open Policy Agent','opa')]:
+            self.assertIn('brand:'+ident,[x['id'] for x in r.search(label,limit=100)['items']])
+        self.assertEqual(r.get('brand:opa')['monochrome_color'],'#FFFFFF')
+        for ident in ('brand:trivy','brand:bitbucket','brand:opsgenie','brand:pulumi','brand:snyk'):
+            color=r.get(ident)['color']; plate=contrast_plate(color)
+            self.assertLess(contrast_ratio(color,'#151E2C'),3)
+            self.assertIsNotNone(plate)
+            self.assertGreaterEqual(contrast_ratio(color,plate),3)
+        self.assertIsNone(contrast_plate(r.get('brand:githubactions')['color']))
+        # A local Lucide expansion must not erase or duplicate the separate brand pack.
+        with TemporaryDirectory() as tmp:
+            candidate=Path(tmp)/'manifest.json'
+            rows=json.loads(MANIFEST.read_text());rows.append(dict(rows[0],id='lucide:local-extra'))
+            candidate.write_text(json.dumps(rows))
+            compiled=compile_bundle(candidate,extra_paths=(BRAND_PACK,))
+            self.assertIn('brand:jenkins',compiled);self.assertIn('lucide:local-extra',compiled)
+            rows.append(json.loads(BRAND_PACK.read_text())[0]);candidate.write_text(json.dumps(rows))
+            with self.assertRaises(ValueError): LocalRegistry(candidate,extra_paths=(BRAND_PACK,))
+
     def test_literal_svg_paint(self):
         self.assertIn('fill="currentColor"',sanitize('<circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/>'))
+        self.assertIn('opacity=".64"',sanitize('<path d="M0 0L5 5" opacity=".64"/>'))
+        for opacity in ('2','-1','url(#a)','1.01'):
+            with self.assertRaises(ValueError): sanitize('<path d="M0 0L5 5" opacity="'+opacity+'"/>')
         for paint in ('red','url(#x)','url(https://example.org/x)'):
             with self.assertRaises(ValueError):
                 sanitize('<path d="M0 0L5 5" fill="'+paint+'"/>')

@@ -582,23 +582,37 @@
           ]
         },
         {
+          "row": 1,
+          "column": 1,
+          "icons": [
+            "brand:fluentbit"
+          ],
+          "labels": [
+            "Fluent Bit"
+          ]
+        },
+        {
           "row": 2,
           "column": 1,
           "icons": [
-            "brand:opentelemetry"
+            "brand:opentelemetry",
+            "brand:jaeger"
           ],
           "labels": [
-            "OpenTelemetry"
+            "OpenTelemetry",
+            "Jaeger"
           ]
         },
         {
           "row": 3,
           "column": 1,
           "icons": [
-            "brand:pagerduty"
+            "brand:pagerduty",
+            "brand:opsgenie"
           ],
           "labels": [
-            "PagerDuty"
+            "PagerDuty",
+            "Opsgenie"
           ]
         },
         {
@@ -617,10 +631,12 @@
           "row": 5,
           "column": 1,
           "icons": [
-            "brand:kubernetes"
+            "brand:kubernetes",
+            "brand:argocd"
           ],
           "labels": [
-            "Kubernetes"
+            "Kubernetes",
+            "Argo CD"
           ]
         }
       ]

@@ -14,7 +14,7 @@ in `contract.py`. `local.py` is an adapter selected by `registry()`.
 | `search(query, category, limit, offset)` | `{items, total, offset, limit}`; AND keyword match, deterministic ranking, 1–100 per page |
 
 Metadata contains `id`, `name`, `category`, `tags`, `collection`, `release`, `source`
-and optional `color`. Artwork is not part of the search or lookup response. The
+and optional `color` and `monochrome_color`. Artwork is not part of the search or lookup response. The
 composition root can replace the local adapter with a remote implementation of this
 port. Transport, availability, caching and credentials belong in that adapter.
 
@@ -27,8 +27,14 @@ old document render without the icon; new writes reject unknown IDs.
 
 `NEONVisualAssets.renderIcon(id[, {x,y,size}])` returns trusted SVG markup or an empty
 string. No user-supplied markup, URLs or CSS are accepted. The caller owns placement,
-layout and adjacent text. The provider owns glyphs and brand color. Semantic glyphs
-use `currentColor`. The browser provider can be replaced independently of the
+layout and adjacent text. The provider owns glyphs, brand color and contrast.
+Semantic glyphs use `currentColor`. The default `contrast` provider retains the
+registered color and gives brands below a 3:1 ratio against the dark tile surface
+a neutral background. Geometry is uniformly inset on that background. Application
+composition may select `NEONVisualAssets.createProvider('original')` for the
+registered glyph without a plate, or `createProvider('monochrome')` for an explicitly
+registered monochrome variant (otherwise the contrast rendering is used). These
+are provider options, not DSL properties. No automatic brand recoloring. The browser provider can be replaced independently of the
 presentation renderer if asset delivery moves to a separate service.
 
 `static/visual-assets.js` is generated from the same manifest as the server metadata;
@@ -38,11 +44,12 @@ may require sharded or demand-loaded delivery behind the same browser interface.
 
 ## Assets and build
 
-`manifest.json` contains curated metadata and SVG geometry from pinned upstream
-releases. `NOTICE` records license notices and trademark considerations. Add only
+`manifest.json` contains the base pack, including optional Lucide expansions.
+`brand-pack.json` contains additional curated brands. Both are merged by the registry
+and compiler; duplicate IDs are rejected. `NOTICE` records license notices and trademark considerations. Add only
 reviewed assets; collection licensing does not grant rights to individual marks.
 The compiler permits a closed set of SVG geometry elements and numeric/path
-attributes plus literal `none` and `currentColor` paint values. It rejects
+attributes plus literal `none` and `currentColor` paint values and numeric opacity in [0, 1]. It rejects
 scripts, external links, event handlers, styles and XML entities. The input is a trusted build artifact, not an upload or MCP interface.
 
 ```sh
@@ -70,7 +77,7 @@ Run from the repository root; omit the optional checkout argument to clone the
 release. The helper verifies the release commit and reads committed files only.
 The upstream release contains 1,544 SVGs with metadata. Unsupported new glyphs
 are reported and skipped, not loaded with relaxed validation. Review the summary,
-manifest and generated bundle before committing. Rebuild the application to serve
+manifest and generated bundle before committing. After editing a pack or the compiler, regenerate the bundle with `python3 -m neon_explain.visual_assets.build` before testing or building the image. Rebuild the application to serve
 the expanded pack; deployment itself never fetches artwork.
 
 Brand assets are curated rather than bulk-imported. Preserve the glyph, source,

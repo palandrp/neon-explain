@@ -56,5 +56,10 @@ class AssetDSLTests(unittest.TestCase):
             self.assertEqual(mapped['OpenTelemetry'],'brand:opentelemetry')
             if table['id']=='tools':
                 self.assertEqual(mapped['GitHub Actions'],'brand:githubactions')
+                for label in ('Jenkins','Pulumi','Argo CD','Flux','Snyk','OPA'):
+                    self.assertIn(label,mapped)
             else:
                 self.assertEqual(mapped['PagerDuty'],'brand:pagerduty')
+                for label in ('Fluent Bit','Jaeger','Opsgenie','Argo CD'):
+                    self.assertIn(label,mapped)
+                self.assertNotIn('Loki',mapped)

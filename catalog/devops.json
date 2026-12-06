@@ -614,10 +614,12 @@
           "row": 1,
           "column": 1,
           "icons": [
+            "brand:jenkins",
             "brand:gitlab",
             "brand:githubactions"
           ],
           "labels": [
+            "Jenkins",
             "GitLab CI",
             "GitHub Actions"
           ]
@@ -627,21 +629,27 @@
           "column": 1,
           "icons": [
             "brand:terraform",
-            "brand:ansible"
+            "brand:ansible",
+            "brand:pulumi"
           ],
           "labels": [
             "Terraform",
-            "Ansible"
+            "Ansible",
+            "Pulumi"
           ]
         },
         {
           "row": 3,
           "column": 1,
           "icons": [
-            "brand:kubernetes"
+            "brand:kubernetes",
+            "brand:argocd",
+            "brand:flux"
           ],
           "labels": [
-            "Kubernetes"
+            "Kubernetes",
+            "Argo CD",
+            "Flux"
           ]
         },
         {
@@ -662,10 +670,14 @@
           "row": 5,
           "column": 1,
           "icons": [
-            "brand:trivy"
+            "brand:trivy",
+            "brand:snyk",
+            "brand:opa"
           ],
           "labels": [
-            "Trivy"
+            "Trivy",
+            "Snyk",
+            "OPA"
           ]
         }
       ]

@@ -208,7 +208,7 @@ See [`neon_explain/charts/CONTRACT.md`](neon_explain/charts/CONTRACT.md) for the
 
 ### Visual assets
 
-Discover asset IDs with `search_assets`; use `get_visual_capabilities` and `get_schema` for placement and constraints. Icons can be assigned to tile headers, list/flow/levels items and diagram nodes with `icon: "lucide:rocket"`. For a table cell use `cell_icons: [{"row":0,"column":1,"icons":["brand:docker"]}]`; indices are zero-based. For multiple named technologies in a cell, add `labels` (one unique exact cell substring per icon) to place each icon beside its own name. Keep a visible text label. Semantic icons inherit the local tone; brand glyphs retain their registered color. Preserve IDs when translating a document.
+Discover asset IDs with `search_assets`; use `get_visual_capabilities` and `get_schema` for placement and constraints. Icons can be assigned to tile headers, list/flow/levels items and diagram nodes with `icon: "lucide:rocket"`. For a table cell use `cell_icons: [{"row":0,"column":1,"icons":["brand:docker"]}]`; indices are zero-based. For multiple named technologies in a cell, add `labels` (one unique exact cell substring per icon) to place each icon beside its own name. Keep a visible text label. Semantic icons inherit the local tone; brand glyphs retain their registered color, with a contrast plate where needed. Preserve IDs when translating a document.
 
 The local visual registry, browser provider and build contract are documented in [`neon_explain/visual_assets/CONTRACT.md`](neon_explain/visual_assets/CONTRACT.md). Assets are distributed with the image; no runtime CDN, image generation or agent-provided SVG is required.
 

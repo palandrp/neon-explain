@@ -584,23 +584,37 @@
           ]
         },
         {
+          "row": 1,
+          "column": 1,
+          "icons": [
+            "brand:fluentbit"
+          ],
+          "labels": [
+            "Fluent Bit"
+          ]
+        },
+        {
           "row": 2,
           "column": 1,
           "icons": [
-            "brand:opentelemetry"
+            "brand:opentelemetry",
+            "brand:jaeger"
           ],
           "labels": [
-            "OpenTelemetry"
+            "OpenTelemetry",
+            "Jaeger"
           ]
         },
         {
           "row": 3,
           "column": 1,
           "icons": [
-            "brand:pagerduty"
+            "brand:pagerduty",
+            "brand:opsgenie"
           ],
           "labels": [
-            "PagerDuty"
+            "PagerDuty",
+            "Opsgenie"
           ]
         },
         {
@@ -619,10 +633,12 @@
           "row": 5,
           "column": 1,
           "icons": [
-            "brand:kubernetes"
+            "brand:kubernetes",
+            "brand:argocd"
           ],
           "labels": [
-            "Kubernetes"
+            "Kubernetes",
+            "Argo CD"
           ]
         }
       ]
@@ -793,6 +809,6 @@
   ],
   "translation": {
     "source_id": "sre-approach",
-    "source_digest": "0b39a0a8c4a5d2917af7318139817540af19220ed8f3cc36d7da5be924b6a75a"
+    "source_digest": "5c79eac456568b9f30849f86087e0817ab3b6ab9e1821afe1738e7cf08bca412"
   }
 }

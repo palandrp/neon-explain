@@ -7,7 +7,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from .build import compile_bundle, sanitize, TARGET
-from .local import MANIFEST, valid_id
+from .local import MANIFEST, BRAND_PACK, valid_id
 
 
 def merge(source, release, existing, *, on_unsupported=None):
@@ -73,7 +73,7 @@ def main():
     with TemporaryDirectory() as folder:
         candidate=Path(folder)/'manifest.json'
         candidate.write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
-        bundle=compile_bundle(candidate)
+        bundle=compile_bundle(candidate, extra_paths=(BRAND_PACK,))
         MANIFEST.write_text(candidate.read_text(encoding='utf-8'),encoding='utf-8')
         TARGET.write_text(bundle,encoding='utf-8')
     print(f'{len(data)} assets ({len(data)-len(existing)} added, {len(skipped)} skipped)')

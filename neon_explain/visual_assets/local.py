@@ -6,6 +6,19 @@ from pathlib import Path
 from .contract import ID_PATTERN, MAX_ID_LENGTH, MAX_PAGE, RegistryError
 
 MANIFEST = Path(__file__).with_name('manifest.json')
+BRAND_PACK = Path(__file__).with_name('brand-pack.json')
+
+
+def load_records(path=MANIFEST, *, extra_paths=None):
+    # Explicit alternate manifests are standalone unless their caller supplies packs.
+    paths = (BRAND_PACK,) if extra_paths is None and Path(path).resolve() == MANIFEST.resolve() else (extra_paths or ())
+    records = []
+    for source in (path, *paths):
+        rows = json.loads(Path(source).read_text(encoding='utf-8'))
+        if not isinstance(rows, list):
+            raise ValueError('Expected an asset manifest array.')
+        records.extend(rows)
+    return records
 
 
 def valid_id(value):
@@ -13,10 +26,8 @@ def valid_id(value):
 
 
 class LocalRegistry:
-    def __init__(self, path=MANIFEST):
-        records = json.loads(Path(path).read_text(encoding='utf-8'))
-        if not isinstance(records,list):
-            raise ValueError('Expected an asset manifest array.')
+    def __init__(self, path=MANIFEST, *, extra_paths=None):
+        records = load_records(path, extra_paths=extra_paths)
         self._records = {}
         self._index = []
         for row in records:
@@ -26,7 +37,7 @@ class LocalRegistry:
             key = row['id']
             if not valid_id(key) or key in self._records:
                 raise ValueError('Invalid or duplicate asset ID in manifest.')
-            meta = {k: row[k] for k in ('id','name','category','tags','collection','release','source','color') if k in row}
+            meta = {k: row[k] for k in ('id','name','category','tags','collection','release','source','color','monochrome_color') if k in row}
             self._records[key] = meta
             title = ' '.join((key, meta['name'])).casefold()
             text = ' '.join((title, meta['category'], *meta['tags'])).casefold()

@@ -1,0 +1,70 @@
+import copy
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from neon_explain.visual_assets import registry, RegistryError
+from neon_explain.visual_assets.local import LocalRegistry
+from neon_explain.visual_assets.build import compile_bundle, sanitize, TARGET
+from neon_explain.visual_assets.import_lucide import merge
+
+
+class RegistryTests(unittest.TestCase):
+    def test_metadata_and_search(self):
+        r=registry()
+        for query,ident in [('rocket','lucide:rocket'),('database replication','lucide:database'),('Docker','brand:docker'),('kubernetes','brand:kubernetes')]:
+            self.assertEqual(r.search(query)['items'][0]['id'],ident)
+        all_assets=r.search(limit=100)
+        self.assertGreaterEqual(all_assets['total'],35)
+        self.assertEqual(r.search(limit=2,offset=2)['items'],all_assets['items'][2:4])
+        self.assertTrue(all(x['category']=='technology' for x in r.search(category='technology')['items']))
+        x=r.get('lucide:rocket');self.assertNotIn('body',x);x['tags'].clear()
+        self.assertTrue(r.get('lucide:rocket')['tags'])
+        self.assertEqual(r.search('unmatched nonexistent')['items'],[])
+        self.assertEqual(r.search('!')['items'],[])
+
+    def test_invalid_requests(self):
+        r=registry()
+        for v in ('<svg>','https://example.org/x','../x',{},None,'lucide:absent'):
+            self.assertFalse(r.contains(v))
+            with self.assertRaises(RegistryError): r.get(v)
+        for args in ({'limit':101},{'offset':-1},{'limit':True},{'query':[]},{'category':None}):
+            with self.assertRaises(RegistryError): r.search(**args)
+
+    def test_artwork_compiler(self):
+        self.assertEqual(compile_bundle(),TARGET.read_text())
+        for v in ('<script/>','<path d="M0 0" onload="alert(1)"/>','<use href="https://example.org/a"/>','<image href="x"/>','<path d="M0 0" style="fill:red"/>','<!ENTITY x "y"><path d="M0 0"/>','<g><path d="M0 0"/></g>','<path d="&x;"/>'):
+            with self.assertRaises(ValueError,msg=v): sanitize(v)
+        with TemporaryDirectory() as tmp:
+            path=Path(tmp)/'manifest.json';path.write_text('[{"id":"lucide:x"}]')
+            with self.assertRaises(ValueError): LocalRegistry(path)
+
+    def test_local_pack_merge(self):
+        with TemporaryDirectory() as tmp:
+            p=Path(tmp);(p/'icons').mkdir();(p/'LICENSE').write_text('test license')
+            (p/'icons/demo.svg').write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M0 0L5 5"/></svg>')
+            (p/'icons/demo.json').write_text('{"tags":["test"],"categories":["science"]}')
+            result=merge(p,'1.2.3',[])
+            self.assertEqual(result[0]['id'],'lucide:demo')
+            self.assertEqual(merge(p,'1.2.3',result),result)
+            (p/'icons/unsafe.svg').write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><script/></svg>')
+            (p/'icons/unsafe.json').write_text('{}')
+            with self.assertRaises(ValueError): merge(p,'1.2.3',result)
+
+
+class AssetDSLTests(unittest.TestCase):
+    def test_optional_placements(self):
+        from neon_explain.schema import validate, ValidationError
+        source=Path(__file__).resolve().parents[1]/'catalog'/'devops.json'
+        doc=json.loads(source.read_text());validate(doc)
+        lst=next(t for t in doc['tiles'] if t['type']=='list')
+        lst['icon']='lucide:target';lst['items'][0]['icon']='lucide:users'
+        table=next(t for t in doc['tiles'] if t['type']=='table')
+        table['cell_icons']=[{'row':0,'column':0,'icons':['brand:docker']}]
+        validate(doc)
+        bad=copy.deepcopy(doc);next(t for t in bad['tiles'] if t['type']=='list')['icon']='lucide:absent'
+        with self.assertRaises(ValidationError): validate(bad)
+        table['cell_icons'][0]['row']=9
+        with self.assertRaises(ValidationError): validate(doc)
+        table['cell_icons'][0]['row']=0;table['cell_icons'].append(table['cell_icons'][0])
+        with self.assertRaises(ValidationError): validate(doc)

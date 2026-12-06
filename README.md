@@ -71,6 +71,9 @@ MCP uses the application image and SQLite volume on an internal Docker network, 
 | Tool | Contract |
 | --- | --- |
 | `get_schema` | DSL schema and semantic constraints |
+| `get_visual_capabilities` | Supported primitives and asset placements |
+| `search_assets` | Ranked asset metadata; `query`, `category`, `limit`, `offset` |
+| `get_asset` | Metadata and provenance for an asset ID |
 | `search_explanations` | Ranked full-text search; `limit`, `offset`, `include_archived` |
 | `get_explanation` | Full JSON, source ID and digest, available localizations with stale flags; optional `revision` |
 | `validate_explanation` | Validate without writing |
@@ -183,7 +186,13 @@ The contract is defined in `neon_explain/schema.py` and exposed by `get_schema`.
 | `graph` | Nodes and directed edges on a 600×220 coordinate plane |
 | `levels` | Ordered maturity levels |
 
-Documents contain 1–24 tiles with unique IDs and spans of 2–12 columns. Desktop, tablet and mobile grids use 12, 6 and 1 columns. Validation checks table dimensions, graph bounds, node overlap and edge references. Inspect dense graphs visually; automatic edge routing and exact glyph fit are not guaranteed. Content is plain text, not executable markup. Validation does not establish factual accuracy.
+Documents contain 1–24 tiles with unique IDs and spans of 2–12 columns. Desktop, tablet and mobile grids use 12, 6 and 1 columns. Validation checks table dimensions, graph bounds, node overlap and edge references. Inspect dense graphs visually; automatic edge routing and exact glyph fit are not guaranteed. Content uses plain text and registered visual asset IDs, not executable markup. Validation does not establish factual accuracy.
+
+### Visual assets
+
+Discover asset IDs with `search_assets`; use `get_visual_capabilities` and `get_schema` for placement and constraints. Icons can be assigned to tile headers, list/flow/levels items and graph nodes with `icon: "lucide:rocket"`. For a table cell use `cell_icons: [{"row":0,"column":1,"icons":["brand:docker"]}]`; indices are zero-based. Keep a visible text label. Semantic icons inherit the local tone; brand glyphs retain their registered color. Preserve IDs when translating a document.
+
+The local visual registry, browser provider and build contract are documented in [`neon_explain/visual_assets/CONTRACT.md`](neon_explain/visual_assets/CONTRACT.md). Assets are distributed with the image; no runtime CDN, image generation or agent-provided SVG is required.
 
 ### Localizations
 

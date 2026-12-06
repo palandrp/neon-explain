@@ -238,6 +238,10 @@ class StoreTests(unittest.TestCase):
         self.assertFalse(call('show_explanation',{'id':d['id'],'expected_revision':1})['isError'])
         self.assertTrue(call('save_explanation',{'document':d,'expected_revision':None})['isError'])
         self.assertTrue(call('get_schema',{'illegal':True})['isError'])
+        self.assertEqual(json.loads(call('search_assets',{'query':'rocket'})['content'][0]['text'])['items'][0]['id'],'lucide:rocket')
+        self.assertEqual(json.loads(call('get_asset',{'id':'brand:docker'})['content'][0]['text'])['id'],'brand:docker')
+        self.assertTrue(call('get_asset',{'id':'lucide:absent'})['isError'])
+        self.assertIn('graph',json.loads(call('get_visual_capabilities',{})['content'][0]['text'])['tile_types'])
         self.assertEqual(json.loads(call('get_display',{})['content'][0]['text'])['id'],d['id'])
         # An agent edits the sheet structure, not renderer code, then swaps the shared display.
         edited=copy.deepcopy(d)

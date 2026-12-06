@@ -8,17 +8,17 @@ from neon_explain.schema import validate
 # Browser harness mimics the documented Core extension globals. Not an integration test of Core.
 base='''<style>:root{color-scheme:dark;--bg:#090c14;--panel:#101622;--panel2:#151d2a;--line:#273447;--text:#e6edf8;--muted:#90a2b9;--cyan:#43f2db;--pink:#ff63bf;--red:#ff7790;--amber:#ffcb77;--blue:#83adff;font-family:Inter,ui-sans-serif,system-ui,sans-serif;font-size:14px}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 75% 0,#162034 0,transparent 46%),var(--bg);color:var(--text)}button{cursor:pointer;border:1px solid var(--line);border-radius:7px;background:var(--panel2);padding:8px 12px;color:var(--text);font:inherit}h1,h2,h3,p{margin:0}.shell{display:grid;grid-template-columns:214px minmax(0,1fr);min-height:100vh}.side{position:sticky;top:0;height:100vh;background:#0a0f19;border-right:1px solid var(--line);padding:22px 15px;display:flex;flex-direction:column;gap:22px}.main{padding:25px 40px;min-width:0}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:22px}.brand{font-size:17px;font-weight:800;letter-spacing:1px}.brand span{color:var(--pink)}.eyebrow{font-size:11px;letter-spacing:2px;color:var(--cyan)}.nav{display:grid;gap:4px}.nav button{border:0;text-align:left;background:none;color:var(--muted);padding:11px 12px}.nav button.active{color:var(--cyan);background:#14312f;border-left:2px solid var(--cyan)}.sidefoot{margin-top:auto;display:grid;gap:8px}@media(max-width:760px){.shell{display:block}.side{position:relative;height:auto}}</style>'''
 core='''const NEON_UI={guide:{pages:{}}};const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const attr=esc;let session={user:{role:'admin'}},page='dashboard',state={display:{id:'devops-approach',revision:1,display_revision:1},catalog:[],explanation:RECORD};let api=async path=>{if(path.includes('/active'))return {display:state.display,explanation:state.explanation};if(path.includes('display'))return state.display;if(path.includes('document'))return state.explanation;if(path.includes('catalog')){window.lastCatalogQuery=path;return state.catalog}};function toast(message){throw Error(message)}function renderView(){document.querySelector('#view').innerHTML='<div class=guide-context>Core guide</div>'+NEON_UI.views()[page]();NEON_UI.bind(page)}async function enterPage(p){page=p;await NEON_UI.enter(p);renderView()}document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.nav)await enterPage(b.dataset.nav);else await NEON_UI.action(b.dataset,b)});'''.replace('RECORD',json.dumps({'document':SEED,'revision':1},ensure_ascii=False))
-html='<!doctype html><meta charset=utf-8>'+base+'<style>'+ (root/'static/explain.css').read_text()+'</style><body><div class=shell><aside class=side><div class=brand>NEON <span>//</span> EXPLAIN</div><div class=eyebrow>EXPLANATIONS</div><nav class=nav><button class=active>01 Explain</button><button data-nav=catalog>02 Catalog</button><button>03 Audit trail</button><button>04 Access control</button></nav><div class=sidefoot><small>Local account · admin</small><button>Sign out</button><small>Product / Core</small></div></aside><main class=main><header class=top><div><div class=eyebrow>VISUAL REFERENCE</div><h1>Explain</h1></div><button>↻ Refresh</button></header><div id=view></div></main></div><script>'+core+'\n'+(root/'static/ui-config.js').read_text()+'\n'+(root/'static/renderer.js').read_text()+'\n'+(root/'static/chat.js').read_text()+'\n'+(root/'static/app.js').read_text()+'\nNEON_UI.onLoad();renderView();</script>'
+html='<!doctype html><meta charset=utf-8>'+base+'<style>'+ (root/'static/visual-assets.css').read_text()+(root/'static/explain.css').read_text()+'</style><body><div class=shell><aside class=side><div class=brand>NEON <span>//</span> EXPLAIN</div><div class=eyebrow>EXPLANATIONS</div><nav class=nav><button class=active>01 Explain</button><button data-nav=catalog>02 Catalog</button><button>03 Audit trail</button><button>04 Access control</button></nav><div class=sidefoot><small>Local account · admin</small><button>Sign out</button><small>Product / Core</small></div></aside><main class=main><header class=top><div><div class=eyebrow>VISUAL REFERENCE</div><h1>Explain</h1></div><button>↻ Refresh</button></header><div id=view></div></main></div><script>'+core+'\n'+(root/'static/ui-config.js').read_text()+'\n'+(root/'static/visual-assets.js').read_text()+'\n'+(root/'static/renderer.js').read_text()+'\n'+(root/'static/chat.js').read_text()+'\n'+(root/'static/app.js').read_text()+'\nNEON_UI.onLoad();renderView();</script>'
 # Exercise the same renderer with an unrelated, deliberately narrow document.
-item = dict(label='Queue', body='x'*120, tone='cyan')
-base_tile = dict(title='Generic component', span=2, tone='cyan')
+item = dict(label='Queue', body='x'*120, tone='cyan', icon='lucide:package')
+base_tile = dict(title='Generic component', span=2, tone='cyan', icon='lucide:network')
 fixture = dict(schema_version=1, id='queue-demo', title='Queue semantics', subtitle='Independent renderer fixture', language='en', tags=['queue'], sources=[], tiles=[
     dict(base_tile, id='facts', type='list', items=[item]),
-    dict(base_tile, id='matrix', type='table', headers=['Key','Value'], rows=[['identifier','x'*240]]),
+    dict(base_tile, id='matrix', type='table', headers=['Key','Value'], rows=[['identifier','x'*240]],cell_icons=[{'row':0,'column':1,'icons':['brand:docker','brand:kubernetes']}]),
     dict(base_tile, id='stages', type='flow', items=[item]*7),
     dict(base_tile, id='states', type='levels', items=[item]*6),
     dict(base_tile, id='links', type='graph', nodes=[
-        dict(id='a',lines=['Producer'],x=10,y=80,w=120,h=50,tone='blue'),
+        dict(id='a',lines=['Producer'],x=10,y=80,w=120,h=50,tone='blue',icon='lucide:server'),
         dict(id='b',lines=['Consumer'],x=420,y=80,w=120,h=50,tone='pink')],
         edges=[{'from':'a','to':'b'},{'from':'b','to':'a'}],caption='Bidirectional control')])
 validate(fixture)
@@ -60,6 +60,13 @@ with sync_playwright() as p:
     }""")
     pg.evaluate("""doc=>{state.display={id:doc.id,revision:3,display_revision:2};state.explanation={document:doc,revision:3};NEON_UI.onLoad();renderView()}""",fixture)
     assert pg.locator('.ex-tile').count()==5
+    assert pg.locator('.ex-tile>header>.ex-asset').count()==5
+    assert pg.locator('.ex-item>.ex-asset').count()==14
+    assert pg.locator('.ex-cell-assets .ex-asset-brand').count()==2
+    assert pg.locator('.ex-graph .ex-asset-positioned').count()==1
+    assert pg.locator('.ex-cell-assets .ex-asset-brand').first.get_attribute('fill')=='#2496ED'
+    assert pg.locator('.ex-graph .ex-asset-positioned').evaluate('e=>e.getBBox().width>0')
+    assert pg.evaluate("NEONVisualAssets.renderIcon('<script>') === ''")
     assert pg.locator('#explain-sheet').evaluate("e=>Number(e.style.getPropertyValue('--ex-scale'))>=1"), 'Dense fixture must not shrink'
     assert pg.locator('.ex-type-flow .ex-flow').evaluate("e=>getComputedStyle(e).display==='grid'")
     assert pg.locator('.ex-graph-scroll').evaluate('e=>e.scrollWidth>e.clientWidth')

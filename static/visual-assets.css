@@ -1,0 +1,2 @@
+/* Asset appearance; the host controls placement and scale. */
+.ex-asset{display:inline-block;width:1.35em;height:1.35em;flex:none;vertical-align:middle;color:var(--ex-accent,currentColor);overflow:visible}

@@ -1,0 +1,62 @@
+"""Merge icons from a reviewed local Lucide source checkout; never fetch at runtime."""
+import argparse
+import json
+import re
+import xml.etree.ElementTree as ET
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from .build import compile_bundle, sanitize, TARGET
+from .local import MANIFEST
+
+
+def merge(source, release, existing):
+    if not re.fullmatch(r'\d+\.\d+\.\d+', release):
+        raise ValueError('Expected a tagged Lucide release.')
+    records = {item['id']: item for item in existing}
+    source = Path(source)
+    if not (source/'LICENSE').is_file():
+        raise ValueError('Expected Lucide source checkout with license.')
+    paths = sorted((source/'icons').glob('*.svg'))
+    if not paths:
+        raise ValueError('No icons found.')
+    for path in paths:
+        ident = 'lucide:'+path.stem
+        # Retain existing glyphs and semantic aliases for historical documents.
+        if ident in records:
+            continue
+        meta = json.loads(path.with_suffix('.json').read_text(encoding='utf-8'))
+        raw = path.read_text(encoding='utf-8')
+        if '<!' in raw or '<?' in raw:
+            raise ValueError('Unsupported SVG document.')
+        root = ET.fromstring(raw)
+        if root.tag != '{http://www.w3.org/2000/svg}svg' or root.attrib.get('viewBox') != '0 0 24 24':
+            raise ValueError('Unsupported Lucide viewBox.')
+        for child in root:
+            child.tag = child.tag.removeprefix('{http://www.w3.org/2000/svg}')
+        body = sanitize(''.join(ET.tostring(child, encoding='unicode') for child in root))
+        categories = meta.get('categories') or ['general']
+        records[ident] = dict(id=ident,name=path.stem.replace('-',' ').title(),
+                              category=categories[0],tags=sorted(set(meta.get('tags',[])+categories)),
+                              collection='lucide',release=release,
+                              source=f'https://github.com/lucide-icons/lucide/blob/{release}/icons/{path.name}',body=body)
+    return sorted(records.values(),key=lambda item:item['id'])
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('source',type=Path)
+    parser.add_argument('--release',required=True)
+    args=parser.parse_args()
+    # The caller verifies the source checkout and its license before importing.
+    data=merge(args.source,args.release,json.loads(MANIFEST.read_text(encoding='utf-8')))
+    with TemporaryDirectory() as folder:
+        candidate=Path(folder)/'manifest.json'
+        candidate.write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+        bundle=compile_bundle(candidate)
+        MANIFEST.write_text(candidate.read_text(encoding='utf-8'),encoding='utf-8')
+        TARGET.write_text(bundle,encoding='utf-8')
+    print(f'{len(data)} assets')
+
+
+if __name__=='__main__':
+    main()

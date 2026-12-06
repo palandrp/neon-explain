@@ -1,6 +1,7 @@
 """Small, closed JSON Schema subset. The schema is both the agent contract and validator input."""
 import json
 import re
+from .visual_assets import registry, ID_PATTERN, MAX_ID_LENGTH
 
 MAX_BYTES = 96 * 1024
 
@@ -27,16 +28,22 @@ LANGUAGE = {**string(20),'pattern':r'^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$'}
 TRANSLATION = obj({'source_id':SLUG,'source_digest':{**string(64,64),'pattern':r'^[0-9a-f]{64}$'}})
 LOCALE_SEPARATOR = '--l10n--'
 TONE = {'type':'string','enum':['cyan','pink','blue','amber','neutral','green','red']}
-ITEM = obj({'label':string(80), 'body':string(360,0), 'tone':TONE})
-NODE = obj({'id':SLUG,'lines':arr(string(30),1,3),'x':integer(0,590),'y':integer(0,210),'w':integer(55,300),'h':integer(28,110),'tone':TONE})
+ASSET_ID = {**string(MAX_ID_LENGTH), 'pattern': ID_PATTERN}
+ITEM = obj({'label':string(80), 'body':string(360,0), 'tone':TONE, 'icon':ASSET_ID}, ['label','body','tone'])
+NODE = obj({'id':SLUG,'lines':arr(string(30),1,3),'x':integer(0,590),'y':integer(0,210),'w':integer(55,300),'h':integer(28,110),'tone':TONE,'icon':ASSET_ID}, ['id','lines','x','y','w','h','tone'])
 EDGE = obj({'from':SLUG,'to':SLUG})
-BASE = {'id':SLUG,'title':string(100),'span':integer(2,12),'tone':TONE}
+BASE = {'id':SLUG,'title':string(100),'span':integer(2,12),'tone':TONE,'icon':ASSET_ID}
+CELL_ICONS = obj({'row':integer(0,9),'column':integer(0,3),'icons':arr(ASSET_ID,1,6)})
+
+def tile_variant(kind, **fields):
+    props={**BASE,'type':{'const':kind},**fields}
+    return obj(props,[key for key in props if key not in ('icon','cell_icons')])
 VARIANTS = [
-    obj({**BASE,'type':{'const':'list'},'items':arr(ITEM,1,10)}),
-    obj({**BASE,'type':{'const':'table'},'headers':arr(string(60),2,4),'rows':arr(arr(string(240,0),2,4),1,10)}),
-    obj({**BASE,'type':{'const':'flow'},'items':arr(ITEM,2,7)}),
-    obj({**BASE,'type':{'const':'graph'},'nodes':arr(NODE,2,14),'edges':arr(EDGE,1,24),'caption':string(300,0)}),
-    obj({**BASE,'type':{'const':'levels'},'items':arr(ITEM,2,6)}),
+    tile_variant('list',items=arr(ITEM,1,10)),
+    tile_variant('table',headers=arr(string(60),2,4),rows=arr(arr(string(240,0),2,4),1,10),cell_icons=arr(CELL_ICONS,0,40)),
+    tile_variant('flow',items=arr(ITEM,2,7)),
+    tile_variant('graph',nodes=arr(NODE,2,14),edges=arr(EDGE,1,24),caption=string(300,0)),
+    tile_variant('levels',items=arr(ITEM,2,6)),
 ]
 TILE = {'oneOf':VARIANTS}
 SCHEMA = {'$schema':'https://json-schema.org/draft/2020-12/schema', **obj({
@@ -92,16 +99,27 @@ def validate(document):
         raise ValidationError('Source ID must be at most 64 characters and omit --l10n--.')
     if len(json.dumps(document,ensure_ascii=False,separators=(',',':')).encode('utf-8'))>MAX_BYTES: raise ValidationError('document exceeds 96 KiB')
     ids=set()
+    def asset(ref):
+        if not registry().contains(ref): raise ValidationError(f'Unknown visual asset: {ref}')
     for tile in document['tiles']:
         if tile['id'] in ids: raise ValidationError(f"duplicate tile id: {tile['id']}")
         ids.add(tile['id'])
+        for part in [tile,*tile.get('items',[]),*tile.get('nodes',[])]:
+            if 'icon' in part: asset(part['icon'])
+        cells=set()
+        for cell in tile.get('cell_icons',[]):
+            key=(cell['row'],cell['column'])
+            if key in cells or key[0]>=len(tile['rows']) or key[1]>=len(tile['headers']):
+                raise ValidationError(f"{tile['id']}: invalid or duplicate icon cell")
+            cells.add(key)
+            for ref in cell['icons']: asset(ref)
         if tile['type']=='table' and any(len(row)!=len(tile['headers']) for row in tile['rows']): raise ValidationError(f"{tile['id']}: table row width mismatch")
         if tile['type']=='graph':
             nodes={n['id']:n for n in tile['nodes']}
             if len(nodes)!=len(tile['nodes']): raise ValidationError(f"{tile['id']}: duplicate graph node")
             for i,n in enumerate(tile['nodes']):
                 if n['x']+n['w']>600 or n['y']+n['h']>220: raise ValidationError(f"{tile['id']}: node outside graph bounds")
-                if len(n['lines'])*13+8>n['h'] or any(len(line)*6.8+10>n['w'] for line in n['lines']): raise ValidationError(f"{tile['id']}: node label may not fit")
+                if len(n['lines'])*13+8>n['h'] or any(len(line)*6.8+(32 if 'icon' in n else 10)>n['w'] for line in n['lines']): raise ValidationError(f"{tile['id']}: node label may not fit")
                 for other in tile['nodes'][:i]:
                     if n['x']<other['x']+other['w'] and other['x']<n['x']+n['w'] and n['y']<other['y']+other['h'] and other['y']<n['y']+n['h']: raise ValidationError(f"{tile['id']}: overlapping nodes")
             seen=set()

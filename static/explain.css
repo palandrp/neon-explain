@@ -51,3 +51,9 @@ body.ex-focus .shell{display:block}body.ex-focus .side,body.ex-focus .top,body.e
 @media print{.ex-chat-panel{display:none!important}}
 
 .ex-locale{display:inline-flex;align-items:center;gap:5px;font-size:calc(11px * var(--ex-scale,1));color:var(--muted)}.ex-locale select{font:inherit;max-width:120px;padding:5px 7px;border-radius:7px;background:var(--panel2);border:1px solid var(--line);color:var(--text)}.ex-locale select:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+
+.ex-item:has(>.ex-asset){align-items:flex-start}.ex-item>.ex-asset{margin-top:.12em}
+.ex-flow .ex-item>.ex-asset,.ex-levels .ex-item>.ex-asset{display:block;width:1.65em;height:1.65em;margin:0 0 .35em}
+.ex-tile>header>.ex-asset{width:1.15em;height:1.15em}
+.ex-cell-assets{display:inline-flex;gap:.25em;align-items:center;vertical-align:middle;margin-inline-end:.35em;flex-wrap:wrap}.ex-cell-assets .ex-asset{width:1.15em;height:1.15em}
+.ex-graph .ex-asset-positioned{width:18px;height:18px;color:var(--ex-accent);overflow:hidden}

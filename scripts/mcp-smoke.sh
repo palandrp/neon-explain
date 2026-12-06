@@ -17,12 +17,15 @@ def rpc(method,params=None,notification=False):
 print('Server:',rpc('initialize',{'protocolVersion':'2025-11-25','capabilities':{},'clientInfo':{'name':'smoke','version':'1'}})['serverInfo'])
 rpc('notifications/initialized',notification=True)
 names={t['name'] for t in rpc('tools/list')['tools']}
-assert names=={'get_schema','search_explanations','get_explanation','validate_explanation','save_explanation','replace_tile','get_display','show_explanation','list_revisions','archive_explanation','restore_revision','clear_display'},names
+assert names=={'search_assets','get_asset','get_visual_capabilities','get_schema','search_explanations','get_explanation','validate_explanation','save_explanation','replace_tile','get_display','show_explanation','list_revisions','archive_explanation','restore_revision','clear_display'},names
 print('Tools:',', '.join(sorted(names)))
 def call(name,args):
     result=rpc('tools/call',{'name':name,'arguments':args})
     assert result['isError'] is False,result
     return json.loads(result['content'][0]['text'])
+assert call('search_assets',{'query':'rocket'})['items'][0]['id']=='lucide:rocket'
+assert call('get_asset',{'id':'lucide:rocket'})['id']=='lucide:rocket'
+assert 'list' in call('get_visual_capabilities',{})['tile_types']
 assert call('get_schema',{})['schema']['properties']['schema_version']['const']==1
 for candidate in call('search_explanations',{'limit':3}):
     ident=candidate['id']

@@ -575,10 +575,32 @@
           "row": 0,
           "column": 1,
           "icons": [
-            "brand:prometheus"
+            "brand:prometheus",
+            "brand:grafana"
           ],
           "labels": [
-            "Prometheus"
+            "Prometheus",
+            "Grafana"
+          ]
+        },
+        {
+          "row": 2,
+          "column": 1,
+          "icons": [
+            "brand:opentelemetry"
+          ],
+          "labels": [
+            "OpenTelemetry"
+          ]
+        },
+        {
+          "row": 3,
+          "column": 1,
+          "icons": [
+            "brand:pagerduty"
+          ],
+          "labels": [
+            "PagerDuty"
           ]
         },
         {
@@ -771,6 +793,6 @@
   ],
   "translation": {
     "source_id": "sre-approach",
-    "source_digest": "26cbf13c55491f8b78ddbd399e234a2cb539b725f23dd4e207abaa0453e1b6f8"
+    "source_digest": "0b39a0a8c4a5d2917af7318139817540af19220ed8f3cc36d7da5be924b6a75a"
   }
 }

@@ -42,8 +42,8 @@ may require sharded or demand-loaded delivery behind the same browser interface.
 releases. `NOTICE` records license notices and trademark considerations. Add only
 reviewed assets; collection licensing does not grant rights to individual marks.
 The compiler permits a closed set of SVG geometry elements and numeric/path
-attributes, and rejects scripts, external links, event handlers, styles and XML
-entities. The input is a trusted build artifact, not an upload or MCP interface.
+attributes plus literal `none` and `currentColor` paint values. It rejects
+scripts, external links, event handlers, styles and XML entities. The input is a trusted build artifact, not an upload or MCP interface.
 
 ```sh
 python3 -m neon_explain.visual_assets.build
@@ -60,8 +60,24 @@ python3 -m neon_explain.visual_assets.import_lucide /path/to/lucide --release X.
 python3 -m neon_explain.visual_assets.build --check
 ```
 
+The shipped semantic pack can be expanded from the pinned Lucide release:
+
+```sh
+./scripts/expand-assets.sh [local-lucide-checkout]
+```
+
+Run from the repository root; omit the optional checkout argument to clone the
+release. The helper verifies the release commit and reads committed files only.
+The upstream release contains 1,544 SVGs with metadata. Unsupported new glyphs
+are reported and skipped, not loaded with relaxed validation. Review the summary,
+manifest and generated bundle before committing. Rebuild the application to serve
+the expanded pack; deployment itself never fetches artwork.
+
 Brand assets are curated rather than bulk-imported. Preserve the glyph, source,
-color and applicable brand guidelines. The module does not require Node or npm at runtime.
+color and applicable brand guidelines. For new packs, record the upstream artwork
+reference and individual license/guidelines where available in NOTICE. Keep
+unavailable product names as text rather than assigning a different brand icon.
+The module does not require Node or npm at runtime.
 
 ## Integration tests
 

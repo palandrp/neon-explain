@@ -38,3 +38,23 @@ class AssetDSLTests(unittest.TestCase):
         table['rows'][1][1]='GitLab CI · GitLab CI'
         table['cell_icons'][0].update(icons=['brand:gitlab'],labels=['GitLab CI'])
         with self.assertRaises(ValidationError): validate(doc)
+
+    def test_catalog_brand_placement(self):
+        from neon_explain.visual_assets import registry
+        from neon_explain.schema import validate
+        root=Path(__file__).resolve().parents[1]/'catalog'
+        for path in root.glob('*.json'):
+            doc=json.loads(path.read_text());validate(doc)
+            table=next(t for t in doc['tiles'] if t['id'] in ('tools','toolchain'))
+            mapped={label:ident for c in table['cell_icons']
+                    for label,ident in zip(c['labels'],c['icons'])}
+            for label,ident in mapped.items():
+                self.assertTrue(ident.startswith('brand:'))
+                name=registry().get(ident)['name']
+                self.assertEqual(label,'GitLab CI' if label=='GitLab CI' and name=='GitLab' else name)
+            self.assertEqual(mapped['Grafana'],'brand:grafana')
+            self.assertEqual(mapped['OpenTelemetry'],'brand:opentelemetry')
+            if table['id']=='tools':
+                self.assertEqual(mapped['GitHub Actions'],'brand:githubactions')
+            else:
+                self.assertEqual(mapped['PagerDuty'],'brand:pagerduty')

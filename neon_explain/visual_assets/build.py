@@ -27,6 +27,9 @@ def sanitize(body):
         if allowed is None or len(element) or (element.text or '').strip() or (element.tail or '').strip():
             raise ValueError('Unsupported SVG element.')
         for key, value in element.attrib.items():
+            # Lucide uses currentColor for filled details such as key-round.
+            if key in ('fill', 'stroke') and value in ('none', 'currentColor'):
+                continue
             if key not in allowed or not (PATH if key == 'd' else GEOMETRY).fullmatch(value):
                 raise ValueError('Unsupported SVG attribute.')
     return ''.join(ET.tostring(element, encoding='unicode').strip() for element in root)

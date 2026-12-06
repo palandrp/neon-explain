@@ -609,20 +609,26 @@
           "row": 0,
           "column": 1,
           "icons": [
-            "brand:gitlab"
+            "brand:gitlab",
+            "brand:github",
+            "brand:bitbucket"
           ],
           "labels": [
-            "GitLab"
+            "GitLab",
+            "GitHub",
+            "Bitbucket"
           ]
         },
         {
           "row": 1,
           "column": 1,
           "icons": [
-            "brand:gitlab"
+            "brand:gitlab",
+            "brand:githubactions"
           ],
           "labels": [
-            "GitLab CI"
+            "GitLab CI",
+            "GitHub Actions"
           ]
         },
         {
@@ -651,10 +657,24 @@
           "row": 4,
           "column": 1,
           "icons": [
-            "brand:prometheus"
+            "brand:prometheus",
+            "brand:grafana",
+            "brand:opentelemetry"
           ],
           "labels": [
-            "Prometheus"
+            "Prometheus",
+            "Grafana",
+            "OpenTelemetry"
+          ]
+        },
+        {
+          "row": 5,
+          "column": 1,
+          "icons": [
+            "brand:trivy"
+          ],
+          "labels": [
+            "Trivy"
           ]
         }
       ]
@@ -816,6 +836,6 @@
   ],
   "translation": {
     "source_id": "devops-approach",
-    "source_digest": "9a4c5b8521bd6a965b04d59fd12b680010739781287d104015fab6cd32b38806"
+    "source_digest": "7bd406c736f769c3bd1343246fd1853ebaad485b6d52333c6c7ccc99b5eef3eb"
   }
 }

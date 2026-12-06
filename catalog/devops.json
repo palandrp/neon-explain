@@ -600,20 +600,26 @@
           "row": 0,
           "column": 1,
           "icons": [
-            "brand:gitlab"
+            "brand:gitlab",
+            "brand:github",
+            "brand:bitbucket"
           ],
           "labels": [
-            "GitLab"
+            "GitLab",
+            "GitHub",
+            "Bitbucket"
           ]
         },
         {
           "row": 1,
           "column": 1,
           "icons": [
-            "brand:gitlab"
+            "brand:gitlab",
+            "brand:githubactions"
           ],
           "labels": [
-            "GitLab CI"
+            "GitLab CI",
+            "GitHub Actions"
           ]
         },
         {
@@ -642,10 +648,24 @@
           "row": 4,
           "column": 1,
           "icons": [
-            "brand:prometheus"
+            "brand:prometheus",
+            "brand:grafana",
+            "brand:opentelemetry"
           ],
           "labels": [
-            "Prometheus"
+            "Prometheus",
+            "Grafana",
+            "OpenTelemetry"
+          ]
+        },
+        {
+          "row": 5,
+          "column": 1,
+          "icons": [
+            "brand:trivy"
+          ],
+          "labels": [
+            "Trivy"
           ]
         }
       ]

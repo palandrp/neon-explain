@@ -23,6 +23,25 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual(r.search('unmatched nonexistent')['items'],[])
         self.assertEqual(r.search('!')['items'],[])
 
+    def test_cross_domain_coverage(self):
+        r=registry()
+        for query, ident in [
+            ('processor chip','lucide:cpu'), ('ram capacity','lucide:memory-stick'),
+            ('authentication credentials','lucide:key-round'), ('physics particle','lucide:atom'),
+            ('clinical diagnosis','lucide:stethoscope'), ('money budget','lucide:wallet'),
+            ('transport shipping','lucide:truck'), ('GitHub Actions','brand:githubactions'),
+            ('Grafana','brand:grafana'), ('OTel','brand:opentelemetry'), ('Trivy','brand:trivy'),
+            ('PagerDuty','brand:pagerduty')]:
+            self.assertIn(ident,[x['id'] for x in r.search(query,limit=20)['items']],query)
+        self.assertGreaterEqual(r.search()['total'],72)
+        self.assertGreaterEqual(r.search(category='technology',limit=100)['total'],13)
+
+    def test_literal_svg_paint(self):
+        self.assertIn('fill="currentColor"',sanitize('<circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/>'))
+        for paint in ('red','url(#x)','url(https://example.org/x)'):
+            with self.assertRaises(ValueError):
+                sanitize('<path d="M0 0L5 5" fill="'+paint+'"/>')
+
     def test_invalid_requests(self):
         r=registry()
         for v in ('<svg>','https://example.org/x','../x',{},None,'lucide:absent'):
@@ -50,3 +69,6 @@ class RegistryTests(unittest.TestCase):
             (p/'icons/unsafe.svg').write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><script/></svg>')
             (p/'icons/unsafe.json').write_text('{}')
             with self.assertRaises(ValueError): merge(p,'1.2.3',result)
+            skipped=[]
+            self.assertEqual(merge(p,'1.2.3',result,on_unsupported=lambda ident,reason: skipped.append(ident)),result)
+            self.assertEqual(skipped,['lucide:unsafe'])

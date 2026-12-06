@@ -38,3 +38,17 @@ Individual logos may be protected by copyright and trademark rights.
 See https://github.com/simple-icons/simple-icons/blob/13.21.0/DISCLAIMER.md.
 Marks are used for product identification; no affiliation or endorsement is implied.
 Review individual brand permissions and guidelines before redistribution.
+
+Additional Simple Icons artwork (pinned release above). Source and brand guidance:
+GitHub: https://github.com/logos (white monochrome variant for dark backgrounds).
+GitHub Actions: https://github.com/features/actions.
+Bitbucket: https://atlassian.design/foundations/logos.
+Grafana: https://grafana.com.
+PagerDuty: https://www.pagerduty.com/brand/.
+Trivy: https://www.aquasec.com/brand.
+OpenTelemetry: OpenTelemetry project / CNCF, source
+https://cncf-branding.netlify.app/projects/opentelemetry/;
+CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), as listed by Simple Icons.
+The monochrome path is reproduced from Simple Icons and rendered white for dark
+backgrounds. No change to its path geometry.
+These source and license references are provenance, not independent trademark clearance.

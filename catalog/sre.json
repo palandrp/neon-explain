@@ -573,10 +573,32 @@
           "row": 0,
           "column": 1,
           "icons": [
-            "brand:prometheus"
+            "brand:prometheus",
+            "brand:grafana"
           ],
           "labels": [
-            "Prometheus"
+            "Prometheus",
+            "Grafana"
+          ]
+        },
+        {
+          "row": 2,
+          "column": 1,
+          "icons": [
+            "brand:opentelemetry"
+          ],
+          "labels": [
+            "OpenTelemetry"
+          ]
+        },
+        {
+          "row": 3,
+          "column": 1,
+          "icons": [
+            "brand:pagerduty"
+          ],
+          "labels": [
+            "PagerDuty"
           ]
         },
         {

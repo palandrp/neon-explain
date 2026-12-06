@@ -19,7 +19,7 @@ class DiagramTests(unittest.TestCase):
         self.assertEqual(validate(self.document), self.document)
         for tile in self.document['tiles']:
             diagrams.validate(tile)
-        result = Tools(None, None).get_visual_capabilities()
+        result = Tools(None).get_visual_capabilities()
         self.assertEqual(result['diagrams'], diagrams.capabilities())
         self.assertTrue(set(diagrams.KINDS) <= set(result['tile_types']))
         try:
@@ -60,5 +60,5 @@ class DiagramTests(unittest.TestCase):
         self.reject('architecture', lambda t: t['nodes'][1]['object'].update(kind='script'))
 
     def test_mcp_accepts_automatic_diagrams(self):
-        result = Tools(None,None).call('validate_explanation',{'document': self.document})
+        result = Tools(None).call('validate_explanation',{'document': self.document})
         self.assertTrue(result['valid'])

@@ -12,6 +12,7 @@ field validation and registered asset membership.
 | `diagrams.variants(base, slug, tone, asset_id)` | Closed JSON Schema tile variants using the host's common fields |
 | `diagrams.validate(tile)` | Check semantic invariants after structural validation; raise `DiagramError` on failure; ignore unrelated tile types |
 | `diagrams.capabilities()` | JSON-compatible discovery metadata and semantic rules |
+| `NEONDiagrams.kinds` | Immutable list of owned tile types |
 | `NEONDiagrams.layout(tile)` | Deterministic JSON-compatible geometry (`width`, `height`, `nodes`, `edges`, `centers`, `tracks`) for a validated automatic tile; `null` otherwise |
 | `NEONDiagrams.render(tile, {renderIcon})` | SVG and accessible description as HTML markup; empty string for unsupported types |
 
@@ -62,12 +63,14 @@ HTML, URL or script fields in the contract.
 ## Tests
 
 ```sh
-python3 -m unittest discover -s tests -p test_diagrams.py -v
+python3 -m unittest discover -s tests -p test_diagrams_unit.py -v
 node tests/test_diagrams.js
 ```
 
-`tests/diagram_fixture.json` is a portable DSL example, not a shipped catalog
-entry. Browser integration is exercised by `tests/browser_smoke.py`. The JSON
+For isolated development use this module, `static/diagrams.js`, `static/diagrams.css`,
+the shared contract files listed in [Architecture](../../docs/architecture.md),
+`tests/diagram_fixture.json`, `tests/test_diagrams_unit.py` and `tests/test_diagrams.js`.
+Host integration is covered separately by `tests/test_diagrams.py` and `tests/browser_smoke.py`. The JSON
 layout output can support a future alternate renderer or service adapter without
 changing stored documents. Network transport and failure handling are outside the
 local port.

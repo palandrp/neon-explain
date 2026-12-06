@@ -311,15 +311,14 @@ To register the submodule after importing an archive into Git:
 
 ```sh
 ./scripts/fetch-core.sh
-git submodule add --force https://github.com/palandrp/neon-core.git core
 git add .gitmodules CORE_COMMIT
-git add -f core
+git update-index --add --cacheinfo "160000,$(cat CORE_COMMIT),core"
 git ls-files --stage core
 ```
 
 Commit the `160000` gitlink with `.gitmodules` and `CORE_COMMIT`. Keep the gitlink and pin in sync when updating Core.
 
-Product code resides in `neon_explain/`, browser code in `static/`, portable documents in `catalog/`. Add agent adapters as `scripts/agent_adapters/<name>.py`; `agent.sh <name>-connect` dispatches to them.
+Product code resides in `neon_explain/`, browser code in `static/`, portable documents in `catalog/`. See [Architecture](docs/architecture.md) for module boundaries, composition and independent development. Add agent adapters as `scripts/agent_adapters/<name>.py`; `agent.sh <name>-connect` dispatches to them.
 
 ### Tests
 

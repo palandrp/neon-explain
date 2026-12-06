@@ -146,5 +146,5 @@ function render(tile,{renderIcon=()=>''}={}){
   if(tile.type==='graph')return graphHTML(tile,renderIcon);
   return Object.hasOwn(layouts,tile.type)?automaticHTML(tile,renderIcon):'';
 }
-return Object.freeze({layout,render});
+return Object.freeze({kinds:Object.freeze(['graph',...Object.keys(layouts)]),layout,render});
 })();

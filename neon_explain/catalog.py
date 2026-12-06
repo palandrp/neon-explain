@@ -4,10 +4,7 @@ import hashlib
 from datetime import datetime, timezone
 from .schema import DOC_ID, LOCALE_SEPARATOR, check, validate, ValidationError
 
-CATALOG_LIMIT = 100  # Maximum search page size.
-
-class Conflict(ValueError): pass
-class NotFound(ValueError): pass
+from .catalog_contract import CATALOG_LIMIT, Conflict, NotFound
 
 
 def encode(value):

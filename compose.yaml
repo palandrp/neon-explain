@@ -4,7 +4,7 @@ services:
     extends:
       file: core/deploy/compose.yaml
       service: app
-    image: neon-explain:0.1.20
+    image: neon-explain:0.1.21
     build:
       context: .
       dockerfile: core/deploy/Dockerfile
@@ -20,7 +20,7 @@ services:
       file: core/deploy/compose.yaml
       service: tailscale
   mcp:
-    image: neon-explain:0.1.20
+    image: neon-explain:0.1.21
     pull_policy: never
     profiles: [agent]
     command: [python, -m, neon_explain.mcp_server]

@@ -12,10 +12,11 @@ Python (`neon_explain.charts`):
 
 Browser (`NEONCharts`):
 
+- `kinds` is the immutable list of owned tile types.
 - `layout(tile)` returns a JSON-serializable geometry model, or `null` for unsupported types. Deterministic; no DOM or network calls. The input must have passed server validation.
 - `render(tile)` returns escaped HTML/SVG or an empty string for unsupported types. It uses host theme tokens and tile width. No dependency on another rendering module.
 
-The host composes these ports in the DSL, MCP discovery and presentation renderer. A future remote layout adapter must preserve the semantic geometry and validation contract; transport is not part of this module.
+The host registers these ports in `visual_composition.py` and `static/renderer.js`; MCP discovery uses the registered metadata. A future remote layout adapter must preserve the semantic geometry and validation contract; transport is not part of this module.
 
 ## Data contracts
 
@@ -55,8 +56,8 @@ Translate labels, captions and explanatory text while retaining numerical values
 ## Tests and context boundary
 
 ```sh
-python3 -m unittest discover -s tests -p test_charts.py -v
+python3 -m unittest discover -s tests -p test_charts_unit.py -v
 node tests/test_charts.js
 ```
 
-For module development use this contract, `contract.py`, `__init__.py`, `static/charts.js`, `static/charts.css`, `tests/chart_fixture.json` and the two chart tests. The Python test includes host DSL integration; the browser-side test runs without the host. `tests/browser_smoke.py` covers composition in the workspace. The fixture is independent of the production catalog.
+For isolated development use this module, `static/charts.js`, `static/charts.css`, the shared contract files listed in [Architecture](../../docs/architecture.md), `tests/chart_fixture.json`, `tests/test_charts_unit.py` and `tests/test_charts.js`. Host integration is covered separately by `tests/test_charts.py` and `tests/browser_smoke.py`. The fixture is independent of the production catalog.

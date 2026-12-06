@@ -17,13 +17,33 @@ function tableHTML(tile) {
   };
   return `<div class="ex-table-scroll" tabindex="0" role="region" aria-label="${exAttr(tile.title)}"><table class="ex-table"><thead><tr>${tile.headers.map(x=>`<th scope="col">${exEsc(x)}</th>`).join('')}</tr></thead><tbody>${tile.rows.map((row,r)=>`<tr>${row.map((x,c)=>c===0?`<th scope="row">${cell(x,r,c)}</th>`:`<td>${cell(x,r,c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
-function tileHTML(tile,index) {
-  let content='';
-  switch(tile.type){
-    case 'list': content=`<div class="ex-list">${tile.items.map(itemHTML).join('')}</div>`;break;
-    case 'table': content=tableHTML(tile);break;
-    case 'flow': case 'levels':content=`<div class="ex-${tile.type}">${tile.items.map(itemHTML).join('')}</div>`;break;
-    default: content=NEONCharts.render(tile)||NEONDiagrams.render(tile,{renderIcon:exIcon})||'<p>Unsupported tile type.</p>';
+// Compose providers once; each tile type has exactly one owner.
+function createTileDispatcher(providers) {
+  const routes = new Map();
+  for (const provider of providers) {
+    for (const kind of provider.kinds) {
+      if (routes.has(kind)) throw new Error(`Duplicate tile renderer: ${kind}`);
+      routes.set(kind, provider.render);
+    }
   }
+  return Object.freeze({
+    kinds: Object.freeze([...routes.keys()]),
+    render(tile) {
+      const render = routes.get(tile.type);
+      return render ? render(tile) : '<p>Unsupported tile type.</p>';
+    }
+  });
+}
+const exTileBody = createTileDispatcher([
+  {
+    kinds: ['list','table','flow','levels'],
+    render: tile => tile.type === 'table' ? tableHTML(tile) :
+      `<div class="ex-${tile.type}">${tile.items.map(itemHTML).join('')}</div>`
+  },
+  {kinds: NEONDiagrams.kinds, render: tile => NEONDiagrams.render(tile,{renderIcon:exIcon})},
+  {kinds: NEONCharts.kinds, render: tile => NEONCharts.render(tile)}
+]);
+function tileHTML(tile,index) {
+  const content=exTileBody.render(tile);
   return `<section class="ex-tile ex-span-${exSpan(tile.span)} ex-tone-${exTone(tile.tone)} ex-type-${exAttr(tile.type)}" aria-labelledby="ex-t-${index}"><header><span class="ex-index">${String(index+1).padStart(2,'0')}</span>${exIcon(tile.icon)}<h2 id="ex-t-${index}">${exEsc(tile.title)}</h2></header>${content}</section>`;
 }

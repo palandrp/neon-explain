@@ -99,5 +99,5 @@ const NEONCharts = (() => {
     return content+`<p class="ex-chart-provenance">${esc({illustrative:'Illustrative data',observed:'Observed data',derived:'Derived data'}[tile.data_kind])}${tile.source?' · '+esc(tile.source):''}</p>`+caption(tile);
   }
   function caption(tile){return tile.caption?`<p class="ex-chart-caption">${esc(tile.caption)}</p>`:'';}
-  return Object.freeze({layout,render});
+  return Object.freeze({kinds:Object.freeze([...kinds]),layout,render});
 })();

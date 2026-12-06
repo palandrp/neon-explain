@@ -11,10 +11,12 @@ import os
 import re
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from . import __version__, catalog
-from .schema import SCHEMA, TILE, DOC_ID, ASSET_ID, VARIANTS, validate, ValidationError
+from . import __version__
+from .catalog_contract import CatalogPort, CATALOG_LIMIT, Conflict, NotFound
+from .schema import SCHEMA, TILE, DOC_ID, ASSET_ID, validate, ValidationError
 from .visual_assets import registry, RegistryError
-from . import diagrams, charts
+from .visual_composition import capabilities
+from .json_codec import decode as decode_json
 
 LOG=logging.getLogger('neon_explain.mcp')
 VERSIONS=('2025-06-18','2025-11-25')
@@ -27,7 +29,7 @@ def object_schema(props, required=None):
 
 REV={'type':'integer','minimum':1}
 NEW_REV={'type':['integer','null'],'minimum':1}
-PAGE={'limit':{'type':'integer','minimum':1,'maximum':catalog.CATALOG_LIMIT},'offset':{'type':'integer','minimum':0,'maximum':2**31-1}}
+PAGE={'limit':{'type':'integer','minimum':1,'maximum':CATALOG_LIMIT},'offset':{'type':'integer','minimum':0,'maximum':2**31-1}}
 TOOL_SPECS={
     'search_assets': ('Search local visual assets by name, ID, category and keywords. Results contain reusable IDs, not SVG. Use short English keywords.',{'query':{'type':'string','maxLength':200},'category':{'type':'string','maxLength':64},**PAGE},[],True),
     'get_asset': ('Get metadata and provenance for one visual asset ID.',{'id':ASSET_ID},['id'],True),
@@ -54,41 +56,38 @@ def tool_list():
 
 
 class Tools:
-    def __init__(self,transaction,audit): self.transaction=transaction;self.audit=audit
+    def __init__(self, documents: CatalogPort | None):
+        self.documents = documents
     def search_assets(self,query='',category='',limit=30,offset=0):
         return registry().search(query,category=category,limit=limit,offset=offset)
     def get_asset(self,id):
         return registry().get(id)
     def get_visual_capabilities(self):
-        return {'registry_contract':1,'tile_types':[v['properties']['type']['const'] for v in VARIANTS],
-                'asset_reference':ASSET_ID,
-                'placements':{'tile':'icon','list/flow/levels item':'icon','diagram node':'icon','table cell':'cell_icons: [{row,column,icons:[id]}]'},
-                'appearance':'Semantic icons inherit tone; brand icons use their registered color. Use adjacent text labels.',
-                'discovery':['search_assets','get_asset'],'chart_types':list(charts.CHART_TYPES), 'charts':charts.capabilities(), 'diagrams':diagrams.capabilities()}
+        return capabilities()
     def get_schema(self):
         return {'schema':SCHEMA,'semantic_rules':['Unique tile IDs.','Each table row matches header width.','Automatic diagrams: see get_visual_capabilities for layout and object rules.', 'Quantitative tiles: see get_visual_capabilities for data, provenance and chart constraints.', 'Graph nodes fit within 600×220 coordinates, do not overlap, and labels fit.','Graph edges reference distinct existing nodes; no duplicate edges.','96 KiB maximum encoded document. Plain text and registered asset IDs only. Use search_assets to discover icons; never embed SVG or external URLs.','Desktop grid has 12 columns; span 2–12. Use flow for ordered steps, cycle or loop for recurring processes, hierarchy for trees, and architecture for layered topology.','Search and revision history are paginated, at most 100 records per call.','Author sources in English by default. Translations carry translation.source_id and translation.source_digest from get_explanation; use <source-id>--l10n--<lowercase-language>. Keep tile IDs and structure; translate text and adapt graph labels to fit. A changed source makes translations stale.']}
     def search_explanations(self,query='',limit=30,offset=0,include_archived=False):
-        with self.transaction() as c: return catalog.search(c,query,limit,offset,include_archived)
+        return self.documents.search(query,limit,offset,include_archived)
     def get_explanation(self,id,revision=None):
-        with self.transaction() as c: return catalog.describe(c,id,revision)
+        return self.documents.describe(id,revision)
     def list_revisions(self,id,limit=30,offset=0):
-        with self.transaction() as c: return catalog.revisions(c,id,limit,offset)
+        return self.documents.revisions(id,limit,offset)
     def archive_explanation(self,id,expected_revision):
-        with self.transaction(write=True) as c: return catalog.metadata(catalog.archive(c,id,expected_revision,lambda *args:self.audit(c,*args)))
+        return self.documents.archive(id,expected_revision)
     def restore_revision(self,id,revision,expected_revision):
-        with self.transaction(write=True) as c: return catalog.metadata(catalog.restore(c,id,revision,expected_revision,lambda *args:self.audit(c,*args)))
+        return self.documents.restore(id,revision,expected_revision)
     def clear_display(self):
-        with self.transaction(write=True) as c: return catalog.clear(c,lambda *args:self.audit(c,*args))
+        return self.documents.clear()
     def validate_explanation(self,document):
         validate(document);return {'valid':True,'id':document['id'],'tile_count':len(document['tiles'])}
     def save_explanation(self,document,expected_revision):
-        with self.transaction(write=True) as c: return catalog.metadata(catalog.save(c,document,expected_revision,lambda *args:self.audit(c,*args)))
+        return self.documents.save(document,expected_revision)
     def replace_tile(self,id,tile,expected_revision):
-        with self.transaction(write=True) as c: return catalog.metadata(catalog.replace_tile(c,id,tile,expected_revision,lambda *args:self.audit(c,*args)))
+        return self.documents.replace_tile(id,tile,expected_revision)
     def get_display(self):
-        with self.transaction() as c: return catalog.display(c)
+        return self.documents.display()
     def show_explanation(self,id,expected_revision):
-        with self.transaction(write=True) as c: return catalog.show(c,id,expected_revision,lambda *args:self.audit(c,*args))
+        return self.documents.show(id,expected_revision)
     def call(self,name,arguments):
         if not isinstance(name,str) or name not in TOOL_SPECS: raise ValidationError('Unknown tool.')
         if not isinstance(arguments,dict): raise ValidationError('Arguments must be an object.')
@@ -97,17 +96,6 @@ class Tools:
         except TypeError as exc: raise ValidationError('Invalid tool arguments.') from exc
         result=func(**arguments)
         return result
-
-
-def reject_duplicates(pairs):
-    d={}
-    for k,v in pairs:
-        if k in d: raise ValueError('Duplicate JSON key.')
-        d[k]=v
-    return d
-
-
-def reject_constant(value): raise ValueError('Non-finite number.')
 
 
 def valid_id(ident):
@@ -138,7 +126,7 @@ def rpc(message,tools):
         try:
             data=tools.call(params.get('name'),params.get('arguments',{}))
             result={'content':[{'type':'text','text':json.dumps(data,ensure_ascii=False,separators=(',',':'))}],'isError':False}
-        except (ValidationError,RegistryError,catalog.Conflict,catalog.NotFound) as exc:
+        except (ValidationError,RegistryError,Conflict,NotFound) as exc:
             result={'content':[{'type':'text','text':str(exc)}],'isError':True}
         except Exception:
             LOG.exception('Tool failed');result={'content':[{'type':'text','text':'Internal tool failure; check server logs.'}],'isError':True}
@@ -198,7 +186,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             data=self.rfile.read(n)
             if len(data)!=n:raise ValueError('Incomplete body.')
-            message=json.loads(data.decode('utf-8'),object_pairs_hook=reject_duplicates,parse_constant=reject_constant)
+            message=decode_json(data)
         except (ValueError,UnicodeError,RecursionError,TimeoutError):self.reply(400,rpc_error(None,-32700,'Invalid JSON.'));return
         versions=self.headers.get_all('MCP-Protocol-Version',[])
         if len(versions)>1:self.reply(400,rpc_error(None,-32600,'Duplicate MCP protocol version.'));return
@@ -218,7 +206,8 @@ def main():
     allowed=os.getenv('MCP_ALLOWED_HOSTS',f'neon-explain-mcp:{port},mcp:{port},localhost:{port},127.0.0.1:{port}').split(',')
     # Do not initialize or migrate Core here; the app owns schema lifecycle.
     with db.transaction() as c: db.check_schema(c)
-    tools=Tools(db.transaction,lambda c,*args:db.audit(c,'mcp:neon-explain',*args))
+    from .catalog_service import LocalCatalog
+    tools=Tools(LocalCatalog(db.transaction,lambda c,*args:db.audit(c,'mcp:neon-explain',*args)))
     with Server(('0.0.0.0',port),tools,token,allowed) as server:
         LOG.info('MCP server started on private container port %d',port);server.serve_forever()
 

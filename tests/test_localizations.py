@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 from contextlib import contextmanager
 from neon_explain import catalog, product
+from neon_explain.catalog_service import LocalCatalog
 from neon_explain.data_cli import import_document, import_localized_bundle
 from neon_explain.mcp_server import Tools
 from neon_explain.schema import validate, ValidationError
@@ -20,7 +21,7 @@ class LocalizationTests(unittest.TestCase):
         self.c=sqlite3.connect(':memory:');self.addCleanup(self.c.close)
         self.c.execute('PRAGMA foreign_keys=ON')
         self.c.executescript(product.DOMAIN_SCHEMA)
-        self.tools=Tools(self.transaction,lambda *args:None)
+        self.tools=Tools(LocalCatalog(self.transaction,lambda *args:None))
 
     @contextmanager
     def transaction(self,write=False):

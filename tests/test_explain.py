@@ -8,6 +8,7 @@ from contextlib import contextmanager, closing
 from http.client import HTTPConnection
 from pathlib import Path
 from neon_explain import catalog, product
+from neon_explain.catalog_service import LocalCatalog
 from neon_explain.schema import ValidationError, validate
 from neon_explain.mcp_server import Server, Tools, TOOL_SPECS
 from neon_explain.data_cli import import_document
@@ -22,7 +23,7 @@ class StoreTests(unittest.TestCase):
         self.db=Path(self.folder.name)/'test.sqlite3'
         with closing(sqlite3.connect(self.db)) as c:
             c.executescript(product.DOMAIN_SCHEMA+'CREATE TABLE audit(entity TEXT, id TEXT, action TEXT, before TEXT, after TEXT);')
-        self.tools=Tools(self.transaction,self.audit)
+        self.tools=Tools(LocalCatalog(self.transaction,self.audit))
         with self.transaction(write=True) as c:
             self.assertIsNone(catalog.active(c)['explanation'])
             for d in FIXTURES.values():import_document(c,d,lambda *args:self.audit(c,*args),d['id']==DEFAULT_ID)

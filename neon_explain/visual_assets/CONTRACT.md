@@ -65,7 +65,7 @@ color and applicable brand guidelines. The module does not require Node or npm a
 
 ## Integration tests
 
-`test_visual_assets.py` exercises the registry and compiler in isolation, then the
-DSL adapter. `test_explain.py` verifies the MCP boundary and `browser_smoke.py`
-verifies icon placement in the renderer. Core and SQLite are not dependencies of
-the registry itself.
+`test_visual_assets.py` exercises the registry and compiler in isolation.
+`test_visual_assets_integration.py` covers document validation. `test_explain.py`
+verifies the MCP boundary and `browser_smoke.py` verifies icon placement.
+Core and SQLite are not dependencies of the registry itself.

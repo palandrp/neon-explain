@@ -3,14 +3,16 @@
 .ex-diagram-scroll:focus-visible{outline:1px solid var(--cyan);outline-offset:2px}
 .ex-diagram-svg{display:block;width:auto;height:auto;max-width:100%;min-width:0;margin-inline:auto;overflow:hidden}
 .ex-diagram-cycle,.ex-diagram-loop,.ex-diagram-architecture{min-width:480px}
-.ex-diagram-svg .ex-asset-positioned{width:22px;height:22px;color:var(--ex-accent);overflow:hidden}
+.ex-diagram-svg .ex-asset-positioned{color:var(--ex-accent);overflow:hidden}
+.ex-diagram-svg.ex-diagram-dense{max-width:none;min-width:0}
 .ex-diagram-node{fill:color-mix(in srgb,var(--ex-accent) 9%,#0c1420);stroke:var(--ex-accent);stroke-width:1.4}
-.ex-diagram-track{fill:none;stroke:var(--ex-accent);stroke-width:12;opacity:.13}
-.ex-diagram-edge{fill:none;stroke:#7891ad;stroke-width:1.8;stroke-linejoin:round}
-.ex-diagram-arrow{fill:#7891ad}
+.ex-diagram-track{fill:none;stroke:var(--ex-accent);stroke-width:24;opacity:.18;stroke-linecap:round;stroke-linejoin:round}
+.ex-diagram-hub{fill:color-mix(in srgb,var(--ex-accent) 12%,#101622);stroke:var(--ex-accent);stroke-width:2}
+.ex-diagram-edge{fill:none;stroke:#a0bad8;stroke-width:2.2;stroke-linejoin:round}
+.ex-diagram-arrow{fill:#a0bad8}
 .ex-diagram-title,.ex-diagram-sub,.ex-diagram-center{text-anchor:middle;font-family:system-ui,sans-serif;fill:var(--text)}
-.ex-diagram-title{font-size:15px;font-weight:700}.ex-diagram-sub{font-size:13px;fill:var(--muted)}
-.ex-diagram-center{font-size:21px;font-weight:750;fill:var(--ex-accent)}
+.ex-diagram-title{font-size:21px;font-weight:700}.ex-diagram-sub{font-size:17px;fill:var(--muted)}
+.ex-diagram-center{font-size:28px;font-weight:750;fill:var(--ex-accent)}
 .ex-diagram-object{fill:none;stroke:var(--ex-accent);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 @media(max-width:1200px){.ex-type-cycle,.ex-type-loop,.ex-type-hierarchy,.ex-type-architecture{grid-column:1/-1}}
 @media print{.ex-diagram-svg{width:100%;min-width:0}.ex-diagram-scroll{overflow:visible}}
@@ -22,5 +24,7 @@
 .ex-node-sub{font-size:12px;fill:var(--muted)}
 .ex-edge{stroke:#7891ad;stroke-width:1.5;fill:none}
 .ex-arrow{fill:#7891ad}
-.ex-graph .ex-asset-positioned{width:18px;height:18px;color:var(--ex-accent);overflow:hidden}
+.ex-graph .ex-asset-positioned{color:var(--ex-accent);overflow:hidden}
 .ex-graph{min-width:360px;overflow:hidden}
+/* Large sheets scale vector artwork with its tile, not a fixed intrinsic size. */
+@media(min-width:2560px){.ex-diagram-svg:not(.ex-diagram-dense){width:100%}}

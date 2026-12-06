@@ -610,6 +610,9 @@
           "column": 1,
           "icons": [
             "brand:gitlab"
+          ],
+          "labels": [
+            "GitLab"
           ]
         },
         {
@@ -617,6 +620,9 @@
           "column": 1,
           "icons": [
             "brand:gitlab"
+          ],
+          "labels": [
+            "GitLab CI"
           ]
         },
         {
@@ -625,6 +631,10 @@
           "icons": [
             "brand:terraform",
             "brand:ansible"
+          ],
+          "labels": [
+            "Terraform",
+            "Ansible"
           ]
         },
         {
@@ -632,6 +642,9 @@
           "column": 1,
           "icons": [
             "brand:kubernetes"
+          ],
+          "labels": [
+            "Kubernetes"
           ]
         },
         {
@@ -639,6 +652,9 @@
           "column": 1,
           "icons": [
             "brand:prometheus"
+          ],
+          "labels": [
+            "Prometheus"
           ]
         }
       ]
@@ -800,6 +816,6 @@
   ],
   "translation": {
     "source_id": "devops-approach",
-    "source_digest": "a8e5e2dc608ee8ac7be4f6b998e87e3382f6366fee1b828ff218e657c09b4715"
+    "source_digest": "9a4c5b8521bd6a965b04d59fd12b680010739781287d104015fab6cd32b38806"
   }
 }

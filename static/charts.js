@@ -6,6 +6,7 @@ const NEONCharts = (() => {
   const tone = t => tones.includes(t) ? t : 'neutral';
   const esc = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const fmt = n => String(Number(n.toPrecision(6)));
+  const axisFmt = n => n!==0&&(Math.abs(n)>=1e6||Math.abs(n)<.001)?n.toExponential(2):fmt(n);
   const short = (s,n=13) => Array.from(s).length>n ? Array.from(s).slice(0,n-1).join('')+'…' : s;
   const cls = t => `ex-tone-${tone(t)}`;
   const point = (x,y) => ({x,y});
@@ -33,8 +34,8 @@ const NEONCharts = (() => {
     }
     const histogram=kind==='histogram', labels=histogram?tile.bin_edges:tile.labels;
     const n=series[0].values.length, bars=kind==='bar'||histogram;
-    const width=Math.max(480,n*(bars?Math.max(42,series.length*17):27)+110),height=240;
-    const plot={x:100,y:20,w:width-120,h:170};
+    const width=Math.max(480,n*(bars?Math.max(42,series.length*17):27)+110),height=histogram?220:210;
+    const plot={x:86,y:32,w:width-110,h:145};
     const values=histogram?series[0].values.map((v,i)=>v/(labels[i+1]-labels[i])):series.flatMap(s=>s.values);
     const range=domain([...values,...(tile.thresholds||[]).map(t=>t.value)],bars);
     const y=v=>plot.y+plot.h*(1-(v-range.min)/(range.max-range.min));
@@ -42,8 +43,8 @@ const NEONCharts = (() => {
     const ticks=Array.from({length:5},(_,i)=>{let v=range.min+(range.max-range.min)*i/4;return {value:v,y:y(v)};});
     const allTicks=labels.map((label,i)=>({label,x:x(i)}));
     const xTicks=[allTicks[0]];
-    for(const t of allTicks.slice(1,-1)){if(t.x-xTicks.at(-1).x>=65&&allTicks.at(-1).x-t.x>=65)xTicks.push(t);}
-    if(allTicks.length>1&&allTicks.at(-1).x-xTicks.at(-1).x>=40)xTicks.push(allTicks.at(-1));
+    for(const t of allTicks.slice(1,-1)){if(t.x-xTicks.at(-1).x>=96&&allTicks.at(-1).x-t.x>=96)xTicks.push(t);}
+    if(allTicks.length>1&&allTicks.at(-1).x-xTicks.at(-1).x>=96)xTicks.push(allTicks.at(-1));
     const marks=series.map((s,j)=>({tone:s.tone,label:s.label,marks:s.values.map((v,i)=>{
       if(histogram){const l=x(i),r=x(i+1),top=y(values[i]);return {x:l,y:top,w:r-l,h:Math.max(0,y(0)-top),value:v,label:`${labels[i]} – ${labels[i+1]}`};}
       if(bars){const step=plot.w/n,bw=step*.78/series.length,top=y(v);return {x:x(i)-step*.39+j*bw,y:Math.min(top,y(0)),w:bw*.94,h:Math.abs(y(0)-top),value:v,label:labels[i]};}
@@ -73,13 +74,13 @@ const NEONCharts = (() => {
       content=`<div class="ex-chart-donut"><svg viewBox="0 0 160 160" role="img" aria-label="${esc(tile.title)}"><title>${esc(tile.title)}</title><circle class="ex-chart-ring-track" cx="80" cy="80" r="64"/>${m.segments.filter(s=>s.part>0).map(s=>`<circle class="ex-chart-ring ${cls(s.tone)}" cx="80" cy="80" r="64" stroke-dasharray="${s.part*circumference} ${Math.max(0,1-s.part)*circumference}" stroke-dashoffset="${-s.start*circumference}" transform="rotate(-90 80 80)"><title>${esc(`${s.label}: ${s.value} ${tile.unit}`)}</title></circle>`).join('')}${svgText(80,79,fmt(m.total),'middle','ex-chart-total')}${svgText(80,96,short(tile.unit,15))}</svg>${legend(m.segments.map(s=>({...s,label:`${s.label}: ${fmt(s.part*100)}% (${s.value})` })))}</div>`;
     }else if(m.kind==='heatmap'){
       const n=tile.labels.length;
-      let body=tile.labels.map((l,c)=>svgText(116+(c+.5)*(m.width-128)/n,24,short(l,8))).join('');
-      body+=tile.series.map((s,r)=>svgText(108,60+r*42,short(s.label,13),'end')).join('');
+      let body=tile.labels.map((l,c)=>svgText(116+(c+.5)*(m.width-128)/n,24,short(l,5))).join('');
+      body+=tile.series.map((s,r)=>svgText(108,60+r*42,short(s.label,12),'end')).join('');
       body+=m.cells.map(c=>`<g><rect class="ex-chart-heat-${c.level}" x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" rx="3"/><title>${esc(`${tile.series[c.r].label} / ${tile.labels[c.c]}: ${c.value} ${tile.unit}`)}</title>${svgText(c.x+c.w/2,c.y+c.h/2+4,String(Number(c.value.toPrecision(3))),'middle','ex-chart-heat-label')}</g>`).join('');
       content=svg(m,body,tile.title)+`<div class="ex-chart-range"><span>${esc(fmt(m.min))}</span><span>Linear color scale · ${esc(tile.unit)}</span><span>${esc(fmt(m.max))}</span></div>`;
     }else{
       const p=m.plot;
-      let body=m.ticks.map(t=>`<path class="ex-chart-gridline" d="M${p.x} ${t.y}H${p.x+p.w}"/>${svgText(p.x-8,t.y+4,fmt(t.value),'end')}`).join('');
+      let body=m.ticks.map(t=>`<path class="ex-chart-gridline" d="M${p.x} ${t.y}H${p.x+p.w}"/>${svgText(p.x-8,t.y+4,axisFmt(t.value),'end')}`).join('');
       body+=`<path class="ex-chart-axis" d="M${p.x} ${p.y}V${p.y+p.h}H${p.x+p.w}"/>`;
       if(m.zero!==null)body+=`<path class="ex-chart-zero" d="M${p.x} ${m.zero}H${p.x+p.w}"/>`;
       for(const s of m.marks){
@@ -89,9 +90,13 @@ const NEONCharts = (() => {
         }else body+=s.marks.map(v=>`<rect class="ex-chart-fill ${cls(s.tone)}" x="${v.x}" y="${v.y}" width="${v.w}" height="${v.h}"><title>${esc(`${s.label} / ${v.label}: ${v.value}`)}</title></rect>`).join('');
       }
       body+=m.thresholds.map(t=>`<path class="ex-chart-threshold ${cls(t.tone)}" d="M${p.x} ${t.y}H${p.x+p.w}"><title>${esc(`${t.label}: ${t.value}`)}</title></path>`).join('');
-      body+=m.xTicks.map((t,i)=>svgText(t.x,p.y+p.h+17,short(typeof t.label==='number'?fmt(t.label):t.label,10),t.x===p.x?'start':t.x===p.x+p.w?'end':'middle')).join('');
+      body+=m.xTicks.map((t,i)=>svgText(t.x,p.y+p.h+17,short(typeof t.label==='number'?axisFmt(t.label):t.label,10),t.x===p.x?'start':t.x===p.x+p.w?'end':'middle')).join('');
+      // Label sparse, non-negative bars directly; the full dataset stays in the table.
+      if(m.kind==='bar'&&m.marks.length===1&&m.marks[0].marks.length<=6&&m.marks[0].marks.every(v=>v.value>=0&&axisFmt(v.value).length*10<=m.plot.w/m.marks[0].marks.length-8)&&!m.thresholds.length){
+        body+=m.marks[0].marks.map(v=>svgText(v.x+v.w/2,v.y-5,axisFmt(v.value),'middle','ex-chart-value')).join('');
+      }
       const axis=m.kind==='histogram'?`Count density (count / ${tile.unit||'unit'})`:tile.unit;
-      body+=svgText(p.x,12,short(axis,64),'start');
+      body+=svgText(p.x,15,short(axis,48),'start');
       if(m.kind==='histogram')body+=svgText(p.x+p.w,p.y+p.h+35,tile.unit,'end');
       content=svg(m,body,tile.title)+legend([...tile.series,...m.thresholds.map(t=>({...t,label:`${t.label}: ${t.value} ${tile.unit}`}))]);
     }

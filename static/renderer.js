@@ -10,9 +10,21 @@ function itemHTML(item) {
   return `<div class="ex-item ex-tone-${exTone(item.tone)}">${exIcon(item.icon)||'<span class="ex-mark" aria-hidden="true"></span>'}<div><strong>${exEsc(item.label)}</strong>${item.body?`<span class="ex-body">${exEsc(item.body)}</span>`:''}</div></div>`;
 }
 function tableHTML(tile) {
-  const cells = new Map((tile.cell_icons||[]).map(c=>[`${c.row}:${c.column}`,c.icons]));
+  const cells = new Map((tile.cell_icons||[]).map(c=>[`${c.row}:${c.column}`,c]));
   const cell = (text,r,c) => {
-    const icons = (cells.get(`${r}:${c}`)||[]).map(id=>exIcon(id)).join('');
+    const entry = cells.get(`${r}:${c}`);
+    if (!entry) return exEsc(text);
+    if (entry.labels) {
+      const spans = entry.labels.map((label,i)=>({label, start:text.indexOf(label),icon:entry.icons[i]})).sort((a,b)=>a.start-b.start);
+      let result='', cursor=0;
+      for (const s of spans) {
+        if (s.start<cursor) return exEsc(text);
+        result += exEsc(text.slice(cursor,s.start)) + `<span class="ex-cell-labeled">${exIcon(s.icon)}${exEsc(s.label)}</span>`;
+        cursor=s.start+s.label.length;
+      }
+      return result+exEsc(text.slice(cursor));
+    }
+    const icons = entry.icons.map(id=>exIcon(id)).join('');
     return (icons?`<span class="ex-cell-assets">${icons}</span>`:'')+exEsc(text);
   };
   return `<div class="ex-table-scroll" tabindex="0" role="region" aria-label="${exAttr(tile.title)}"><table class="ex-table"><thead><tr>${tile.headers.map(x=>`<th scope="col">${exEsc(x)}</th>`).join('')}</tr></thead><tbody>${tile.rows.map((row,r)=>`<tr>${row.map((x,c)=>c===0?`<th scope="row">${cell(x,r,c)}</th>`:`<td>${cell(x,r,c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;

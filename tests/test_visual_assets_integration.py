@@ -21,3 +21,20 @@ class AssetDSLTests(unittest.TestCase):
         with self.assertRaises(ValidationError): validate(doc)
         table['cell_icons'][0]['row']=0;table['cell_icons'].append(table['cell_icons'][0])
         with self.assertRaises(ValidationError): validate(doc)
+
+    def test_named_cell_icons(self):
+        from neon_explain.schema import validate, ValidationError
+        doc=json.loads((Path(__file__).resolve().parents[1]/'catalog/devops.json').read_text())
+        table=next(t for t in doc['tiles'] if t['id']=='tools')
+        table['cell_icons']=[{'row':1,'column':1,'icons':['brand:gitlab'],'labels':['GitLab CI']}]
+        validate(doc)
+        for entry in [
+            {'icons':['brand:gitlab'],'labels':['Absent']},
+            {'icons':['brand:gitlab'],'labels':['GitLab CI','Jenkins']},
+            {'icons':['brand:gitlab','lucide:code'],'labels':['GitLab','GitLab CI']},
+        ]:
+            table['cell_icons'][0].update(entry)
+            with self.assertRaises(ValidationError): validate(doc)
+        table['rows'][1][1]='GitLab CI · GitLab CI'
+        table['cell_icons'][0].update(icons=['brand:gitlab'],labels=['GitLab CI'])
+        with self.assertRaises(ValidationError): validate(doc)

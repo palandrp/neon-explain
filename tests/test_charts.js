@@ -13,6 +13,9 @@ for(const t of fixture.tiles){
   assert(!escaped.includes('<script>'));assert(!escaped.includes('<img'));assert(escaped.includes('&lt;img'));
 }
 const [bar,line,donut,hist,heat,metric,gauge,formula]=fixture.tiles;
+const direct={...bar,labels:['99%','99.9%','99.99%'],series:[{label:'Minutes',tone:'amber',values:[432,43.2,4.32]}],thresholds:[]};
+assert.equal((render(direct).match(/class="ex-chart-value"/g)||[]).length,3);
+assert(render(direct).includes('>4.32</text>'));
 const signed=layout({...bar,labels:['A','B'],series:[{label:'x',tone:'blue',values:[-4,8]}]});
 assert(signed.zero>signed.marks[0].marks[1].y);assert.equal(signed.marks[0].marks[0].y,signed.zero);
 assert(Math.abs(signed.marks[0].marks[0].h*2-signed.marks[0].marks[1].h)<1e-8);

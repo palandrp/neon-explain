@@ -12,6 +12,9 @@ for(const fixture of ['tests/chart_fixture.json','tests/diagram_fixture.json','c
     const html=dispatch.render(t);assert(html&&!html.includes('Unsupported tile type.'),t.type);
   }
 }
+const namedCell=dispatch.render({type:'table',title:'Tools',headers:['Layer','Examples'],rows:[['CI','Jenkins · GitLab CI']],cell_icons:[{row:0,column:1,icons:['brand:gitlab'],labels:['GitLab CI']}]});
+assert(namedCell.includes('Jenkins · <span class="ex-cell-labeled"><svg'));
+assert(namedCell.includes('</svg>GitLab CI</span>'));
 let called=[];
 const fake=compose([{kinds:['x'],render:()=>{called.push('x');return 'X';}},{kinds:['y'],render:()=>{called.push('y');return 'Y';}}]);
 assert.equal(fake.render({type:'y'}),'Y');assert.deepEqual(called,['y']);

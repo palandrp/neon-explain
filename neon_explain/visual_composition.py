@@ -17,7 +17,7 @@ def capabilities():
     return {'registry_contract': 1, 'tile_types': list(TILES.kinds),
             'asset_reference': ASSET_ID,
             'placements': {'tile': 'icon', 'list/flow/levels item': 'icon',
-                           'diagram node': 'icon', 'table cell': 'cell_icons: [{row,column,icons:[id]}]'},
+                           'diagram node': 'icon', 'table cell': 'cell_icons: [{row,column,icons:[id],labels:[exact cell substring]}]; labels optional, pair each icon with its unique text'},
             'appearance': 'Semantic icons inherit tone; brand icons use their registered color. Use adjacent text labels.',
             'discovery': ['search_assets', 'get_asset'],
             'chart_types': modules['charts']['chart_types'], **modules}

@@ -601,6 +601,9 @@
           "column": 1,
           "icons": [
             "brand:gitlab"
+          ],
+          "labels": [
+            "GitLab"
           ]
         },
         {
@@ -608,6 +611,9 @@
           "column": 1,
           "icons": [
             "brand:gitlab"
+          ],
+          "labels": [
+            "GitLab CI"
           ]
         },
         {
@@ -616,6 +622,10 @@
           "icons": [
             "brand:terraform",
             "brand:ansible"
+          ],
+          "labels": [
+            "Terraform",
+            "Ansible"
           ]
         },
         {
@@ -623,6 +633,9 @@
           "column": 1,
           "icons": [
             "brand:kubernetes"
+          ],
+          "labels": [
+            "Kubernetes"
           ]
         },
         {
@@ -630,6 +643,9 @@
           "column": 1,
           "icons": [
             "brand:prometheus"
+          ],
+          "labels": [
+            "Prometheus"
           ]
         }
       ]

@@ -576,6 +576,9 @@
           "column": 1,
           "icons": [
             "brand:prometheus"
+          ],
+          "labels": [
+            "Prometheus"
           ]
         },
         {
@@ -584,6 +587,10 @@
           "icons": [
             "brand:terraform",
             "brand:ansible"
+          ],
+          "labels": [
+            "Terraform",
+            "Ansible"
           ]
         },
         {
@@ -591,6 +598,9 @@
           "column": 1,
           "icons": [
             "brand:kubernetes"
+          ],
+          "labels": [
+            "Kubernetes"
           ]
         }
       ]
@@ -761,6 +771,6 @@
   ],
   "translation": {
     "source_id": "sre-approach",
-    "source_digest": "f144b1e2a90434eb7641d52a633a6c15602bcee36007f1ed9591973b8f476a72"
+    "source_digest": "26cbf13c55491f8b78ddbd399e234a2cb539b725f23dd4e207abaa0453e1b6f8"
   }
 }

@@ -123,24 +123,30 @@ function objectGlyph(shape,x,y){
 }
 function label(line,x,y,available,cls){
   // Constrain long labels without accepting caller-supplied geometry.
-  const fit=[...line].length*8.5>available?` textLength="${available}" lengthAdjust="spacingAndGlyphs"`:'';
+  const font=cls==='ex-diagram-title'?21:cls==='ex-diagram-center'?28:17;
+  const fit=[...line].length*font*.59>available?` textLength="${available}" lengthAdjust="spacingAndGlyphs"`:'';
   return `<text x="${x}" y="${y}" class="${cls}"${fit}>${exEsc(line)}</text>`;
 }
 function automaticHTML(tile,renderIcon){
   const model=layout(tile),marker='diagram-arrow-'+tile.id;
-  const tracks=(tile.type==='loop'?model.edges.map(e=>`<path class="ex-diagram-track" d="${e.path}"/>`).join(''):'')+model.tracks.map(t=>`<ellipse class="ex-diagram-track" cx="${t.cx}" cy="${t.cy}" rx="${t.rx}" ry="${t.ry}"/>`).join('');
+  const tracks=(tile.type==='loop'?model.edges.map((e,i)=>`<path class="ex-diagram-track ${i<tile.split-1?'ex-tone-blue':i<model.nodes.length-2?'ex-tone-green':'ex-tone-cyan'}" d="${e.path}"/>`).join(''):'')+model.tracks.map(t=>`<ellipse class="ex-diagram-track" cx="${t.cx}" cy="${t.cy}" rx="${t.rx}" ry="${t.ry}"/>`).join('');
   const edges=model.edges.map(e=>`<path class="ex-diagram-edge" d="${e.path}" marker-end="url(#${exAttr(marker)})"/>`).join('');
-  const centers=model.centers.map(c=>label(c.label,c.x,c.y+6,150,'ex-diagram-center')).join('');
+  const centers=model.centers.map(c=>{
+    const rx=Math.min(100,Math.max(38,[...c.label].length*8+12));
+    const hub=tile.type==='cycle'?`<ellipse class="ex-diagram-hub" cx="${c.x}" cy="${c.y}" rx="${rx}" ry="38"/>`:'';
+    return hub+label(c.label,c.x,c.y+9,tile.type==='cycle'?2*rx-12:150,'ex-diagram-center');
+  }).join('');
   const nodes=model.nodes.map(n=>{
     const c=center(n),object=n.object,icon=n.icon&&!object;
-    const artwork=object?objectGlyph(object,c.x-36,n.y+6):icon?renderIcon(n.icon,{x:n.x+8,y:c.y-11,size:22}):'';
-    const textX=c.x+(icon?13:0),textY=object?n.y+55+(3-n.lines.length)*8:c.y-(n.lines.length-1)*9+5;
-    return `<g class="ex-tone-${exTone(n.tone)}"><rect class="ex-diagram-node" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="8"/>${artwork}${n.lines.map((line,i)=>label(line,textX,textY+i*18,n.w-(icon?46:16),i?'ex-diagram-sub':'ex-diagram-title')).join('')}</g>`;
+    const stacked=tile.type==='architecture'&&(object||icon);
+    const artwork=object?`<g transform="translate(${c.x-43.2} ${n.y+4}) scale(1.2)">${objectGlyph(object,0,0)}</g>`:icon?renderIcon(n.icon,stacked?{x:c.x-18,y:n.y+6,size:36}:{x:n.x+7,y:c.y-15,size:30}):'';
+    const textX=c.x+(icon&&!stacked?16:0),textY=stacked?n.y+59+(3-n.lines.length)*4:c.y-(n.lines.length-1)*10+6;
+    return `<g class="ex-tone-${exTone(n.tone)}"><rect class="ex-diagram-node" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="${tile.type==='cycle'||tile.type==='loop'?14:8}"/>${artwork}${n.lines.map((line,i)=>label(line,textX,textY+i*19,n.w-(icon&&!stacked?48:16),i?'ex-diagram-sub':'ex-diagram-title')).join('')}</g>`;
   }).join('');
   const byId=new Map(model.nodes.map(n=>[n.id,n]));
   const details=model.nodes.map(n=>`${n.lines.join(' ')}${n.object?` (${n.object.kind}${n.object.count?`, ${n.object.count}`:''}${n.object.state?`, ${n.object.state}`:''})`:''}`);
   const description=[...model.centers.map(c=>c.label),...details,...model.edges.map(e=>`${byId.get(e.from).lines[0]} → ${byId.get(e.to).lines[0]}`)].join('; ');
-  return `<div class="ex-diagram-scroll" tabindex="0" role="region" aria-label="${exAttr(tile.title)}"><svg class="ex-diagram-svg ex-diagram-${tile.type}" width="${Math.ceil(model.width*.85)}" height="${Math.ceil(model.height*.85)}" viewBox="0 0 ${model.width} ${model.height}" role="img" aria-label="${exAttr(tile.title)}"><desc>${exEsc(description)}</desc><defs><marker id="${exAttr(marker)}" markerWidth="7" markerHeight="7" refX="7" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7 Z" class="ex-diagram-arrow"/></marker></defs>${tracks}${edges}${centers}${nodes}</svg></div>${tile.caption?`<p class="ex-caption">${exEsc(tile.caption)}</p>`:''}`;
+  return `<div class="ex-diagram-scroll" tabindex="0" role="region" aria-label="${exAttr(tile.title)}"><svg class="ex-diagram-svg ex-diagram-${tile.type}${model.width>1600?' ex-diagram-dense':''}" width="${Math.ceil(model.width*.85)}" height="${Math.ceil(model.height*.85)}" viewBox="0 0 ${model.width} ${model.height}" role="img" aria-label="${exAttr(tile.title)}"><desc>${exEsc(description)}</desc><defs><marker id="${exAttr(marker)}" markerWidth="7" markerHeight="7" refX="7" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7 Z" class="ex-diagram-arrow"/></marker></defs>${tracks}${edges}${centers}${nodes}</svg></div>${tile.caption?`<p class="ex-caption">${exEsc(tile.caption)}</p>`:''}`;
 }
 function render(tile,{renderIcon=()=>''}={}){
   if(tile.type==='graph')return graphHTML(tile,renderIcon);

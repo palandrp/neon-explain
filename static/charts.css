@@ -2,8 +2,9 @@
 .ex-chart-scroll{max-width:100%;overflow-x:auto;min-width:0}
 .ex-chart-scroll:focus-visible,.ex-chart-data summary:focus-visible{outline:1px solid var(--cyan);outline-offset:2px}
 .ex-chart-svg{display:block;width:auto;min-width:360px;max-width:100%;height:auto;margin-inline:auto;overflow:hidden}
-.ex-chart-label,.ex-chart-total,.ex-chart-heat-label{font:12px system-ui,sans-serif;fill:var(--muted)}
-.ex-chart-total{font-size:17px;font-weight:750;fill:var(--text)}
+.ex-chart-label,.ex-chart-total,.ex-chart-heat-label{font:16px system-ui,sans-serif;fill:var(--muted)}
+.ex-chart-value{font:700 16px system-ui,sans-serif;fill:var(--text)}
+.ex-chart-total{font-size:20px;font-weight:750;fill:var(--text)}
 .ex-chart-gridline{stroke:var(--line);stroke-width:1;fill:none}
 .ex-chart-axis,.ex-chart-zero{stroke:var(--muted);stroke-width:1;fill:none}
 .ex-chart-fill{fill:var(--ex-accent);opacity:.85}.ex-chart-line,.ex-chart-threshold{fill:none;stroke:var(--ex-accent);stroke-width:2}
@@ -22,3 +23,6 @@
 .ex-chart-caption,.ex-chart-provenance{color:var(--muted);font-size:.9em;margin-top:.3em}.ex-chart-provenance{font-weight:600}
 @media(max-width:1200px){.ex-type-chart{grid-column:1/-1}}
 @media print{.ex-chart-svg{width:100%;min-width:0}.ex-chart-scroll{overflow:visible}}
+.ex-chart-donut .ex-chart-label{font-size:12px}
+.ex-chart-heat-label{font-size:14px}
+@media(min-width:2560px){.ex-chart-svg{width:100%}}

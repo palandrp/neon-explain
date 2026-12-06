@@ -39,6 +39,11 @@ with sync_playwright() as p:
     assert pg.locator('.ex-tile .ex-asset').count()>40
     pg.get_by_text('Focus view',exact=True).click()
     assert fits(), 'DevOps English Focus view exceeds Full HD'
+    # SVG labels and nested icon dimensions must survive viewBox scaling.
+    assert pg.locator('.ex-diagram-title').evaluate_all('els=>els.every(e=>parseFloat(getComputedStyle(e).fontSize)*e.getScreenCTM().a>=12)')
+    assert pg.locator('.ex-diagram-svg .ex-asset-positioned').evaluate_all('els=>els.every(e=>e.width.baseVal.value>=30)')
+    assert pg.locator('.ex-cell-labeled').filter(has_text='GitLab CI').locator('svg').count()==1
+    assert pg.locator('.ex-levels>.ex-item').first.bounding_box()['y']>pg.locator('.ex-levels>.ex-item').last.bounding_box()['y']
     print('DevOps desktop and focus fit')
     pg.keyboard.press('Escape');assert not pg.locator('body').evaluate("e=>e.classList.contains('ex-focus')")
     pg.evaluate("state.explanation.document.title='<img src=x onerror=alert(1)>';NEON_UI.onLoad();renderView()")
@@ -150,6 +155,8 @@ with sync_playwright() as p:
     assert pg.locator('.ex-type-metric').count()==1
     assert pg.locator('.ex-type-chart').count()==1
     assert pg.locator('.ex-chart-provenance').count()==2
+    assert pg.locator('.ex-chart-value').all_text_contents()==['432','43.2','4.32']
+    assert pg.locator('.ex-diagram-hub').count()==1
     for width,height in ((1920,1080),(2048,1152),(2560,1440),(3840,2160)):
         pg.set_viewport_size({'width':width,'height':height})
         pg.evaluate('fitExplainSheet()')

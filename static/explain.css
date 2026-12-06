@@ -56,3 +56,19 @@ body.ex-focus .shell{display:block}body.ex-focus .side,body.ex-focus .top,body.e
 .ex-flow .ex-item>.ex-asset,.ex-levels .ex-item>.ex-asset{display:block;width:1.65em;height:1.65em;margin:0 0 .35em}
 .ex-tile>header>.ex-asset{width:1.15em;height:1.15em}
 .ex-cell-assets{display:inline-flex;gap:.25em;align-items:center;vertical-align:middle;margin-inline-end:.35em;flex-wrap:wrap}.ex-cell-assets .ex-asset{width:1.15em;height:1.15em}
+
+/* Bind a brand to its own label without changing legacy whole-cell icons. */
+.ex-cell-labeled{display:inline-block;max-width:100%;overflow-wrap:anywhere}.ex-cell-labeled>.ex-asset{width:1.15em;height:1.15em;margin-inline-end:.3em}
+/* Ordered maturity stages share a baseline; the rise encodes order, not magnitude. */
+@container (min-width:341px){
+ .ex-levels .ex-item:nth-last-child(2){margin-block-start:.35em}
+ .ex-levels .ex-item:nth-last-child(3){margin-block-start:.7em}
+ .ex-levels .ex-item:nth-last-child(4){margin-block-start:1.05em}
+ .ex-levels .ex-item:nth-last-child(5){margin-block-start:1.4em}
+ .ex-levels .ex-item:nth-last-child(6){margin-block-start:1.75em}
+}
+@media(max-width:620px){.ex-levels .ex-item{margin-block-start:0!important}}
+/* Use surplus row height to separate concepts, rather than append an empty strip. */
+@container (min-width:341px){.ex-list:has(>.ex-item:nth-child(3)){align-content:space-between}}
+.ex-tile.ex-type-list{display:flex;flex-direction:column}
+.ex-type-list .ex-list{flex:1}

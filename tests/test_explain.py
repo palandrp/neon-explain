@@ -278,6 +278,14 @@ class StoreTests(unittest.TestCase):
         self.assertFalse(call('save_explanation',{'document':large,'expected_revision':None})['isError'])
         self.assertEqual(json.loads(call('get_explanation',{'id':'large-sheet'})['content'][0]['text'])['document'],large)
 
+        diagram=json.loads(Path(__file__).with_name('diagram_fixture.json').read_text())
+        capabilities=json.loads(call('get_visual_capabilities',{})['content'][0]['text'])
+        self.assertTrue({'cycle','loop','hierarchy','architecture'} <= set(capabilities['tile_types']))
+        self.assertFalse(call('save_explanation',{'document':diagram,'expected_revision':None})['isError'])
+        self.assertFalse(call('show_explanation',{'id':diagram['id'],'expected_revision':1})['isError'])
+        self.assertEqual(json.loads(call('get_explanation',{'id':diagram['id']})['content'][0]['text'])['document'],diagram)
+        with self.transaction() as c:self.assertEqual(catalog.active(c)['explanation']['document'],diagram)
+
         variant=json.loads((Path(__file__).resolve().parents[1]/'catalog/devops.ru.json').read_text())
         root=json.loads(call('get_explanation',{'id':DEFAULT_ID})['content'][0]['text'])
         variant['translation']['source_digest']=root['source_digest']

@@ -24,5 +24,5 @@ CREATE TABLE IF NOT EXISTS explain_display(id TEXT PRIMARY KEY CHECK(id='active'
 '''
 ADAPTER = 'neon_explain.domain'
 ETL = None
-STATIC_ASSETS = {'/ui-config.js':'ui-config.js', '/explain.css':'explain.css', '/visual-assets.js':'visual-assets.js', '/visual-assets.css':'visual-assets.css', '/renderer.js':'renderer.js', '/chat.js':'chat.js', '/app.js':'app.js'}
+STATIC_ASSETS = {'/ui-config.js':'ui-config.js', '/explain.css':'explain.css', '/visual-assets.js':'visual-assets.js', '/visual-assets.css':'visual-assets.css', '/diagrams.js':'diagrams.js', '/diagrams.css':'diagrams.css', '/renderer.js':'renderer.js', '/chat.js':'chat.js', '/app.js':'app.js'}
 DIAGNOSTIC_ROUTES = ('/api/explain/display', '/api/explain/document', '/api/explain/catalog','/api/explain/active')

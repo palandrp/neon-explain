@@ -2,6 +2,7 @@
 import json
 import re
 from .visual_assets import registry, ID_PATTERN, MAX_ID_LENGTH
+from . import diagrams
 
 MAX_BYTES = 96 * 1024
 
@@ -30,8 +31,6 @@ LOCALE_SEPARATOR = '--l10n--'
 TONE = {'type':'string','enum':['cyan','pink','blue','amber','neutral','green','red']}
 ASSET_ID = {**string(MAX_ID_LENGTH), 'pattern': ID_PATTERN}
 ITEM = obj({'label':string(80), 'body':string(360,0), 'tone':TONE, 'icon':ASSET_ID}, ['label','body','tone'])
-NODE = obj({'id':SLUG,'lines':arr(string(30),1,3),'x':integer(0,590),'y':integer(0,210),'w':integer(55,300),'h':integer(28,110),'tone':TONE,'icon':ASSET_ID}, ['id','lines','x','y','w','h','tone'])
-EDGE = obj({'from':SLUG,'to':SLUG})
 BASE = {'id':SLUG,'title':string(100),'span':integer(2,12),'tone':TONE,'icon':ASSET_ID}
 CELL_ICONS = obj({'row':integer(0,9),'column':integer(0,3),'icons':arr(ASSET_ID,1,6)})
 
@@ -42,8 +41,8 @@ VARIANTS = [
     tile_variant('list',items=arr(ITEM,1,10)),
     tile_variant('table',headers=arr(string(60),2,4),rows=arr(arr(string(240,0),2,4),1,10),cell_icons=arr(CELL_ICONS,0,40)),
     tile_variant('flow',items=arr(ITEM,2,7)),
-    tile_variant('graph',nodes=arr(NODE,2,14),edges=arr(EDGE,1,24),caption=string(300,0)),
     tile_variant('levels',items=arr(ITEM,2,6)),
+    *diagrams.variants(BASE,SLUG,TONE,ASSET_ID),
 ]
 TILE = {'oneOf':VARIANTS}
 SCHEMA = {'$schema':'https://json-schema.org/draft/2020-12/schema', **obj({
@@ -79,7 +78,7 @@ def check(value, spec, path='$'):
         for i,val in enumerate(value): check(val,spec['items'],f'{path}[{i}]')
     elif kind=='string':
         if not isinstance(value,str): fail('expected string')
-        if 'enum' in spec and value not in spec['enum']: fail('unsupported tone')
+        if 'enum' in spec and value not in spec['enum']: fail('unsupported value')
         if not spec.get('minLength',0)<=len(value)<=spec.get('maxLength',10000): fail('invalid length')
         if any(ord(c)<32 or 127<=ord(c)<160 or 0xD800<=ord(c)<=0xDFFF for c in value): fail('control or invalid Unicode character')
         if 'pattern' in spec and not re.fullmatch(spec['pattern'],value): fail('invalid identifier')
@@ -114,17 +113,8 @@ def validate(document):
             cells.add(key)
             for ref in cell['icons']: asset(ref)
         if tile['type']=='table' and any(len(row)!=len(tile['headers']) for row in tile['rows']): raise ValidationError(f"{tile['id']}: table row width mismatch")
-        if tile['type']=='graph':
-            nodes={n['id']:n for n in tile['nodes']}
-            if len(nodes)!=len(tile['nodes']): raise ValidationError(f"{tile['id']}: duplicate graph node")
-            for i,n in enumerate(tile['nodes']):
-                if n['x']+n['w']>600 or n['y']+n['h']>220: raise ValidationError(f"{tile['id']}: node outside graph bounds")
-                if len(n['lines'])*13+8>n['h'] or any(len(line)*6.8+(32 if 'icon' in n else 10)>n['w'] for line in n['lines']): raise ValidationError(f"{tile['id']}: node label may not fit")
-                for other in tile['nodes'][:i]:
-                    if n['x']<other['x']+other['w'] and other['x']<n['x']+n['w'] and n['y']<other['y']+other['h'] and other['y']<n['y']+n['h']: raise ValidationError(f"{tile['id']}: overlapping nodes")
-            seen=set()
-            for e in tile['edges']:
-                pair=(e['from'],e['to'])
-                if pair[0] not in nodes or pair[1] not in nodes or pair[0]==pair[1] or pair in seen: raise ValidationError(f"{tile['id']}: invalid or duplicate edge")
-                seen.add(pair)
+        try:
+            diagrams.validate(tile)
+        except diagrams.DiagramError as exc:
+            raise ValidationError(str(exc)) from exc
     return document

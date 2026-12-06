@@ -1,0 +1,26 @@
+/* Automatic diagrams own their geometry; the host supplies theme tokens and tile width. */
+.ex-diagram-scroll{max-width:100%;overflow-x:auto;min-width:0}
+.ex-diagram-scroll:focus-visible{outline:1px solid var(--cyan);outline-offset:2px}
+.ex-diagram-svg{display:block;width:auto;height:auto;max-width:none;margin-inline:auto;overflow:hidden}
+.ex-diagram-cycle,.ex-diagram-loop{min-width:100%}
+.ex-diagram-svg .ex-asset-positioned{width:22px;height:22px;color:var(--ex-accent);overflow:hidden}
+.ex-diagram-node{fill:color-mix(in srgb,var(--ex-accent) 9%,#0c1420);stroke:var(--ex-accent);stroke-width:1.4}
+.ex-diagram-track{fill:none;stroke:var(--ex-accent);stroke-width:12;opacity:.13}
+.ex-diagram-edge{fill:none;stroke:#7891ad;stroke-width:1.8;stroke-linejoin:round}
+.ex-diagram-arrow{fill:#7891ad}
+.ex-diagram-title,.ex-diagram-sub,.ex-diagram-center{text-anchor:middle;font-family:system-ui,sans-serif;fill:var(--text)}
+.ex-diagram-title{font-size:15px;font-weight:700}.ex-diagram-sub{font-size:13px;fill:var(--muted)}
+.ex-diagram-center{font-size:21px;font-weight:750;fill:var(--ex-accent)}
+.ex-diagram-object{fill:none;stroke:var(--ex-accent);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:1200px){.ex-type-cycle,.ex-type-loop,.ex-type-hierarchy,.ex-type-architecture{grid-column:1/-1}}
+@media print{.ex-diagram-svg{width:100%;min-width:0}.ex-diagram-scroll{overflow:visible}}
+
+/* Coordinate-based graph paint and icon placement. */
+.ex-node{fill:color-mix(in srgb,var(--ex-accent) 9%,#0c1420);stroke:var(--ex-accent);stroke-width:1.25}
+.ex-node-title,.ex-node-sub{text-anchor:middle;fill:var(--text);font-family:system-ui,sans-serif}
+.ex-node-title{font-size:13px;font-weight:750}
+.ex-node-sub{font-size:12px;fill:var(--muted)}
+.ex-edge{stroke:#7891ad;stroke-width:1.5;fill:none}
+.ex-arrow{fill:#7891ad}
+.ex-graph .ex-asset-positioned{width:18px;height:18px;color:var(--ex-accent);overflow:hidden}
+.ex-graph{min-width:360px;overflow:hidden}

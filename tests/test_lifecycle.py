@@ -13,6 +13,7 @@ class LifecycleTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
         project = Path(__file__).resolve().parents[1]
+        shutil.copy2(project/'compose.yaml', self.root/'compose.yaml')
         shutil.copytree(project/'scripts', self.root/'scripts')
         shutil.copytree(project/'neon_explain', self.root/'neon_explain', ignore=shutil.ignore_patterns('__pycache__'))
         (self.root/'core/scripts').mkdir(parents=True)
@@ -21,7 +22,7 @@ class LifecycleTests(unittest.TestCase):
         (self.root/'bin').mkdir()
         self.log = self.root/'calls'
         self.env = {**os.environ, 'PATH':str(self.root/'bin')+':'+os.environ['PATH'],
-                    'CALL_LOG':str(self.log), 'APP_ID':'app123', 'APP_STATE':'healthy sha256:expected', 'MCP_ID':'', 'FAIL_BUILD':'0', 'FAIL_DOCKER':'0', 'FAIL_CONFIG':'0', 'BAD_CONTEXT':'0'}
+                    'CALL_LOG':str(self.log), 'APP_ID':'app123', 'APP_STATE':'healthy sha256:expected', 'MCP_ID':'', 'FAIL_BUILD':'0', 'FAIL_DOCKER':'0', 'FAIL_CONFIG':'0', 'BAD_CONTEXT':'0', 'BAD_IMAGE':''}
         self.write('scripts/fetch-core.sh', '#!/bin/bash\nexit 0\n')
         self.write('core/scripts/common.sh', 'NEON_RUNTIME_MODULE=neon_core\nvalidate_compose() { echo preflight >> "$CALL_LOG"; }\n')
         self.write('scripts/bootstrap.sh', '#!/bin/bash\necho bootstrap >> "$CALL_LOG"\n')
@@ -35,7 +36,7 @@ case "$*" in
     [[ $FAIL_CONFIG == 0 ]] || exit 1
     context=$PWD
     if [[ $BAD_CONTEXT == 1 ]]; then context=$PWD/core/deploy; fi
-    python3 -c 'import json,sys; print(json.dumps({"services":{"app":{"build":{"context":sys.argv[1],"dockerfile":"core/deploy/Dockerfile"}}}}))' "$context"
+    python3 -c 'import json,os,re,sys; from pathlib import Path; app,mcp=re.findall(r"^    image: (neon-explain:[^\\s]+)$",Path("compose.yaml").read_text(),re.M); services={"app":{"image":app,"build":{"context":sys.argv[1],"dockerfile":"core/deploy/Dockerfile"}},"mcp":{"image":mcp}}; bad=os.environ["BAD_IMAGE"]; bad and services[bad].update(image="neon-explain:stale"); print(json.dumps({"services":services}))' "$context"
     ;;
   'compose build app') [[ $FAIL_BUILD == 0 ]] ;;
   'compose --profile agent ps -q --status running mcp') printf '%s\\n' "$MCP_ID" ;;
@@ -119,6 +120,17 @@ esac
         self.assertNotEqual(r.returncode,0)
         self.assertIn('Compose build preflight failed',r.stderr)
         self.assertNotIn('docker compose build app',self.calls())
+
+    def test_start_rejects_stale_image_tags_before_build(self):
+        for service in ('app', 'mcp'):
+            with self.subTest(service=service):
+                self.log.unlink(missing_ok=True)
+                r=self.run_script('start.sh','--agent',MCP_ID='mcp123',BAD_IMAGE=service)
+                self.assertNotEqual(r.returncode,0)
+                self.assertIn(f'{service} image must match the product version',r.stderr)
+                self.assertNotIn('docker compose build app',self.calls())
+                self.assertNotIn('publish off',self.calls())
+                self.assertNotIn('stop mcp',self.calls())
 
     def test_start_without_agent(self):
         r=self.run_script('start.sh')

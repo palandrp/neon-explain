@@ -8,3 +8,12 @@ docs
 .core-fetch.*
 
 catalog
+
+.visual-fetch.*
+visual/tests
+visual/docs
+visual/examples
+visual/contracts
+visual/.venv
+visual/scripts
+visual/playground.html

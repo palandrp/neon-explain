@@ -15,9 +15,9 @@ from neon_explain import chat
 from neon_explain.http_input import BodyError, SocketDeadline, read_json_body
 from neon_explain.json_codec import decode, MAX_DEPTH, MAX_NODES
 from neon_explain.mcp_server import Server, Tools, TOOL_SPECS, permitted_tools
-from neon_explain.visual_assets.build import sanitize
-from neon_explain.visual_assets.local import LocalRegistry, MANIFEST
-from neon_explain.visual_assets.import_lucide import merge
+from neon_visual.visual_assets.build import sanitize
+from neon_visual.visual_assets.local import LocalRegistry, MANIFEST
+from neon_visual.visual_assets.import_lucide import merge
 
 
 class SecurityTests(unittest.TestCase):

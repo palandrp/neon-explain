@@ -18,7 +18,7 @@ class LifecycleTests(unittest.TestCase):
         shutil.copytree(project/'neon_explain', self.root/'neon_explain', ignore=shutil.ignore_patterns('__pycache__'))
         (self.root/'core/scripts').mkdir(parents=True)
         (self.root/'core/deploy').mkdir()
-        (self.root/'core/deploy/Dockerfile').touch()
+        (self.root/'Dockerfile').touch()
         (self.root/'bin').mkdir()
         self.log = self.root/'calls'
         self.env = {**os.environ, 'PATH':str(self.root/'bin')+':'+os.environ['PATH'],
@@ -36,7 +36,7 @@ case "$*" in
     [[ $FAIL_CONFIG == 0 ]] || exit 1
     context=$PWD
     if [[ $BAD_CONTEXT == 1 ]]; then context=$PWD/core/deploy; fi
-    python3 -c 'import json,os,re,sys; from pathlib import Path; app,mcp=re.findall(r"^    image: (neon-explain:[^\\s]+)$",Path("compose.yaml").read_text(),re.M); services={"app":{"image":app,"build":{"context":sys.argv[1],"dockerfile":"core/deploy/Dockerfile"}},"mcp":{"image":mcp}}; bad=os.environ["BAD_IMAGE"]; bad and services[bad].update(image="neon-explain:stale"); print(json.dumps({"services":services}))' "$context"
+    python3 -c 'import json,os,re,sys; from pathlib import Path; app,mcp=re.findall(r"^    image: (neon-explain:[^\\s]+)$",Path("compose.yaml").read_text(),re.M); services={"app":{"image":app,"build":{"context":sys.argv[1],"dockerfile":"Dockerfile"}},"mcp":{"image":mcp}}; bad=os.environ["BAD_IMAGE"]; bad and services[bad].update(image="neon-explain:stale"); print(json.dumps({"services":services}))' "$context"
     ;;
   'compose build app') [[ $FAIL_BUILD == 0 ]] ;;
   'compose --profile agent ps -q --status running mcp') printf '%s\\n' "$MCP_ID" ;;

@@ -3,11 +3,11 @@ import json
 import unittest
 from pathlib import Path
 
-from neon_explain import diagrams
+from neon_visual import diagrams
 from neon_explain.schema import SCHEMA, ValidationError, validate
 from neon_explain.mcp_server import Tools
 
-FIXTURE = Path(__file__).with_name('diagram_fixture.json')
+FIXTURE = Path(__file__).resolve().parents[1]/'visual/tests/diagram_fixture.json'
 
 
 class DiagramTests(unittest.TestCase):

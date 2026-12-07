@@ -279,7 +279,7 @@ class StoreTests(unittest.TestCase):
         self.assertFalse(call('save_explanation',{'document':large,'expected_revision':None})['isError'])
         self.assertEqual(json.loads(call('get_explanation',{'id':'large-sheet'})['content'][0]['text'])['document'],large)
 
-        diagram=json.loads(Path(__file__).with_name('diagram_fixture.json').read_text())
+        diagram=json.loads((Path(__file__).resolve().parents[1]/'visual/tests/diagram_fixture.json').read_text())
         capabilities=json.loads(call('get_visual_capabilities',{})['content'][0]['text'])
         self.assertTrue({'cycle','loop','hierarchy','architecture'} <= set(capabilities['tile_types']))
         self.assertFalse(call('save_explanation',{'document':diagram,'expected_revision':None})['isError'])
@@ -287,7 +287,7 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(json.loads(call('get_explanation',{'id':diagram['id']})['content'][0]['text'])['document'],diagram)
         with self.transaction() as c:self.assertEqual(catalog.active(c)['explanation']['document'],diagram)
 
-        chart=json.loads(Path(__file__).with_name('chart_fixture.json').read_text())
+        chart=json.loads((Path(__file__).resolve().parents[1]/'visual/tests/chart_fixture.json').read_text())
         self.assertEqual(set(capabilities['chart_types']),{'bar','line','donut','histogram','heatmap'})
         self.assertFalse(call('validate_explanation',{'document':chart})['isError'])
         self.assertFalse(call('save_explanation',{'document':chart,'expected_revision':None})['isError'])

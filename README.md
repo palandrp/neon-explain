@@ -1,10 +1,10 @@
 # NEON // Explain
 
-Local-first catalog and renderer for declarative visual explanations. External agents search, edit and select documents through MCP. [NEON Core](https://github.com/palandrp/neon-core) provides authentication, RBAC, audit, diagnostics and SQLite persistence.
+Local-first catalog and renderer for declarative visual explanations. External agents search, edit and select documents through MCP. [NEON Core](https://github.com/palandrp/neon-core) provides authentication, RBAC, audit, diagnostics and SQLite persistence. [NEON Visual](https://github.com/palandrp/neon-visual) owns the declarative tile contracts, asset registry and browser rendering.
 
 ## Installation
 
-Linux or WSL2 with Git, Bash, Python 3 and Docker Engine/Desktop with Compose v2.24+. The first start requires network access to fetch Core and build the image.
+Linux or WSL2 with Git, Bash, Python 3.13 and Docker Engine/Desktop with Compose v2.24+. The first start requires network access to fetch Core and Visual and build the image.
 
 ```sh
 ./scripts/start.sh --agent
@@ -150,7 +150,7 @@ For manual setup, merge [`docs/hermes.example.yaml`](docs/hermes.example.yaml), 
 
 ## Document format
 
-The contract is defined in `neon_explain/schema.py` and exposed by `get_schema`. Documents contain an ID, title, subtitle, language, tags, sources and an ordered tile array.
+The document envelope is defined in `neon_explain/schema.py`; tile contracts are provided by the pinned `visual/` submodule. The complete document schema is exposed by `get_schema`. `get_visual_capabilities` reports the installed Visual version. Documents contain an ID, title, subtitle, language, tags, sources and an ordered tile array.
 
 ```json
 {
@@ -198,19 +198,19 @@ Documents contain 1–24 tiles with unique IDs and spans of 2–12 columns. Desk
 
 ### Diagrams
 
-Automatic diagrams require no node coordinates. Use `cycle` for recurring steps, `loop` for two-phase feedback, `hierarchy` for a rooted tree, and `architecture` for a layered topology. Discover limits and object parameters with `get_visual_capabilities` and `get_schema`. The diagram module contract and standalone tests are in [`neon_explain/diagrams/CONTRACT.md`](neon_explain/diagrams/CONTRACT.md). Large diagrams scroll within their tile; routing does not guarantee crossing-free edges.
+Automatic diagrams require no node coordinates. Use `cycle` for recurring steps, `loop` for two-phase feedback, `hierarchy` for a rooted tree, and `architecture` for a layered topology. Discover limits and object parameters with `get_visual_capabilities` and `get_schema`. The diagram module contract and standalone tests are in [`visual/neon_visual/diagrams/CONTRACT.md`](visual/neon_visual/diagrams/CONTRACT.md). Large diagrams scroll within their tile; routing does not guarantee crossing-free edges.
 
 ### Quantitative tiles
 
 Use `chart`, `metric`, `gauge` and `formula` for numerical explanations. Chart coordinates are computed from data. Every numerical tile declares a unit and `data_kind`: `illustrative`, `observed` or `derived`. Observations and derived values require a source or derivation; the renderer displays provenance. Line charts use equally spaced categories; histogram area encodes counts. Full data tables remain available under each chart. Formula expressions are displayed as text, not executed.
 
-See [`neon_explain/charts/CONTRACT.md`](neon_explain/charts/CONTRACT.md) for the module interface and standalone tests. The agent discovers chart types and limits through `get_visual_capabilities` and `get_schema`.
+See [`visual/neon_visual/charts/CONTRACT.md`](visual/neon_visual/charts/CONTRACT.md) for the module interface and standalone tests. The agent discovers chart types and limits through `get_visual_capabilities` and `get_schema`.
 
 ### Visual assets
 
 Discover asset IDs with `search_assets`; use `get_visual_capabilities` and `get_schema` for placement and constraints. Icons can be assigned to tile headers, list/flow/levels items and diagram nodes with `icon: "lucide:rocket"`. For a table cell use `cell_icons: [{"row":0,"column":1,"icons":["brand:docker"]}]`; indices are zero-based. For multiple named technologies in a cell, add `labels` (one unique exact cell substring per icon) to place each icon beside its own name. Keep a visible text label. Semantic icons inherit the local tone; brand glyphs retain their registered color, with a contrast plate where needed. Preserve IDs when translating a document.
 
-The local visual registry, browser provider and build contract are documented in [`neon_explain/visual_assets/CONTRACT.md`](neon_explain/visual_assets/CONTRACT.md). Assets are distributed with the image; no runtime CDN, image generation or agent-provided SVG is required.
+The local visual registry, browser provider and build contract are documented in [`visual/neon_visual/visual_assets/CONTRACT.md`](visual/neon_visual/visual_assets/CONTRACT.md). Assets are distributed with the image; no runtime CDN, image generation or agent-provided SVG is required.
 
 ### Localizations
 
@@ -318,17 +318,21 @@ git ls-files --stage core
 
 Commit the `160000` gitlink with `.gitmodules` and `CORE_COMMIT`. Keep the gitlink and pin in sync when updating Core.
 
-Product code resides in `neon_explain/`, browser code in `static/`, portable documents in `catalog/`. See [Architecture](docs/architecture.md) for module boundaries, composition and independent development. Add agent adapters as `scripts/agent_adapters/<name>.py`; `agent.sh <name>-connect` dispatches to them.
+Visual is tracked at `visual/` with the exact revision in `VISUAL_COMMIT`. `scripts/fetch-visual.sh` rejects mismatched or dirty dependencies. On a fresh clone `git submodule update --init --recursive` initializes both dependencies; startup also initializes missing pinned checkouts. For an archive, the fetch script clones the pinned revision. Update the gitlink and `VISUAL_COMMIT` together; publish Visual independently before updating Explain. Do not expand or modify assets in the Explain submodule. Use `make contracts` in the independent Visual repository and publish a new release instead.
+
+The installed authoring contract is `visual/contracts/{visual.schema,capabilities,asset-index,compatibility}.json`; `visual/AGENTS.md` and `visual/docs/authoring.md` explain its use. These describe the visual tile array, not the full Explain envelope. Authors must target the commit in `VISUAL_COMMIT`, not the latest Visual branch. No automatic GitHub issue exchange is configured.
+
+Product code resides in `neon_explain/`, workspace browser code in `static/`, portable documents in `catalog/`. See [Architecture](docs/architecture.md) for module boundaries, composition and independent development. Add agent adapters as `scripts/agent_adapters/<name>.py`; `agent.sh <name>-connect` dispatches to them.
 
 ### Tests
 
 ```sh
 make test
 make core-test
-python tests/browser_smoke.py
-python tests/benchmark_catalog.py --documents 10000 --samples 100
+make browser-test
+PYTHONPATH=visual:. python3 tests/benchmark_catalog.py --documents 10000 --samples 100
 ```
 
-Product tests use the standard library, with optional Node syntax checks and a stub Docker CLI. Core tests use the pinned checkout. Browser tests require Playwright and Chromium (`CHROMIUM_PATH`, default `/usr/bin/chromium`) and simulate Core APIs. The benchmark measures local SQLite reads on synthetic documents with a warm filesystem cache.
+The product test target runs the independent Visual suite and the Explain integration suite. Python 3.13 and Node.js are required. Lifecycle tests use a stub Docker CLI. For direct Python invocations from the repository root, set `PYTHONPATH=visual:.`. Core tests use the pinned checkout. Browser tests require Playwright and Chromium (`CHROMIUM_PATH`, default `/usr/bin/chromium`) and simulate Core APIs. The benchmark measures local SQLite reads on synthetic documents with a warm filesystem cache.
 
 For deployment acceptance, verify app/MCP health (`docker compose --profile agent ps`), login, catalog search, agent tool discovery, switching and editing documents, revision conflicts, archive/restore and chat access. Test database recovery on a disposable deployment. For publication, follow Core's OAuth/Funnel acceptance and verify both agent ports remain private.

@@ -4,6 +4,7 @@ export NEON_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 cd "$NEON_ROOT"
 export NEON_PORT="${NEON_PORT:-8096}"
 ./scripts/fetch-core.sh
+./scripts/fetch-visual.sh
 bash core/scripts/bootstrap.sh
 umask 077
 if [[ ! -f private/mcp.env ]]; then

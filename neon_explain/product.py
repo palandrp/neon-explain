@@ -17,5 +17,5 @@ READ = {'module_audit': frozenset({'admin'})}
 PERMISSIONS = [('View explanation catalog and active sheet', frozenset(ROLES)), ('Use configured local agent chat', frozenset({'admin'}))]
 ADAPTER = 'neon_explain.domain'
 ETL = None
-STATIC_ASSETS = {'/ui-config.js':'ui-config.js', '/explain.css':'explain.css', '/visual-assets.js':'visual-assets.js', '/visual-assets.css':'visual-assets.css', '/diagrams.js':'diagrams.js', '/diagrams.css':'diagrams.css', '/charts.js':'charts.js', '/charts.css':'charts.css', '/renderer.js':'renderer.js', '/chat.js':'chat.js', '/app.js':'app.js'}
+STATIC_ASSETS = {'/ui-config.js':'ui-config.js', '/tiles.css':'../visual/static/tiles.css', '/explain.css':'explain.css', '/visual-assets.js':'../visual/static/visual-assets.js', '/visual-assets.css':'../visual/static/visual-assets.css', '/diagrams.js':'../visual/static/diagrams.js', '/diagrams.css':'../visual/static/diagrams.css', '/charts.js':'../visual/static/charts.js', '/charts.css':'../visual/static/charts.css', '/renderer.js':'../visual/static/renderer.js', '/chat.js':'chat.js', '/app.js':'app.js'}
 DIAGNOSTIC_ROUTES = ('/api/explain/display', '/api/explain/document', '/api/explain/catalog','/api/explain/active')

@@ -3,10 +3,10 @@ import copy
 import json
 import unittest
 from pathlib import Path
-from neon_explain import charts
+from neon_visual import charts
 from neon_explain.schema import validate, ValidationError, SCHEMA
 
-FIXTURE = json.loads(Path(__file__).with_name('chart_fixture.json').read_text())
+FIXTURE = json.loads((Path(__file__).resolve().parents[1]/'visual/tests/chart_fixture.json').read_text())
 
 
 class ChartTests(unittest.TestCase):

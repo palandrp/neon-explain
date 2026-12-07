@@ -15,8 +15,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from . import __version__
 from .catalog_contract import CatalogPort, CATALOG_LIMIT, Conflict, NotFound
 from .schema import SCHEMA, TILE, DOC_ID, ASSET_ID, validate, ValidationError
-from .visual_assets import registry, RegistryError
-from .visual_composition import capabilities
+from neon_visual.visual_assets import registry, RegistryError
+from neon_visual.visual_composition import capabilities
+from neon_visual import __version__ as VISUAL_VERSION
 from .http_input import BodyError, SocketDeadline, read_json_body
 
 LOG=logging.getLogger('neon_explain.mcp')
@@ -73,7 +74,7 @@ class Tools:
     def get_asset(self,id):
         return registry().get(id)
     def get_visual_capabilities(self):
-        return capabilities()
+        return {**capabilities(), 'visual_version': VISUAL_VERSION, 'visual_schema_version': 1}
     def get_schema(self):
         return {'schema':SCHEMA,'semantic_rules':['Unique tile IDs.','Each table row matches header width.','Automatic diagrams: see get_visual_capabilities for layout and object rules.', 'Quantitative tiles: see get_visual_capabilities for data, provenance and chart constraints.', 'Graph nodes fit within 600×220 coordinates, do not overlap, and labels fit.','Graph edges reference distinct existing nodes; no duplicate edges.','96 KiB maximum encoded document. Plain text and registered asset IDs only. Use search_assets to discover icons; never embed SVG or external URLs.','Desktop grid has 12 columns; span 2–12. Use flow for ordered steps, cycle or loop for recurring processes, hierarchy for trees, and architecture for layered topology.','Search and revision history are paginated, at most 100 records per call.','Author sources in English by default. Translations carry translation.source_id and translation.source_digest from get_explanation; use <source-id>--l10n--<lowercase-language>. Keep tile IDs and structure; translate text and adapt graph labels to fit. A changed source makes translations stale.']}
     def search_explanations(self,query='',limit=30,offset=0,include_archived=False):

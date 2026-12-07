@@ -15,10 +15,10 @@ def check(config, root):
     build = services['app']['build']
     context = (root / build['context']).resolve()
     dockerfile = (context / build['dockerfile']).resolve()
-    if context != root or dockerfile != root / 'core/deploy/Dockerfile':
+    if context != root or dockerfile != root / 'Dockerfile':
         raise ValueError('app build context or Dockerfile does not point to the product checkout.')
     if not dockerfile.is_file():
-        raise ValueError('Core Dockerfile is missing.')
+        raise ValueError('Product Dockerfile is missing.')
 
 
 if __name__ == '__main__':

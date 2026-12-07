@@ -4,10 +4,10 @@ services:
     extends:
       file: core/deploy/compose.yaml
       service: app
-    image: neon-explain:0.1.25
+    image: neon-explain:0.1.26
     build:
       context: .
-      dockerfile: core/deploy/Dockerfile
+      dockerfile: Dockerfile
       args:
         PRODUCT_PACKAGE: neon_explain
     environment:
@@ -20,7 +20,7 @@ services:
       file: core/deploy/compose.yaml
       service: tailscale
   mcp:
-    image: neon-explain:0.1.25
+    image: neon-explain:0.1.26
     pull_policy: never
     profiles: [agent]
     command: [python, -m, neon_explain.mcp_server]

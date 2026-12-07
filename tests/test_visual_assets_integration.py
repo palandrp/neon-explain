@@ -40,7 +40,7 @@ class AssetDSLTests(unittest.TestCase):
         with self.assertRaises(ValidationError): validate(doc)
 
     def test_catalog_brand_placement(self):
-        from neon_explain.visual_assets import registry
+        from neon_visual.visual_assets import registry
         from neon_explain.schema import validate
         root=Path(__file__).resolve().parents[1]/'catalog'
         for path in root.glob('*.json'):

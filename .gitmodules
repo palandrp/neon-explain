@@ -1,3 +1,6 @@
 [submodule "core"]
 	path = core
 	url = https://github.com/palandrp/neon-core.git
+[submodule "visual"]
+	path = visual
+	url = https://github.com/palandrp/neon-visual.git

@@ -1,9 +1,8 @@
 """Document envelope and validation composition; tile semantics belong to providers."""
 import json
-from .json_contract import obj, arr, string, integer, check, ValidationError
-from .tile_contract import BASE, SLUG, TONE, ASSET_ID
-from .visual_assets import registry
-from .visual_composition import TILES
+from neon_visual.json_contract import obj, arr, string, integer, check, ValidationError
+from neon_visual.tile_contract import BASE, SLUG, TONE, ASSET_ID
+from neon_visual.schema import TILE, validate_tiles
 
 MAX_BYTES = 96 * 1024
 
@@ -11,8 +10,7 @@ DOC_ID = {**string(96), 'pattern':r'^[a-z0-9]+(?:-[a-z0-9]+)*(?:--l10n--[a-z0-9]
 LANGUAGE = {**string(20),'pattern':r'^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$'}
 TRANSLATION = obj({'source_id':SLUG,'source_digest':{**string(64,64),'pattern':r'^[0-9a-f]{64}$'}})
 LOCALE_SEPARATOR = '--l10n--'
-VARIANTS = TILES.variants
-TILE = {'oneOf':VARIANTS}
+VARIANTS = TILE['oneOf']
 SCHEMA = {'$schema':'https://json-schema.org/draft/2020-12/schema', **obj({
     'schema_version':{'const':1},'id':DOC_ID,'title':string(120),'subtitle':string(280,0),
     'language':LANGUAGE,
@@ -31,16 +29,5 @@ def validate(document, *, assets=None):
     elif LOCALE_SEPARATOR in ident or len(ident)>64:
         raise ValidationError('Source ID must be at most 64 characters and omit --l10n--.')
     if len(json.dumps(document,ensure_ascii=False,separators=(',',':')).encode('utf-8'))>MAX_BYTES: raise ValidationError('document exceeds 96 KiB')
-    ids=set()
-    provider = assets
-    checked_assets = set()
-    for tile in document['tiles']:
-        if tile['id'] in ids: raise ValidationError(f"duplicate tile id: {tile['id']}")
-        ids.add(tile['id'])
-        TILES.validate(tile)
-        for ref in TILES.asset_references(tile):
-            if ref in checked_assets: continue
-            if provider is None: provider = registry()
-            if not provider.contains(ref): raise ValidationError(f'Unknown visual asset: {ref}')
-            checked_assets.add(ref)
+    validate_tiles(document['tiles'], assets=assets)
     return document

@@ -148,6 +148,26 @@ The adapter does not control either deployment. Reload the agent configuration a
 
 For manual setup, merge [`docs/hermes.example.yaml`](docs/hermes.example.yaml), set `NEON_EXPLAIN_MCP_TOKEN` and configure `API_SERVER_ENABLED=true`, `API_SERVER_HOST=0.0.0.0`, `API_SERVER_PORT` and `API_SERVER_KEY`. Use model `hermes-agent` in Explain. See [MCP configuration](https://hermes-agent.nousresearch.com/docs/reference/mcp-config-reference) and [API server](https://hermes-agent.nousresearch.com/docs/user-guide/features/api-server).
 
+## Offline authoring
+
+For external conversion agents, start with [`AGENTS.md`](AGENTS.md) and
+[`contracts/authoring.json`](contracts/authoring.json) from the target Explain release.
+The manifest links to the exact pinned Visual commit and the full
+[`document schema`](contracts/document.schema.json). Use this manifest to select the
+consumer-compatible Visual contract.
+
+```sh
+make authoring-check
+PYTHONPATH=visual:. python3 -m neon_explain.authoring --validate catalog/devops.json catalog/devops.ru.json
+```
+
+No agent credentials or running containers are required. Include the canonical
+source with its variants. The validator checks document semantics, source digests
+and visual structure; it does not check translation accuracy, catalog conflicts
+or rendering. After updating the Visual pin or product version, run
+`make authoring-contracts` and commit the generated files. `make test` rejects stale
+contracts.
+
 ## Document format
 
 The document envelope is defined in `neon_explain/schema.py`; tile contracts are provided by the pinned `visual/` submodule. The complete document schema is exposed by `get_schema`. `get_visual_capabilities` reports the installed Visual version. Documents contain an ID, title, subtitle, language, tags, sources and an ordered tile array.
@@ -320,7 +340,7 @@ Commit the `160000` gitlink with `.gitmodules` and `CORE_COMMIT`. Keep the gitli
 
 Visual is tracked at `visual/` with the exact revision in `VISUAL_COMMIT`. `scripts/fetch-visual.sh` rejects mismatched or dirty dependencies. On a fresh clone `git submodule update --init --recursive` initializes both dependencies; startup also initializes missing pinned checkouts. For an archive, the fetch script clones the pinned revision. Update the gitlink and `VISUAL_COMMIT` together; publish Visual independently before updating Explain. Do not expand or modify assets in the Explain submodule. Use `make contracts` in the independent Visual repository and publish a new release instead.
 
-The installed authoring contract is `visual/contracts/{visual.schema,capabilities,asset-index,compatibility}.json`; `visual/AGENTS.md` and `visual/docs/authoring.md` explain its use. These describe the visual tile array, not the full Explain envelope. Authors must target the commit in `VISUAL_COMMIT`, not the latest Visual branch. No automatic GitHub issue exchange is configured.
+`contracts/authoring.json` links the complete Explain schema to the Visual commit in `VISUAL_COMMIT`. Use the [offline authoring workflow](#offline-authoring) after changing the pin.
 
 Product code resides in `neon_explain/`, workspace browser code in `static/`, portable documents in `catalog/`. See [Architecture](docs/architecture.md) for module boundaries, composition and independent development. Add agent adapters as `scripts/agent_adapters/<name>.py`; `agent.sh <name>-connect` dispatches to them.
 

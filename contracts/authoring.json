@@ -1,0 +1,41 @@
+{
+  "contract_version": 1,
+  "document_schema": "contracts/document.schema.json",
+  "document_schema_version": 1,
+  "explain_version": "0.1.27",
+  "instructions": "AGENTS.md",
+  "max_document_bytes": 98304,
+  "validation": "PYTHONPATH=visual:. python3 -m neon_explain.authoring --validate FILE...",
+  "visual": {
+    "commit": "a0199804879826d976dc9f6b1b1e847b73dd6a47",
+    "repository": "https://github.com/palandrp/neon-visual",
+    "resources": {
+      "agent_instructions": {
+        "path": "visual/AGENTS.md",
+        "url": "https://github.com/palandrp/neon-visual/blob/a0199804879826d976dc9f6b1b1e847b73dd6a47/AGENTS.md"
+      },
+      "asset_index": {
+        "path": "visual/contracts/asset-index.json",
+        "url": "https://github.com/palandrp/neon-visual/blob/a0199804879826d976dc9f6b1b1e847b73dd6a47/contracts/asset-index.json"
+      },
+      "authoring_guide": {
+        "path": "visual/docs/authoring.md",
+        "url": "https://github.com/palandrp/neon-visual/blob/a0199804879826d976dc9f6b1b1e847b73dd6a47/docs/authoring.md"
+      },
+      "capabilities": {
+        "path": "visual/contracts/capabilities.json",
+        "url": "https://github.com/palandrp/neon-visual/blob/a0199804879826d976dc9f6b1b1e847b73dd6a47/contracts/capabilities.json"
+      },
+      "examples": {
+        "path": "visual/examples/",
+        "url": "https://github.com/palandrp/neon-visual/tree/a0199804879826d976dc9f6b1b1e847b73dd6a47/examples/"
+      },
+      "tile_schema": {
+        "path": "visual/contracts/visual.schema.json",
+        "url": "https://github.com/palandrp/neon-visual/blob/a0199804879826d976dc9f6b1b1e847b73dd6a47/contracts/visual.schema.json"
+      }
+    },
+    "schema_version": 1,
+    "version": "0.1.0"
+  }
+}

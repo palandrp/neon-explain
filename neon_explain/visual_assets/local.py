@@ -9,14 +9,33 @@ MANIFEST = Path(__file__).with_name('manifest.json')
 BRAND_PACK = Path(__file__).with_name('brand-pack.json')
 
 
+MAX_MANIFEST_BYTES = 64 * 1024 * 1024
+MAX_RECORDS = 10_000
+
+
+def unique_keys(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError('Duplicate asset metadata key.')
+        result[key] = value
+    return result
+
+
 def load_records(path=MANIFEST, *, extra_paths=None):
     # Explicit alternate manifests are standalone unless their caller supplies packs.
     paths = (BRAND_PACK,) if extra_paths is None and Path(path).resolve() == MANIFEST.resolve() else (extra_paths or ())
     records = []
     for source in (path, *paths):
-        rows = json.loads(Path(source).read_text(encoding='utf-8'))
+        with Path(source).open('rb') as handle:
+            raw = handle.read(MAX_MANIFEST_BYTES + 1)
+        if len(raw) > MAX_MANIFEST_BYTES:
+            raise ValueError('Asset manifest exceeds size limit.')
+        rows = json.loads(raw.decode('utf-8'), object_pairs_hook=unique_keys)
         if not isinstance(rows, list):
             raise ValueError('Expected an asset manifest array.')
+        if len(records) + len(rows) > MAX_RECORDS:
+            raise ValueError('Asset registry exceeds record limit.')
         records.extend(rows)
     return records
 
@@ -34,6 +53,10 @@ class LocalRegistry:
             if (not isinstance(row,dict) or any(not isinstance(row.get(k),str) or not row[k] for k in ('id','name','category','collection','release','source','body'))
                     or not isinstance(row.get('tags'),list) or any(not isinstance(t,str) or not t for t in row['tags'])):
                 raise ValueError('Invalid visual asset metadata.')
+            if (len(row['body']) > 32768 or len(row['tags']) > 128 or
+                    any(len(tag) > 200 for tag in row['tags']) or
+                    any(len(row[key]) > 2048 for key in ('name','category','collection','release','source'))):
+                raise ValueError('Asset metadata exceeds limits.')
             key = row['id']
             if not valid_id(key) or key in self._records:
                 raise ValueError('Invalid or duplicate asset ID in manifest.')

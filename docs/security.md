@@ -1,0 +1,90 @@
+# Security model
+
+## Trust boundaries
+
+| Principal | Capability | Boundary |
+| --- | --- | --- |
+| Unauthenticated browser | Login and public static resources | Core session, Host and Origin checks |
+| Authenticated viewer | Read current catalog and explanations | Core authorization |
+| Local administrator | Viewer operations and configured agent chat | Core role, session and CSRF checks |
+| Published administrator | Core administration; no agent chat | OAuth-only public mode |
+| MCP bearer holder | Catalog reads, validation and, in full mode, writes and shared display changes | Private listener, Host allowlist and bearer authentication |
+| Deployment operator | Configuration, import, backup, restore, Docker control | Host permissions |
+
+The catalog is installation-wide. Archive retains history and is not a
+confidentiality mechanism; a known archived ID can be read. There is no
+per-user document access control. The bearer token is not a browser session.
+Read-only MCP mode denies mutation tools at dispatch, not only in discovery.
+Set `NEON_EXPLAIN_MCP_MODE=read-only` in `private/mcp.env` and recreate MCP
+(`./scripts/mcp.sh up`) for a reader or draft validator. The default `full`
+is required for agent-driven editing and shared display. This is a server-wide
+mode, not per-token authorization. The Hermes connection adapter expects full
+mode. Use separate installations for mutually untrusted users or agents.
+
+The agent and chat gateway are external trust domains. Do not attach an
+untrusted container, expose either port, or give the agent a Docker socket,
+privileged mounts or unrelated secrets. Network membership is not authentication.
+HTTP traffic on internal Docker networks is unencrypted. A compromised host,
+Docker daemon, authorized peer with network interception capability or bearer
+holder is outside the isolation guarantees of this deployment. Rotate a
+compromised credential in `private/mcp.env`, recreate MCP and reconcile external
+agent configuration. Disconnect the old agent first. Stop MCP to revoke access
+immediately. Rotation does not undo previous writes; inspect audit and revisions.
+Do not disclose gateway credentials in prompts, documents or logs. Gateway
+requests, MCP health probes and Hermes discovery do not follow redirects or use
+ambient HTTP proxies.
+
+## Untrusted content
+
+- Documents are closed JSON contracts. Text is escaped by browser renderers;
+  asset references resolve to registered IDs. No raw HTML, JavaScript, arbitrary
+  SVG or remote image URL is rendered from document data.
+- MCP and chat body decoding rejects duplicate keys, non-finite numbers,
+  out-of-range signed 64-bit integers, invalid UTF-8/Unicode scalars and excessive
+  JSON structure. Document size remains limited to 96 KiB.
+- Asset compilation accepts only reviewed, bounded SVG geometry. External
+  references, event handlers, scripts, styles, XML entities and nested arbitrary
+  markup are rejected. The compiler also limits element count and coordinate
+  magnitude. Import source files must be regular, bounded files. The registry
+  bounds manifest size, record count and search metadata. Asset build inputs
+  remain deployment-operator inputs, not agent-writable storage.
+- Treat documents, asset metadata, retrieved content and agent replies as data,
+  not instructions. Prompt-injection mitigation in the agent is not a security
+  boundary. A full-access agent can still make incorrect or destructive catalog
+  decisions. Revision checks and immutable history support recovery, not approval.
+- The chat route is excluded from Core's diagnostic capture allowlist. The
+  Explain adapter reads its body with strict framing, without using Core's
+  generic diagnostic payload hook. External gateways and model providers may log messages;
+  do not submit data they are not authorized to receive.
+
+## Resource limits
+
+MCP accepts at most 768 KiB per HTTP request, 16 concurrent connections and a
+20-second input deadline (including headers). The socket inactivity timeout is
+15 seconds. Chat accepts at most 64 KiB of wire JSON, 21 messages, 40,000 UTF-8
+bytes of context and 256 KiB of gateway response. Only one gateway request is
+active per app process. The gateway HTTP exchange is bounded by a 180-second
+wall-clock deadline after connection establishment, in addition to socket
+inactivity timeouts; DNS/connect and model-side work are not cancelled by this
+limit. The browser listener still inherits Core's header parsing and timeout
+policy. Tool execution and retained catalog history are not subject to a total
+storage quota; monitor volume usage and backups. A hostile authorized agent can
+still exhaust available storage or CPU with repeated valid requests.
+
+## Operational checks
+
+- Run `make test`, `make core-test` with the pinned checkout, and browser tests.
+- Verify `docker compose ps` and `./scripts/mcp-smoke.sh` after deployment.
+- Verify the actual resolved Compose configuration: app binding, internal agent
+  networks, no published MCP or gateway port, non-root runtime, dropped
+  capabilities, read-only root filesystem and private configuration permissions.
+- Test unauthorized and malformed requests, the read-only mode, public-mode
+  chat rejection, backup/restore and token rotation on the deployed host before
+  public or agent acceptance. A test double is not a network isolation test.
+- Review Core changes separately; this product inherits Core's session,
+  authentication, HTTP transport, diagnostics and backup security behavior.
+
+## Future visual acquisition
+
+See [Visual knowledge infrastructure](visual-knowledge.md). No runtime asset
+acquisition or externally generated artwork is enabled by the current product.

@@ -4,6 +4,8 @@ import json
 import os
 import re
 import threading
+from .json_codec import decode
+from .http_input import SocketDeadline
 
 DEFAULT_HOST = 'neon-explain-agent-gateway'
 DEFAULT_PORT = 8642
@@ -101,11 +103,14 @@ def reply(payload):
     if not BUSY.acquire(blocking=False):
         raise ChatError(429, 'Another agent request is running.')
     conn = None
+    deadline = None
     try:
         body = json.dumps({'model': model, 'stream': False,
                            'messages': [{'role': 'system', 'content': SYSTEM}, *messages]}, ensure_ascii=False).encode()
         # Operator-configured host and fixed path; no redirects or ambient HTTP proxy.
         conn = http.client.HTTPConnection(host, port, timeout=TIMEOUT)
+        conn.connect()
+        deadline = SocketDeadline(conn.sock, TIMEOUT)
         conn.request('POST', '/v1/chat/completions', body=body,
                      headers={'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token})
         response = conn.getresponse()
@@ -114,7 +119,8 @@ def reply(payload):
         raw = response.read(MAX_RESPONSE + 1)
         if len(raw) > MAX_RESPONSE:
             raise ChatError(502, 'Agent response exceeds the bridge limit.')
-        content = json.loads(raw)['choices'][0]['message']['content']
+        deadline.check()
+        content = decode(raw)['choices'][0]['message']['content']
         if not isinstance(content, str) or not content.strip():
             raise ChatError(502, 'Agent gateway returned no text reply.')
         encoded = content.encode('utf-8')
@@ -126,6 +132,8 @@ def reply(payload):
     except (OSError, http.client.HTTPException, ValueError, KeyError, IndexError, TypeError) as exc:
         raise ChatError(502, 'Agent connection or response failed. Check the shared display before retrying.') from exc
     finally:
+        if deadline is not None:
+            deadline.cancel()
         if conn is not None:
             conn.close()
         BUSY.release()

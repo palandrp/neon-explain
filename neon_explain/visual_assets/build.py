@@ -1,6 +1,7 @@
 """Compile trusted, reviewed artwork to the browser asset provider."""
 import argparse
 import json
+import math
 import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -13,14 +14,20 @@ ATTRS = {
 }
 GEOMETRY = re.compile(r'[0-9eE.,+\-\s]+')
 PATH = re.compile(r'[MmZzLlHhVvCcSsQqTtAa0-9eE.,+\-\s]+')
+NUMBER = re.compile(r'[-+]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][-+]?[0-9]+)?')
+MAX_COORDINATE = 1_000_000
+MAX_ELEMENTS = 256
 TARGET = Path(__file__).resolve().parents[2] / 'static' / 'visual-assets.js'
 
 
 def sanitize(body):
     if not isinstance(body, str) or len(body) > 32768 or '<!' in body or '<?' in body or '&' in body:
         raise ValueError('Unsupported artwork.')
-    root = ET.fromstring('<g>'+body+'</g>')
-    if not len(root) or (root.text or '').strip():
+    try:
+        root = ET.fromstring('<g>'+body+'</g>')
+    except ET.ParseError as exc:
+        raise ValueError('Invalid SVG syntax.') from exc
+    if not 1 <= len(root) <= MAX_ELEMENTS or (root.text or '').strip():
         raise ValueError('Empty or invalid artwork.')
     for element in root:
         allowed = ATTRS.get(element.tag)
@@ -34,6 +41,10 @@ def sanitize(body):
                 continue
             if key not in allowed or not (PATH if key == 'd' else GEOMETRY).fullmatch(value):
                 raise ValueError('Unsupported SVG attribute.')
+            for match in NUMBER.finditer(value):
+                number = float(match.group())
+                if not math.isfinite(number) or abs(number) > MAX_COORDINATE:
+                    raise ValueError('SVG coordinate out of range.')
     return ''.join(ET.tostring(element, encoding='unicode').strip() for element in root)
 
 

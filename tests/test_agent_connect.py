@@ -87,6 +87,9 @@ class AgentConnectTests(unittest.TestCase):
         self.assertIn('OPENAI_API_KEY=untouched',env.read_text())
         self.assertEqual(hermes.literal(env.read_text(),'NEON_EXPLAIN_MCP_TOKEN'),'a'*48)
 
+    def test_discovery_redirect_is_denied(self):
+        self.assertIsNone(hermes.NoRedirect().redirect_request(None,None,302,'Found',{},'https://example.invalid/'))
+
     def test_duplicate_env_key_rejected(self):
         with self.assertRaisesRegex(ValueError,'Duplicate'):
             hermes.update_env('KEY=one\nKEY=two\n',{'KEY':'three'})

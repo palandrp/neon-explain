@@ -98,3 +98,7 @@ the Core authorization transaction, and bundle import uses one local write
 transaction. These boundaries must be redesigned deliberately before extracting
 storage; do not share the SQLite file between independently deployed services.
 No RPC layer or service discovery is required by the current deployment.
+
+See [Security model](security.md) for runtime trust boundaries and
+[Visual knowledge infrastructure](visual-knowledge.md) for future acquisition,
+storage and procedural rendering ports.

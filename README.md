@@ -301,7 +301,7 @@ Funnel forwards to Core's OAuth-only listener. Public mode disables local passwo
 
 ### Security
 
-MCP and gateway HTTP traffic is unencrypted on internal Docker networks. Do not publish either port or commit private environment files. Binding the gateway to `0.0.0.0` exposes it on all attached networks; restrict peers and retain authentication. Use a dedicated agent or restricted profile with Explain tools, without unrelated credentials, sensitive mounts or the Docker socket. The system prompt is not an authorization boundary. Catalog and display state are installation-wide, without tenant isolation.
+MCP and gateway HTTP traffic is unencrypted on internal Docker networks. Do not publish either port or commit private environment files. Binding the gateway to `0.0.0.0` exposes it on all attached networks; restrict peers and retain authentication. Use a dedicated agent or restricted profile with Explain tools, without unrelated credentials, sensitive mounts or the Docker socket. The system prompt is not an authorization boundary. Catalog and display state are installation-wide, without tenant isolation. Set `NEON_EXPLAIN_MCP_MODE=read-only` in `private/mcp.env` for a catalog reader; recreate MCP with `./scripts/mcp.sh up`. Full mode is required for agent-controlled display and edits. See [Security model](docs/security.md) for trust boundaries, resource limits and acceptance checks.
 
 ## Development
 

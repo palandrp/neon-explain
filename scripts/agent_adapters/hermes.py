@@ -8,6 +8,7 @@ import secrets
 import subprocess
 import sys
 import tempfile
+import urllib.request
 
 TOKEN = r'[A-Za-z0-9._~-]{32,256}'
 ASSIGNMENT = re.compile(r'^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$')
@@ -64,10 +65,14 @@ def private_write(path, text):
             os.unlink(temp)
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def remote_config(state, token):
     # Executed in Hermes' own Python environment (PyYAML is not a host dependency).
     import yaml
-    import urllib.request
     if not re.fullmatch(TOKEN, token):
         raise ValueError('Invalid MCP token.')
     config, envfile = state/'config.yaml', state/'.env'
@@ -100,9 +105,12 @@ def remote_config(state, token):
     req = urllib.request.Request(entry['url'], data=b'{"jsonrpc":"2.0","id":1,"method":"tools/list"}',
                                  headers={'Content-Type':'application/json', 'Accept':'application/json, text/event-stream',
                                           'Authorization':'Bearer '+token})
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
     with opener.open(req, timeout=8) as response:
-        result = json.load(response)
+        raw = response.read(256 * 1024 + 1)
+        if len(raw) > 256 * 1024:
+            raise ValueError('MCP discovery response exceeds limit.')
+        result = json.loads(raw)
     if not {'get_explanation','show_explanation'} <= {t['name'] for t in result['result']['tools']}:
         raise ValueError('MCP endpoint does not expose Explain tools.')
     # Preserve other YAML values; serialization may change comments and formatting.
@@ -114,7 +122,10 @@ def remote_config(state, token):
 
 
 def docker(*args, payload=None):
-    result = subprocess.run(['docker', *args], input=payload, text=True, capture_output=True)
+    try:
+        result = subprocess.run(['docker', *args], input=payload, text=True, capture_output=True, timeout=60)
+    except subprocess.TimeoutExpired:
+        raise ValueError('Docker command exceeded connection setup deadline.') from None
     if result.returncode:
         # Inspect/configuration output can contain credentials; never echo it.
         raise ValueError(f'Docker {args[0]} failed. Check the selected container, networks and configuration.')

@@ -5,19 +5,30 @@ cd "$NEON_ROOT"
 export NEON_PORT="${NEON_PORT:-8096}"
 source core/scripts/common.sh
 docker compose --profile agent exec -T mcp python - <<'PY'
-import json, os, urllib.request
+import json, os, http.client
 headers={'Content-Type':'application/json','Accept':'application/json, text/event-stream','Authorization':'Bearer '+os.environ['NEON_EXPLAIN_MCP_TOKEN'],'MCP-Protocol-Version':'2025-11-25'}
 def rpc(method,params=None,notification=False):
     request={'jsonrpc':'2.0','method':method,'params':params or {}}
     if not notification:request['id']=1
-    req=urllib.request.Request('http://127.0.0.1:8090/mcp',data=json.dumps(request).encode(),headers=headers)
-    with urllib.request.urlopen(req,timeout=5) as response:
+    conn=http.client.HTTPConnection('127.0.0.1',8090,timeout=5)
+    try:
+        conn.request('POST','/mcp',body=json.dumps(request).encode(),headers=headers)
+        response=conn.getresponse()
         if notification:assert response.status==202;return
+        assert response.status==200,response.status
         d=json.load(response);assert 'error' not in d,d;return d['result']
+    finally:conn.close()
 print('Server:',rpc('initialize',{'protocolVersion':'2025-11-25','capabilities':{},'clientInfo':{'name':'smoke','version':'1'}})['serverInfo'])
 rpc('notifications/initialized',notification=True)
 names={t['name'] for t in rpc('tools/list')['tools']}
-assert names=={'search_assets','get_asset','get_visual_capabilities','get_schema','search_explanations','get_explanation','validate_explanation','save_explanation','replace_tile','get_display','show_explanation','list_revisions','archive_explanation','restore_revision','clear_display'},names
+from neon_explain.mcp_server import permitted_tools, TOOL_SPECS
+mode=os.getenv('NEON_EXPLAIN_MCP_MODE','full')
+assert names==permitted_tools(mode),names
+if mode=='read-only':
+    for name,spec in TOOL_SPECS.items():
+        if not spec[-1]:
+            result=rpc('tools/call',{'name':name,'arguments':{}})
+            assert result['isError'] is True,result
 print('Tools:',', '.join(sorted(names)))
 def call(name,args):
     result=rpc('tools/call',{'name':name,'arguments':args})

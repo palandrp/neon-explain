@@ -26,7 +26,12 @@ def merge(source, release, existing, *, on_unsupported=None):
         if ident in records:
             continue
         try:
-            meta = json.loads(path.with_suffix('.json').read_text(encoding='utf-8'))
+            metadata = path.with_suffix('.json')
+            if path.is_symlink() or metadata.is_symlink() or not path.is_file() or not metadata.is_file():
+                raise ValueError('Expected regular icon files.')
+            if path.stat().st_size > 65536 or metadata.stat().st_size > 65536:
+                raise ValueError('Icon source exceeds size limit.')
+            meta = json.loads(metadata.read_text(encoding='utf-8'))
             raw = path.read_text(encoding='utf-8')
             if '<!' in raw or '<?' in raw:
                 raise ValueError('Unsupported SVG document.')

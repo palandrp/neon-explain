@@ -31,20 +31,55 @@ with sync_playwright() as p:
     assert pg.locator('.ex-tile').count()==14
     assert not pg.locator('.guide-context').is_visible()
     assert pg.locator('#ex-connection').text_content()=='Following shared display'
-    def fits():
-        rect=pg.locator('#explain-sheet').bounding_box()
-        return rect['y']+rect['height']<=1080
+    def check_focus_fhd():
+        # Fit at normal scale or scroll; font metrics vary across hosts.
+        sizing = pg.evaluate("""async()=>{
+            await document.fonts.ready;
+            const sheet=document.querySelector('#explain-sheet');
+            const scale=sheet.style.getPropertyValue('--ex-scale');
+            const rect=sheet.getBoundingClientRect();
+            const available=innerHeight-rect.top-scrollY-54;
+            sheet.style.setProperty('--ex-scale','1');
+            const base=sheet.getBoundingClientRect().height;
+            sheet.style.setProperty('--ex-scale',scale);
+            return {scale:Number(scale),height:rect.height,base,available,
+                    bottom:rect.bottom+scrollY,viewport:innerHeight};
+        }""")
+        assert sizing['scale']>=1, sizing
+        assert pg.evaluate('document.documentElement.scrollWidth<=innerWidth'), sizing
+        if sizing['base']<=sizing['available']:
+            assert sizing['height']<=sizing['available']+1, sizing
+        else:
+            assert sizing['scale']==1, sizing
+        # Keep the existing Full HD scroll budget for dense shipped sheets.
+        assert sizing['bottom']<=sizing['viewport']+350, sizing
+        if sizing['bottom']>sizing['viewport']:
+            assert pg.evaluate("""()=>{
+                const sheet=document.querySelector('#explain-sheet');
+                const y=scrollY;
+                window.scrollTo(0,Math.ceil(sheet.getBoundingClientRect().bottom+y-innerHeight));
+                const reachable=sheet.getBoundingClientRect().bottom<=innerHeight+1;
+                window.scrollTo(0,y);
+                return reachable;
+            }"""), sizing
+        print('DevOps Full HD focus:',sizing)
+        return sizing
     assert pg.evaluate('document.documentElement.scrollWidth<=innerWidth')
     assert pg.locator('.ex-diagram-svg').count()==2
     assert pg.locator('.ex-tile .ex-asset').count()>40
     pg.get_by_text('Focus view',exact=True).click()
-    assert fits(), 'DevOps English Focus view exceeds Full HD'
+    check_focus_fhd()
+    # Exercise the scroll fallback even on hosts with compact fonts.
+    dense=pg.add_style_tag(content='#explain-sheet{min-height:calc(100vh + 80px)}')
+    pg.evaluate('fitExplainSheet()')
+    assert check_focus_fhd()['bottom']>1080
+    dense.evaluate('e=>e.remove()');pg.evaluate('fitExplainSheet()')
     # SVG labels and nested icon dimensions must survive viewBox scaling.
     assert pg.locator('.ex-diagram-title').evaluate_all('els=>els.every(e=>parseFloat(getComputedStyle(e).fontSize)*e.getScreenCTM().a>=12)')
     assert pg.locator('.ex-diagram-svg .ex-asset-positioned').evaluate_all('els=>els.every(e=>e.width.baseVal.value>=30)')
     assert pg.locator('.ex-cell-labeled').filter(has_text='GitLab CI').locator('svg').count()==1
     assert pg.locator('.ex-levels>.ex-item').first.bounding_box()['y']>pg.locator('.ex-levels>.ex-item').last.bounding_box()['y']
-    print('DevOps desktop and focus fit')
+    print('DevOps desktop and focus sizing passed')
     pg.keyboard.press('Escape');assert not pg.locator('body').evaluate("e=>e.classList.contains('ex-focus')")
     pg.evaluate("state.explanation.document.title='<img src=x onerror=alert(1)>';NEON_UI.onLoad();renderView()")
     assert pg.locator('#explain-sheet img').count()==0

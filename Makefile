@@ -1,6 +1,6 @@
 PYTHON ?= python3
 export PYTHONPATH := $(CURDIR)/visual:$(CURDIR)$(if $(PYTHONPATH),:$(PYTHONPATH))
-.PHONY: start agent test core-test visual-test browser-test authoring-contracts authoring-check
+.PHONY: start agent test core-test visual-test browser-test authoring-contracts authoring-check acceptance
 start:
 	./scripts/start.sh
 agent:
@@ -26,4 +26,9 @@ core-test:
 	PYTHONPATH=core:$(PYTHONPATH) NEON_PRODUCT=neon_explain.product $(PYTHON) -m unittest discover -s tests -v
 browser-test:
 	./scripts/fetch-visual.sh
+	$(PYTHON) tests/browser_smoke.py
+
+# Run both suites and browser acceptance against the pinned dependency.
+acceptance: test
+	$(PYTHON) tests/visual_acceptance.py
 	$(PYTHON) tests/browser_smoke.py

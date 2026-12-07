@@ -350,9 +350,12 @@ Product code resides in `neon_explain/`, workspace browser code in `static/`, po
 make test
 make core-test
 make browser-test
+make acceptance
 PYTHONPATH=visual:. python3 tests/benchmark_catalog.py --documents 10000 --samples 100
 ```
 
 The product test target runs the independent Visual suite and the Explain integration suite. Python 3.13 and Node.js are required. Lifecycle tests use a stub Docker CLI. For direct Python invocations from the repository root, set `PYTHONPATH=visual:.`. Core tests use the pinned checkout. Browser tests require Playwright and Chromium (`CHROMIUM_PATH`, default `/usr/bin/chromium`) and simulate Core APIs. The benchmark measures local SQLite reads on synthetic documents with a warm filesystem cache.
+
+`make acceptance` runs the product and dependency suites, serves the pinned Visual gallery on an ephemeral loopback port, and runs both browser harnesses. It checks the published schema against the runtime, all registered tile types, every asset in all three appearance modes, text escaping, CSP enforcement and page width at five viewport sizes. The Explain harness uses simulated Core APIs; this target does not replace deployment acceptance. In a network-restricted test environment, `PYTHONPATH=visual:. python3 tests/visual_acceptance.py --fixture-transport` uses in-page fixtures instead of HTTP and reports CSP as not run.
 
 For deployment acceptance, verify app/MCP health (`docker compose --profile agent ps`), login, catalog search, agent tool discovery, switching and editing documents, revision conflicts, archive/restore and chat access. Test database recovery on a disposable deployment. For publication, follow Core's OAuth/Funnel acceptance and verify both agent ports remain private.

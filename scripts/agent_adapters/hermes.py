@@ -5,9 +5,11 @@ import os
 from pathlib import Path
 import re
 import secrets
+import socket
 import subprocess
 import sys
 import tempfile
+import urllib.error
 import urllib.request
 
 TOKEN = r'[A-Za-z0-9._~-]{32,256}'
@@ -81,6 +83,97 @@ def verify_environment(values):
             raise ValueError(f'Container environment overrides {name}; reconcile it first.')
 
 
+# Only fixed diagnostic codes cross the Docker boundary on failure. Neither
+# exception strings nor raw subprocess output are safe to expose.
+FAILURE_PREFIX = 'NEON_CONNECT_FAILURE='
+FAILURE_REASONS = {
+    'Expected regular Hermes .env file.': 'ENV_FILE_INVALID',
+    'Expected existing Hermes config.yaml.': 'CONFIG_MISSING_OR_SYMLINK',
+    'Hermes config.yaml must contain a mapping.': 'CONFIG_NOT_MAPPING',
+    'Hermes mcp_servers must contain a mapping.': 'MCP_SERVERS_NOT_MAPPING',
+    'Invalid MCP configuration.': 'MCP_CONFIGURATION_INVALID',
+    'Existing API_SERVER_KEY does not meet Explain gateway requirements.': 'GATEWAY_KEY_INVALID',
+    'Invalid API_SERVER_PORT.': 'GATEWAY_PORT_INVALID',
+    'MCP response exceeds limit.': 'RESPONSE_TOO_LARGE',
+    'MCP notification rejected.': 'NOTIFICATION_REJECTED',
+    'MCP protocol response invalid.': 'RPC_INVALID',
+    'Unexpected MCP server identity or missing instructions.': 'SERVER_IDENTITY_OR_INSTRUCTIONS_INVALID',
+    'MCP endpoint does not expose the required Explain tools in full mode.': 'REQUIRED_TOOLS_MISSING',
+    'MCP display probe failed.': 'DISPLAY_PROBE_FAILED',
+    'Invalid MCP display marker.': 'DISPLAY_MARKER_INVALID',
+}
+FAILURE_CODES = frozenset(FAILURE_REASONS.values()) | {
+    'DNS_FAILURE', 'CONNECTION_REFUSED', 'NETWORK_FAILURE', 'TIMEOUT',
+    'PERMISSION_DENIED', 'FILE_NOT_FOUND', 'IO_FAILURE', 'DEPENDENCY_MISSING',
+    'INVALID_JSON', 'INVALID_YAML', 'INVALID_RESPONSE_SHAPE', 'ENV_OVERRIDE',
+    'ENV_DUPLICATE', 'ENV_INVALID', 'SYMLINK_REFUSED', 'UNEXPECTED_FAILURE',
+}
+PROBE_STEPS = {'initialize', 'notifications/initialized', 'tools/list', 'tools/call'}
+
+
+class ProbeFailure(Exception):
+    def __init__(self, step, code):
+        self.step, self.code = step, code
+
+
+def failure_code(exc):
+    if isinstance(exc, urllib.error.HTTPError):
+        return f'HTTP_{exc.code}' if type(exc.code) is int and 100 <= exc.code <= 599 else 'NETWORK_FAILURE'
+    if isinstance(exc, urllib.error.URLError):
+        reason = exc.reason
+        return failure_code(reason) if isinstance(reason, OSError) else 'NETWORK_FAILURE'
+    if isinstance(exc, socket.gaierror):
+        return 'DNS_FAILURE'
+    if isinstance(exc, ConnectionRefusedError):
+        return 'CONNECTION_REFUSED'
+    if isinstance(exc, TimeoutError):
+        return 'TIMEOUT'
+    if isinstance(exc, PermissionError):
+        return 'PERMISSION_DENIED'
+    if isinstance(exc, FileNotFoundError):
+        return 'FILE_NOT_FOUND'
+    if isinstance(exc, OSError):
+        return 'IO_FAILURE'
+    if isinstance(exc, ImportError):
+        return 'DEPENDENCY_MISSING'
+    if isinstance(exc, json.JSONDecodeError):
+        return 'INVALID_JSON'
+    if type(exc).__module__.split('.')[0] == 'yaml':
+        return 'INVALID_YAML'
+    if isinstance(exc, (KeyError, TypeError, IndexError, AttributeError)):
+        return 'INVALID_RESPONSE_SHAPE'
+    if type(exc) is ValueError:
+        message = str(exc)
+        if message in FAILURE_REASONS:
+            return FAILURE_REASONS[message]
+        if message.startswith('Container environment overrides '):
+            return 'ENV_OVERRIDE'
+        if message.startswith('Duplicate '):
+            return 'ENV_DUPLICATE'
+        if message.endswith(' must be a literal value.'):
+            return 'ENV_INVALID'
+        if message.startswith('Refusing symlink: '):
+            return 'SYMLINK_REFUSED'
+    return 'UNEXPECTED_FAILURE'
+
+
+def remote_failure(exc):
+    if isinstance(exc, ProbeFailure):
+        return f'{exc.step}:{exc.code}'
+    return f'configuration:{failure_code(exc)}'
+
+
+def reported_failure(stderr):
+    for line in stderr.splitlines():
+        if not line.startswith(FAILURE_PREFIX):
+            continue
+        step, sep, code = line[len(FAILURE_PREFIX):].partition(':')
+        if sep and step in PROBE_STEPS | {'configuration'} and (
+                code in FAILURE_CODES or re.fullmatch(r'HTTP_[1-5][0-9]{2}', code)):
+            return f'{step}: {code}'
+    return None
+
+
 def probe_mcp(token):
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
     headers = {'Content-Type': 'application/json', 'Accept': 'application/json, text/event-stream',
@@ -91,33 +184,36 @@ def probe_mcp(token):
         if not notification:
             message['id'] = 1
         req = urllib.request.Request(MCP_URL, data=json.dumps(message).encode(), headers=headers)
-        with opener.open(req, timeout=8) as response:
-            raw = response.read(256 * 1024 + 1)
-            if len(raw) > 256 * 1024:
-                raise ValueError('MCP response exceeds limit.')
-            if notification:
-                if response.status != 202:
-                    raise ValueError('MCP notification rejected.')
-                return None
-            data = json.loads(raw)
-            if data.get('id') != 1 or data.get('jsonrpc') != '2.0' or 'error' in data:
-                raise ValueError('MCP protocol response invalid.')
-            return data['result']
+        try:
+            with opener.open(req, timeout=8) as response:
+                raw = response.read(256 * 1024 + 1)
+                if len(raw) > 256 * 1024:
+                    raise ValueError('MCP response exceeds limit.')
+                if notification:
+                    if response.status != 202:
+                        raise ValueError('MCP notification rejected.')
+                    return None
+                data = json.loads(raw)
+                if data.get('id') != 1 or data.get('jsonrpc') != '2.0' or 'error' in data:
+                    raise ValueError('MCP protocol response invalid.')
+                return data['result']
+        except Exception as exc:
+            raise ProbeFailure(method, failure_code(exc)) from None
 
     info = rpc('initialize', {'protocolVersion': '2025-11-25', 'capabilities': {},
                               'clientInfo': {'name': 'neon-explain-connector', 'version': '1'}})
     if info['serverInfo']['name'] != 'neon-explain' or not info.get('instructions'):
-        raise ValueError('Unexpected MCP server identity or missing instructions.')
+        raise ProbeFailure('initialize', 'SERVER_IDENTITY_OR_INSTRUCTIONS_INVALID')
     rpc('notifications/initialized', notification=True)
     names = {t['name'] for t in rpc('tools/list')['tools']}
     if not REQUIRED_TOOLS <= names:
-        raise ValueError('MCP endpoint does not expose the required Explain tools in full mode.')
+        raise ProbeFailure('tools/list', 'REQUIRED_TOOLS_MISSING')
     result = rpc('tools/call', {'name': 'get_display', 'arguments': {}})
     if result.get('isError') is not False:
-        raise ValueError('MCP display probe failed.')
+        raise ProbeFailure('tools/call', 'DISPLAY_PROBE_FAILED')
     marker = json.loads(result['content'][0]['text'])
     if not {'id', 'revision', 'display_revision'} <= marker.keys():
-        raise ValueError('Invalid MCP display marker.')
+        raise ProbeFailure('tools/call', 'DISPLAY_MARKER_INVALID')
     return len(names)
 
 
@@ -141,10 +237,10 @@ def remote_config(state, interface, token=None):
         return {'key': key, 'port': port}
     if interface != 'mcp' or not isinstance(token, str) or not re.fullmatch(TOKEN, token):
         raise ValueError('Invalid MCP configuration.')
-    import yaml
     config = state / 'config.yaml'
     if not config.is_file() or config.is_symlink():
         raise ValueError('Expected existing Hermes config.yaml.')
+    import yaml
     data = yaml.safe_load(config.read_text())
     if not isinstance(data, dict):
         raise ValueError('Hermes config.yaml must contain a mapping.')
@@ -171,7 +267,12 @@ def docker(*args, payload=None):
         raise ValueError(f'Docker {args[0]} exceeded the connection deadline.') from None
     if result.returncode:
         # Inspect/configuration output and CLI errors may contain credentials.
-        raise ValueError(f'Docker {args[0]} failed. Check the selected container, networks and configuration.')
+        if '--configure-in-container' in args:
+            detail = reported_failure(result.stderr)
+            if detail:
+                raise ValueError(f'Hermes connector failed: {detail}.')
+            raise ValueError(f'Hermes configuration helper could not complete (Docker exec exit {result.returncode}).')
+        raise ValueError(f'Docker {args[0]} failed (exit {result.returncode}). Check the selected container, networks and configuration.')
     return result.stdout.strip()
 
 
@@ -238,8 +339,8 @@ def connect(root, interface, container=None, state='/opt/data', reply_mode=None)
         # Do not print its output: it may contain headers or configuration details.
         try:
             output = docker(*runtime, 'hermes', 'mcp', 'test', MCP_SERVER)
-        except ValueError:
-            raise ValueError('Hermes MCP client probe failed; configuration saved. Rerun after resolving the client error.') from None
+        except ValueError as exc:
+            raise ValueError(f'Hermes MCP client probe failed; configuration saved. {exc}') from None
         plain = re.sub(r'\x1b\[[0-?]*[ -/]*[@-~]', '', output)
         discovered = {line.split()[0] for line in plain.splitlines() if line.strip()}
         if not REQUIRED_TOOLS <= discovered:
@@ -287,7 +388,12 @@ print('PASS')
 
 def main():
     if len(sys.argv) == 4 and sys.argv[1] == '--configure-in-container':
-        print(json.dumps(remote_config(Path(sys.argv[3]), sys.argv[2], **json.load(sys.stdin))))
+        try:
+            result = remote_config(Path(sys.argv[3]), sys.argv[2], **json.load(sys.stdin))
+        except Exception as exc:
+            print(FAILURE_PREFIX + remote_failure(exc), file=sys.stderr)
+            sys.exit(1)
+        print(json.dumps(result))
         return
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('interface', choices=('mcp', 'chat', 'chat-check'))

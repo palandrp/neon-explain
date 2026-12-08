@@ -12,9 +12,9 @@ function exChatContext(message){
   }
   return result;
 }
-function exChatMessage(role,content){
+function exChatMessage(role,content,kind){
   const el=document.createElement('div'), label=document.createElement('strong'), body=document.createElement('div');
-  el.className='ex-chat-message';label.textContent=role==='user'?'You':'Agent';body.textContent=content;
+  el.className='ex-chat-message';label.textContent=role==='user'?'You':kind==='status'?'Explain':'Agent';body.textContent=content;
   el.append(label,body);const log=exChatPanel.querySelector('.ex-chat-log');log.append(el);
   while(log.children.length>42)log.firstElementChild.remove();log.scrollTop=log.scrollHeight;
 }
@@ -72,7 +72,9 @@ async function exChatSend(event){
     input.value='';exChatMessage('user',message);
     const response=await api('/api/explain/chat',{messages});
     exChatHistory=[...messages,{role:'assistant',content:response.reply}].slice(-20);
-    exChatMessage('assistant',response.reply);exChatStatus('Reply available in chat history.','Reply ready');
+    exChatMessage('assistant',response.reply,response.reply_kind);
+    if(response.reply_kind==='status')exChatStatus(response.reply,'Request returned');
+    else exChatStatus('Reply available in chat history.','Reply ready');
   }catch(error){exChatStatus(error.message+' No automatic retry.','Error');input.value=message;}
   finally{exChatBusy=false;exChatSync();if(page==='dashboard'&&exChatOpen&&!exChatHistoryOpen&&(document.activeElement===document.body||exChatPanel.contains(document.activeElement)))input.focus();pollExplain()}
 }

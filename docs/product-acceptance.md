@@ -10,7 +10,7 @@ make core-test
 docker run --rm -i --pull=never --network none --read-only \
   --tmpfs /tmp:rw,nosuid,nodev,mode=1777,size=64m \
   --cap-drop ALL --security-opt no-new-privileges:true \
-  --entrypoint python neon-explain:0.1.27 - --disposable \
+  --entrypoint python "neon-explain:$(python3 -c 'from neon_explain import __version__; print(__version__)')" - --disposable \
   < tests/product_acceptance.py
 ```
 

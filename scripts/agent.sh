@@ -7,6 +7,7 @@ usage() {
   for adapter in scripts/agent_adapters/*.py; do
     [[ -f "$adapter" ]] && printf '  %s-connect\n' "$(basename "$adapter" .py)" >&2
   done
+  echo 'Hermes: hermes-connect {mcp|chat|chat-check} [container-name] [--state PATH] [--reply-mode dialogue|commands]' >&2
   echo 'MCP service lifecycle: scripts/mcp.sh {up|off|status|logs}' >&2
 }
 case "${1:-}" in

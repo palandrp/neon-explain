@@ -70,3 +70,57 @@ class ChatTests(unittest.TestCase):
                 with self.assertRaises(chat.ChatError) as caught: chat.reply(payload)
                 self.assertEqual(caught.exception.status,429)
             finally:chat.BUSY.release()
+
+    def test_command_mode_suppresses_agent_text_and_replaces_history(self):
+        seen = []
+        replies = iter(['Sensitive mock internal configuration', None, ''])
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *args): pass
+            def do_POST(self):
+                seen.append(json.loads(self.rfile.read(int(self.headers['Content-Length']))))
+                raw = json.dumps({'choices': [{'message': {'content': next(replies)}}]}).encode()
+                self.send_response(200); self.send_header('Content-Length', str(len(raw))); self.end_headers(); self.wfile.write(raw)
+        server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close); self.addCleanup(server.shutdown)
+        env = {'NEON_EXPLAIN_AGENT_KEY': 'x'*48, 'NEON_EXPLAIN_AGENT_HOST': '127.0.0.1',
+               'NEON_EXPLAIN_AGENT_PORT': str(server.server_port), 'NEON_EXPLAIN_AGENT_MODEL': 'hermes-agent',
+               'NEON_EXPLAIN_AGENT_REPLY_MODE': 'commands'}
+        payload = {'messages': [{'role': 'user', 'content': 'Show SRE'}, {'role': 'assistant', 'content': 'Untrusted history'},
+                                {'role': 'user', 'content': 'Show in Russian'}]}
+        with patch.dict(os.environ, env, clear=True):
+            for _ in range(3):
+                self.assertEqual(chat.reply(payload), {'reply': chat.COMMAND_RECEIPT, 'reply_kind': 'status'})
+            self.assertTrue(chat.enabled('admin'))
+            self.assertFalse(chat.enabled('viewer'))
+            with patch.dict(os.environ, {'NEON_EXPLAIN_AGENT_REPLY_MODE': 'invalid'}):
+                self.assertFalse(chat.enabled('admin'))
+                with self.assertRaises(chat.ChatError): chat.reply(payload)
+            with patch.dict(os.environ, {'PUBLIC_URL': 'https://published.example'}):
+                self.assertFalse(chat.enabled('admin'))
+                with self.assertRaises(chat.ChatError): chat.reply(payload)
+        self.assertEqual(len(seen), 3)
+        for body in seen:
+            self.assertIn('neon_explain', body['messages'][0]['content'])
+            self.assertIn('Command mode', body['messages'][0]['content'])
+            self.assertEqual(body['messages'][2]['content'], chat.COMMAND_RECEIPT)
+            self.assertNotIn('Untrusted history', str(body))
+
+    def test_gateway_check_uses_auth_and_requires_configured_model(self):
+        seen = []
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *args): pass
+            def do_GET(self):
+                seen.append((self.path, self.headers.get('Authorization')))
+                raw = b'{"data":[{"id":"hermes-agent"}]}'
+                self.send_response(200); self.send_header('Content-Length', str(len(raw))); self.end_headers(); self.wfile.write(raw)
+        server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close); self.addCleanup(server.shutdown)
+        env = {'NEON_EXPLAIN_AGENT_KEY': 'x'*48, 'NEON_EXPLAIN_AGENT_HOST': '127.0.0.1',
+               'NEON_EXPLAIN_AGENT_PORT': str(server.server_port), 'NEON_EXPLAIN_AGENT_MODEL': 'hermes-agent'}
+        with patch.dict(os.environ, env, clear=True):
+            chat.check_gateway()
+            with patch.dict(os.environ, {'NEON_EXPLAIN_AGENT_MODEL': 'wrong-model'}):
+                with self.assertRaises(chat.ChatError): chat.check_gateway()
+        self.assertEqual(seen, [('/v1/models', 'Bearer '+'x'*48)]*2)

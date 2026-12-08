@@ -47,106 +47,93 @@ Authenticated users can read the catalog. Writes require MCP credentials or host
 
 ## Agent integration
 
-MCP and chat are independent interfaces. MCP clients can control the display without a chat gateway.
+MCP lets an external agent control the catalog and shared display. Chat Gateway
+lets Explain send user messages to that agent. Configure MCP first; the gateway
+is optional. The two interfaces use separate credentials and Docker networks.
 
-### MCP
+### Connect Hermes to MCP
 
-Start MCP independently if it is not running, then attach the client if needed:
+Start [Hermes Agent Platform](https://github.com/palandrp/hermes-agent-platform)
+using its own lifecycle commands. From the Explain checkout:
 
 ```sh
 ./scripts/mcp.sh up
-./scripts/mcp-smoke.sh
-docker network connect neon-explain-agent <agent-container>
+./scripts/agent.sh hermes-connect mcp
 ```
 
-| Setting | Value |
-| --- | --- |
-| Server name | `neon_explain` |
-| URL | `http://neon-explain-mcp:8090/mcp` |
-| Transport | Stateless Streamable HTTP, JSON responses |
-| Authorization | `Bearer <NEON_EXPLAIN_MCP_TOKEN>` from `private/mcp.env` |
-
-MCP uses the application image and SQLite volume on an internal Docker network, with no published port. GET and HEAD return 405; disable incompatible client probes. SSE, sessions and remote OAuth are unsupported. See the [MCP specification](https://modelcontextprotocol.io/specification).
-
-| Tool | Contract |
-| --- | --- |
-| `get_schema` | DSL schema and semantic constraints |
-| `get_visual_capabilities` | Supported primitives and asset placements |
-| `search_assets` | Ranked asset metadata; `query`, `category`, `limit`, `offset` |
-| `get_asset` | Metadata and provenance for an asset ID |
-| `search_explanations` | Ranked full-text search; `limit`, `offset`, `include_archived` |
-| `get_explanation` | Full JSON, source ID and digest, available localizations with stale flags; optional `revision` |
-| `validate_explanation` | Validate without writing |
-| `save_explanation` | Create or replace; `expected_revision` required (`null` for a new ID) |
-| `replace_tile` | Replace an existing tile by ID; current revision required |
-| `list_revisions` | Revision metadata, newest first; paginated |
-| `archive_explanation` | Archive and clear selection if active; current revision required |
-| `restore_revision` | Copy historical content to a new revision; unarchive if needed |
-| `get_display` | Active ID, document revision and display revision |
-| `show_explanation` | Select a non-archived document; current revision required |
-| `clear_display` | Clear selection; retain catalog data |
-
-Search with short topic keywords and retrieve candidate documents before selecting. Search results include `source_id` to group translations. Author sources in English; use the requested language, otherwise the language of the user message. Reuse a current saved localization before translating. If none fits, retrieve the schema, validate a draft, save it and select its returned revision. Edit the `tiles` array to change layout. On a revision conflict, reread before retrying.
-
-### Chat gateway
-
-The gateway must implement non-streaming `POST /v1/chat/completions` with bearer authentication, `model`, system/user/assistant messages and `choices[0].message.content`. It must execute agent tool calls; a model-only endpoint cannot control the display.
-
-Set in `private/settings.env`:
-
-```dotenv
-NEON_EXPLAIN_AGENT_HOST=neon-explain-agent-gateway
-NEON_EXPLAIN_AGENT_PORT=8642
-NEON_EXPLAIN_AGENT_MODEL=<gateway-model-or-agent-id>
-NEON_EXPLAIN_AGENT_KEY=<private-random-key>
-```
-
-Host and port default to the values shown. Model and key are required. Use a DNS name or IPv4 address, port 1–65535, a 32–256 character secret from `A-Za-z0-9._~-`, and a 1–200 character model ID (`A-Za-z0-9._:/@+-`, starting with an alphanumeric character). Invalid configuration disables chat. The path is fixed; HTTPS and streaming are unsupported.
-
-For a container already connected to `neon-explain-agent`, attach the chat network:
+The adapter discovers the running Hermes Compose service by name. To select a
+particular instance, pass its exact container name (not its ID):
 
 ```sh
-docker network connect --alias neon-explain-agent-gateway neon-explain-chat <agent-container>
+./scripts/agent.sh hermes-connect mcp hermes-agent-platform-hermes-1
 ```
 
-For persistent attachment, merge these entries into the external Compose project and adapt the service name and alias:
+The adapter attaches the MCP network if needed, merges the server configuration
+and token into the mounted Hermes state directory, probes the MCP endpoint and
+runs `hermes mcp test neon_explain` inside the configured client. Both probes
+must pass. This does not invoke the model or change the catalog. Open a new
+Hermes session after connecting. The gateway is not configured by this command.
 
-```yaml
-services:
-  agent:
-    networks:
-      default: {}
-      explain-agent: {}
-      explain-chat:
-        aliases: [neon-explain-agent-gateway]
-networks:
-  explain-agent:
-    external: true
-    name: neon-explain-agent
-  explain-chat:
-    external: true
-    name: neon-explain-chat
-```
+### Connect Agent Chat (optional)
 
-Enable the gateway and configure its matching port, key and MCP server. Apply Explain settings with `./scripts/update.sh`. No gateway port needs to be published.
-
-The bridge accepts one concurrent request, with a 180-second socket timeout and up to ten complete turns plus the new message (40,000 UTF-8 bytes total; 12,000 per message). A failed request may already have changed the catalog; inspect the display before retrying.
-
-### Hermes Agent
-
-For a running Hermes Agent Platform container with MCP enabled in Explain:
+From the Explain checkout:
 
 ```sh
-./scripts/agent.sh hermes-connect
-# Explicit container and state mount:
-./scripts/agent.sh hermes-connect <container> /opt/data
+./scripts/agent.sh hermes-connect chat
 ```
 
-The adapter discovers Compose project `hermes-agent-platform`, service `hermes`, or uses the specified container. It attaches both networks, verifies MCP discovery, merges the MCP entry into `config.yaml`, and sets gateway credentials in the mounted `.env` and Explain's `private/settings.env`. Existing valid gateway key and port are retained. Other YAML values are preserved, but formatting and comments may change. Credentials are not printed.
+This configures the gateway and its private network without changing MCP
+configuration. Start the gateway in a separate terminal if it is not running;
+if already running with changed settings, reload it through Hermes' lifecycle
+controls. For the default Hermes Agent Platform container:
 
-The adapter does not control either deployment. Reload the agent configuration and apply gateway settings through its own controls (`hermes gateway run` to start a stopped gateway). Run `./scripts/update.sh` in Explain. Retain network attachments in the external Compose file for container recreation. If configuration fails partway through, resolve the error and rerun the adapter.
+```sh
+docker exec -it --user hermes -e HOME=/opt/data -e HERMES_HOME=/opt/data \
+  hermes-agent-platform-hermes-1 hermes gateway run
+```
 
-For manual setup, merge [`docs/hermes.example.yaml`](docs/hermes.example.yaml), set `NEON_EXPLAIN_MCP_TOKEN` and configure `API_SERVER_ENABLED=true`, `API_SERVER_HOST=0.0.0.0`, `API_SERVER_PORT` and `API_SERVER_KEY`. Use model `hermes-agent` in Explain. See [MCP configuration](https://hermes-agent.nousresearch.com/docs/reference/mcp-config-reference) and [API server](https://hermes-agent.nousresearch.com/docs/user-guide/features/api-server).
+Keep that process running. In the Explain terminal:
+
+```sh
+./scripts/update.sh --agent
+./scripts/agent.sh hermes-connect chat-check
+```
+
+The check verifies the applied app configuration and authenticated gateway
+model discovery from the running app. It does not invoke the model. Sign in as
+a local administrator and use Agent chat to request an existing explanation.
+The selected sheet should change; chat should only report the result briefly.
+
+The default `dialogue` mode supports short replies and clarifications. To use
+the command-only presentation interface instead:
+
+```sh
+./scripts/agent.sh hermes-connect chat --reply-mode commands
+./scripts/update.sh --agent
+./scripts/agent.sh hermes-connect chat-check
+```
+
+In `commands` mode Explain suppresses all model-generated reply text and
+returns a fixed application receipt. The receipt does not prove that a tool
+ran or succeeded. The display is the output channel; ambiguous requests
+should not change it. To restore dialogue, use `--reply-mode dialogue`.
+
+Both connection commands are repeatable and do not restart containers or start
+agent processes. They preserve other MCP server entries and environment keys;
+YAML formatting may change. If containers are recreated, rerun the relevant
+adapter unless the networks are already retained by their Compose deployment.
+The default Hermes state mount is `/opt/data`; use `--state` for a different
+mounted state directory. Connection failures return a nonzero exit status;
+configuration may already be saved, so rerun after resolving the error.
+
+The adapter requires full MCP mode for a display-controlling agent. The MCP
+protocol and tool contracts are discoverable through `initialize`, `tools/list`,
+`get_schema` and `get_visual_capabilities`. The gateway receives a scoped system
+prompt on every Explain request. Neither the prompt nor command mode restricts
+the external agent's other tools or prevents disclosure through document content.
+Use a dedicated restricted agent for production, and keep both network ports
+private. Chat remains unavailable in published OAuth mode. See
+[Security model](docs/security.md) and [Agent acceptance](docs/agent-acceptance.md).
 
 ## Offline authoring
 
@@ -292,7 +279,9 @@ Verify both outputs; retain the old image and volume or an independently restora
 | `./scripts/start.sh [--agent]` | Initialize and start; restart MCP if enabled or previously running |
 | `./scripts/update.sh [--agent]` | Apply local sources to an initialized deployment using the same build and health checks |
 | `./scripts/mcp.sh {up,off,status,logs}` | Manage MCP without recreating the app; `up` requires a healthy matching app image |
-| `./scripts/agent.sh hermes-connect [container] [state-dir]` | Configure and connect an existing external agent |
+| `./scripts/agent.sh hermes-connect mcp [name]` | Configure and test the Hermes MCP client |
+| `./scripts/agent.sh hermes-connect chat [name]` | Configure the optional gateway |
+| `./scripts/agent.sh hermes-connect chat-check` | Check the running gateway from Explain |
 | `./scripts/mcp-smoke.sh` | Read-only MCP wire check |
 | `./scripts/backup.sh` | Online SQLite backup to `private/backups/` |
 | `./scripts/restore.sh BACKUP` | Confirm and restore a compatible database; stop publication and MCP |

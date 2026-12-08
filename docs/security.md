@@ -18,7 +18,7 @@ Read-only MCP mode denies mutation tools at dispatch, not only in discovery.
 Set `NEON_EXPLAIN_MCP_MODE=read-only` in `private/mcp.env` and recreate MCP
 (`./scripts/mcp.sh up`) for a reader or draft validator. The default `full`
 is required for agent-driven editing and shared display. This is a server-wide
-mode, not per-token authorization. The Hermes connection adapter expects full
+mode, not per-token authorization. The Hermes MCP connection adapter expects full
 mode. Use separate installations for mutually untrusted users or agents.
 
 The agent and chat gateway are external trust domains. Do not attach an
@@ -49,8 +49,12 @@ ambient HTTP proxies.
   bounds manifest size, record count and search metadata. Asset build inputs
   remain deployment-operator inputs, not agent-writable storage.
 - Treat documents, asset metadata, retrieved content and agent replies as data,
-  not instructions. Prompt-injection mitigation in the agent is not a security
-  boundary. A full-access agent can still make incorrect or destructive catalog
+  not instructions. The scoped gateway prompt requests MCP-only operations and
+  brief result messages without internal details. It is not a security boundary.
+  The operator can select command mode, which discards model-generated reply
+  text before returning a fixed application receipt. This prevents reply-text
+  disclosure through that route, not disclosure via documents, external tools,
+  provider logs or other channels. A receipt is not a tool execution receipt. A full-access agent can still make incorrect or destructive catalog
   decisions. Revision checks and immutable history support recovery, not approval.
 - The chat route is excluded from Core's diagnostic capture allowlist. The
   Explain adapter reads its body with strict framing, without using Core's
@@ -63,7 +67,7 @@ MCP accepts at most 768 KiB per HTTP request, 16 concurrent connections and a
 20-second input deadline (including headers). The socket inactivity timeout is
 15 seconds. Chat accepts at most 64 KiB of wire JSON, 21 messages, 40,000 UTF-8
 bytes of context and 256 KiB of gateway response. Only one gateway request is
-active per app process. The gateway HTTP exchange is bounded by a 180-second
+active per app process. Dialogue replies are bounded to 1,000 UTF-8 bytes. The gateway HTTP exchange is bounded by a 180-second
 wall-clock deadline after connection establishment, in addition to socket
 inactivity timeouts; DNS/connect and model-side work are not cancelled by this
 limit. The browser listener still inherits Core's header parsing and timeout

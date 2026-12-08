@@ -1,4 +1,5 @@
 import os
+import sqlite3
 from pathlib import Path
 import tempfile
 import unittest
@@ -14,6 +15,24 @@ class DevEnvironmentTests(unittest.TestCase):
             with self.subTest(version=version), self.assertRaises(dev_env.PreflightError):
                 dev_env.check_python(version)
         dev_env.check_python((3, 13))
+
+    def test_sqlite_connection_closed(self):
+        connection = sqlite3.connect(':memory:')
+        self.addCleanup(connection.close)
+        with patch.object(dev_env.sqlite3, 'connect', return_value=connection):
+            dev_env.check_python((3, 13))
+        with self.assertRaises(sqlite3.ProgrammingError):
+            connection.execute('SELECT 1')
+
+    def test_sqlite_connection_closed_on_failure(self):
+        connection = sqlite3.connect(':memory:')
+        self.addCleanup(connection.close)
+        connection.set_authorizer(lambda *args: sqlite3.SQLITE_DENY)
+        with patch.object(dev_env.sqlite3, 'connect', return_value=connection):
+            with self.assertRaises(dev_env.PreflightError):
+                dev_env.check_python((3, 13))
+        with self.assertRaises(sqlite3.ProgrammingError):
+            connection.execute('SELECT 1')
 
     def test_browser_precedence(self):
         with tempfile.TemporaryDirectory() as tmp:

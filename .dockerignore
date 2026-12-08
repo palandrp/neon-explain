@@ -17,3 +17,4 @@ visual/contracts
 visual/.venv
 visual/scripts
 visual/playground.html
+.venv

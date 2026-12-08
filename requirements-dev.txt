@@ -1,0 +1,2 @@
+# Browser acceptance and runtime polling; the Python unit suite is stdlib-only.
+playwright==1.65.3

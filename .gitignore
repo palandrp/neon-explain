@@ -8,3 +8,4 @@ __pycache__/
 /.core-fetch.*/
 /visual/
 /.visual-fetch.*/
+/.venv/

@@ -1,5 +1,6 @@
 """Check host development prerequisites without changing the deployment."""
 import argparse
+from contextlib import closing
 import os
 from pathlib import Path
 import shutil
@@ -18,7 +19,7 @@ def check_python(version=None):
     if tuple(version) != (3, 13):
         raise PreflightError('Python 3.13 required; run make dev-setup or set PYTHON.')
     try:
-        with sqlite3.connect(':memory:') as connection:
+        with closing(sqlite3.connect(':memory:')) as connection:
             connection.execute("CREATE VIRTUAL TABLE probe USING fts5(body, tokenize='trigram')")
             connection.execute("INSERT INTO probe VALUES ('reliability')")
             if connection.execute("SELECT count(*) FROM probe WHERE probe MATCH 'liab'").fetchone()[0] != 1:

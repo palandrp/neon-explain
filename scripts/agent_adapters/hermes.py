@@ -1,5 +1,6 @@
 """Configure network and API access for a running Hermes container."""
 import argparse
+from io import StringIO
 import json
 import os
 from pathlib import Path
@@ -105,6 +106,7 @@ FAILURE_REASONS = {
 FAILURE_CODES = frozenset(FAILURE_REASONS.values()) | {
     'DNS_FAILURE', 'CONNECTION_REFUSED', 'NETWORK_FAILURE', 'TIMEOUT',
     'PERMISSION_DENIED', 'FILE_NOT_FOUND', 'IO_FAILURE', 'DEPENDENCY_MISSING',
+    'HERMES_YAML_MISSING',
     'INVALID_JSON', 'INVALID_YAML', 'INVALID_RESPONSE_SHAPE', 'ENV_OVERRIDE',
     'ENV_DUPLICATE', 'ENV_INVALID', 'SYMLINK_REFUSED', 'UNEXPECTED_FAILURE',
 }
@@ -138,7 +140,7 @@ def failure_code(exc):
         return 'DEPENDENCY_MISSING'
     if isinstance(exc, json.JSONDecodeError):
         return 'INVALID_JSON'
-    if type(exc).__module__.split('.')[0] == 'yaml':
+    if type(exc).__module__.split('.')[0] in {'yaml', 'ruamel'}:
         return 'INVALID_YAML'
     if isinstance(exc, (KeyError, TypeError, IndexError, AttributeError)):
         return 'INVALID_RESPONSE_SHAPE'
@@ -240,8 +242,13 @@ def remote_config(state, interface, token=None):
     config = state / 'config.yaml'
     if not config.is_file() or config.is_symlink():
         raise ValueError('Expected existing Hermes config.yaml.')
-    import yaml
-    data = yaml.safe_load(config.read_text())
+    # Use the agent's native YAML policy, not the removed PyYAML dependency.
+    try:
+        from hermes_yaml import roundtrip_yaml
+    except ImportError:
+        raise ProbeFailure('configuration', 'HERMES_YAML_MISSING') from None
+    editor = roundtrip_yaml()
+    data = editor.load(config.read_text())
     if not isinstance(data, dict):
         raise ValueError('Hermes config.yaml must contain a mapping.')
     servers = data.setdefault('mcp_servers', {})
@@ -255,7 +262,9 @@ def remote_config(state, interface, token=None):
     count = probe_mcp(token)
     if servers.get(MCP_SERVER) != entry:
         servers[MCP_SERVER] = entry
-        private_write(config, yaml.safe_dump(data, sort_keys=False, allow_unicode=True))
+        output = StringIO()
+        editor.dump(data, output)
+        private_write(config, output.getvalue())
     private_write(envfile, new_env)
     return {'tools': count}
 
@@ -327,7 +336,7 @@ def connect(root, interface, container=None, state='/opt/data', reply_mode=None)
     env = dict(item.split('=', 1) for item in info['Config'].get('Env', []) if '=' in item)
     uid, gid = env.get('HERMES_UID', ''), env.get('HERMES_GID', '')
     user = ['--user', f'{uid}:{gid}'] if uid.isdecimal() and gid.isdecimal() else ['--user', 'hermes']
-    runtime = ['exec', '-i', *user, '-e', f'HOME={state}', '-e', f'HERMES_HOME={state}', host]
+    runtime = ['exec', '-i', *user, '-w', '/opt/hermes', '-e', f'HOME={state}', '-e', f'HERMES_HOME={state}', host]
     source = Path(__file__).read_text()
     result = json.loads(docker(*runtime, '/opt/hermes/.venv/bin/python', '-c', source,
                                '--configure-in-container', interface, state, payload=json.dumps(payload)))

@@ -57,10 +57,10 @@ class DiagnosticTests(unittest.TestCase):
         self.assertEqual(hermes.failure_code(PermissionError(SECRET)), 'PERMISSION_DENIED')
         self.assertEqual(hermes.failure_code(ValueError(SECRET)), 'UNEXPECTED_FAILURE')
         try:
-            import yaml
+            from ruamel.yaml.error import YAMLError
         except ImportError:
-            self.skipTest('PyYAML is required inside Hermes, not on the Explain host')
-        self.assertEqual(hermes.failure_code(yaml.YAMLError(SECRET)), 'INVALID_YAML')
+            self.skipTest('ruamel.yaml is provided by Hermes, not required on the Explain host')
+        self.assertEqual(hermes.failure_code(YAMLError(SECRET)), 'INVALID_YAML')
 
 
 if __name__ == '__main__':

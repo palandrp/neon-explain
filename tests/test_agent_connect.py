@@ -4,7 +4,9 @@ import io
 import json
 import os
 from pathlib import Path
+import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from contextlib import redirect_stdout
 from unittest.mock import patch, MagicMock
@@ -53,6 +55,7 @@ class AgentConnectTests(unittest.TestCase):
             self.assertIn(NAME, args)
             self.assertIn('1000:1000', args)
             self.assertIn('HERMES_HOME=/opt/data', args)
+            self.assertEqual(args[args.index('-w') + 1], '/opt/hermes')
             if args[-4:] == ('hermes', 'mcp', 'test', hermes.MCP_SERVER):
                 self.assertIsNone(payload)
                 return self.native_tools
@@ -115,14 +118,23 @@ class AgentConnectTests(unittest.TestCase):
 
     def test_remote_merge_preserves_other_servers_and_credentials(self):
         try:
-            import yaml
+            from ruamel.yaml import YAML
         except ImportError:
-            self.skipTest('PyYAML available inside Hermes, not required on Explain host')
+            self.skipTest('ruamel.yaml is provided by Hermes, not required on Explain host')
+
+        def roundtrip_yaml():
+            editor = YAML(typ='rt')
+            editor.preserve_quotes = True
+            return editor
+
+        native = SimpleNamespace(roundtrip_yaml=roundtrip_yaml)
         config = self.root / 'config.yaml'
         env = self.root / '.env'
-        config.write_text('model: example\nmcp_servers:\n  existing:\n    command: sample\n')
+        config.write_text('# operator comment\nmodel: "example"\nmcp_servers:\n  existing:\n    command: sample\n')
         env.write_text('OPENAI_API_KEY=untouched\nAPI_SERVER_KEY='+'k'*48+'\nAPI_SERVER_PORT=8650\n')
-        with patch.object(hermes, 'probe_mcp', return_value=15), patch.dict(os.environ, {}, clear=True):
+        with (patch.object(hermes, 'probe_mcp', return_value=15),
+              patch.dict(os.environ, {}, clear=True),
+              patch.dict(sys.modules, {'hermes_yaml': native, 'yaml': None})):
             self.assertEqual(hermes.remote_config(self.root, 'mcp', 'a'*48), {'tools': 15})
             first = config.read_bytes(), env.read_bytes()
             hermes.remote_config(self.root, 'mcp', 'a'*48)
@@ -131,12 +143,27 @@ class AgentConnectTests(unittest.TestCase):
             result = hermes.remote_config(self.root, 'chat')
             self.assertEqual(result, {'key': 'k'*48, 'port': '8650'})
             self.assertEqual(first[0], config.read_bytes())
-        data = yaml.safe_load(config.read_text())
+        self.assertIn('# operator comment', config.read_text())
+        self.assertIn('model: "example"', config.read_text())
+        data = roundtrip_yaml().load(config.read_text())
         self.assertEqual(data['model'], 'example')
         self.assertEqual(data['mcp_servers']['existing'], {'command': 'sample'})
         self.assertEqual(data['mcp_servers']['neon_explain']['headers']['Authorization'], 'Bearer ${NEON_EXPLAIN_MCP_TOKEN}')
         self.assertIn('OPENAI_API_KEY=untouched', env.read_text())
         self.assertEqual(hermes.literal(env.read_text(), 'NEON_EXPLAIN_MCP_TOKEN'), 'a'*48)
+
+    def test_missing_native_yaml_is_reported_without_writing(self):
+        config = self.root / 'config.yaml'
+        config.write_text('model: example\n')
+        with patch.dict(sys.modules, {'hermes_yaml': None}), patch.object(hermes, 'probe_mcp') as probe:
+            with self.assertRaises(hermes.ProbeFailure) as caught:
+                hermes.remote_config(self.root, 'mcp', 'a'*48)
+        self.assertEqual(hermes.remote_failure(caught.exception), 'configuration:HERMES_YAML_MISSING')
+        self.assertEqual(hermes.reported_failure('NEON_CONNECT_FAILURE=configuration:HERMES_YAML_MISSING'),
+                         'configuration: HERMES_YAML_MISSING')
+        self.assertEqual(config.read_text(), 'model: example\n')
+        self.assertFalse((self.root / '.env').exists())
+        probe.assert_not_called()
 
     def test_wire_probe_handshake_and_read_only_call(self):
         def rpc_result(result):

@@ -1,9 +1,13 @@
+from neon_visual import version_info
 from . import __version__
 from .catalog_schema import DOMAIN_SCHEMA, TABLES
 
 SLUG = 'neon-explain'
 TITLE = 'NEON // Explain'
 VERSION = __version__
+_visual = version_info()
+COMPONENT_VERSIONS = ({'name': 'Visual', 'version': _visual['visual_version'],
+                       'api': _visual['visual_api'], 'schema_version': _visual['visual_schema_version']},)
 DESCRIPTION = 'Local-first declarative visual explanations and agent-controlled presentation.'
 COOKIE_PREFIX = 'neon_explain'
 DB_FILENAME = 'neon-explain.sqlite3'

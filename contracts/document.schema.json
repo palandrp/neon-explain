@@ -1162,6 +1162,412 @@
           {
             "additionalProperties": false,
             "properties": {
+              "caption": {
+                "maxLength": 300,
+                "minLength": 0,
+                "type": "string"
+              },
+              "icon": {
+                "maxLength": 96,
+                "minLength": 1,
+                "pattern": "^[a-z][a-z0-9-]{0,23}:[a-z0-9]+(?:-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              "id": {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              "messages": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "channel": {
+                      "enum": [
+                        "front-channel",
+                        "direct"
+                      ],
+                      "type": "string"
+                    },
+                    "detail": {
+                      "maxLength": 360,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "from": {
+                      "maxLength": 64,
+                      "minLength": 1,
+                      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                      "type": "string"
+                    },
+                    "id": {
+                      "maxLength": 64,
+                      "minLength": 1,
+                      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": [
+                        "message",
+                        "action"
+                      ],
+                      "type": "string"
+                    },
+                    "label": {
+                      "maxLength": 100,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "outcome": {
+                      "enum": [
+                        "delivered",
+                        "lost"
+                      ],
+                      "type": "string"
+                    },
+                    "to": {
+                      "maxLength": 64,
+                      "minLength": 1,
+                      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                      "type": "string"
+                    },
+                    "tone": {
+                      "enum": [
+                        "cyan",
+                        "pink",
+                        "blue",
+                        "amber",
+                        "neutral",
+                        "green",
+                        "red"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "from",
+                    "label",
+                    "tone"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 24,
+                "minItems": 1,
+                "type": "array"
+              },
+              "numbering": {
+                "enum": [
+                  "steps",
+                  "none"
+                ],
+                "type": "string"
+              },
+              "participants": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "detail": {
+                      "maxLength": 120,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "icon": {
+                      "maxLength": 96,
+                      "minLength": 1,
+                      "pattern": "^[a-z][a-z0-9-]{0,23}:[a-z0-9]+(?:-[a-z0-9]+)*$",
+                      "type": "string"
+                    },
+                    "id": {
+                      "maxLength": 64,
+                      "minLength": 1,
+                      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                      "type": "string"
+                    },
+                    "label": {
+                      "maxLength": 48,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "tone": {
+                      "enum": [
+                        "cyan",
+                        "pink",
+                        "blue",
+                        "amber",
+                        "neutral",
+                        "green",
+                        "red"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "label",
+                    "tone"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 6,
+                "minItems": 2,
+                "type": "array"
+              },
+              "span": {
+                "maximum": 12,
+                "minimum": 2,
+                "type": "integer"
+              },
+              "status": {
+                "additionalProperties": false,
+                "properties": {
+                  "detail": {
+                    "maxLength": 360,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "label": {
+                    "maxLength": 100,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "tone": {
+                    "enum": [
+                      "cyan",
+                      "pink",
+                      "blue",
+                      "amber",
+                      "neutral",
+                      "green",
+                      "red"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "label",
+                  "tone"
+                ],
+                "type": "object"
+              },
+              "title": {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              "tone": {
+                "enum": [
+                  "cyan",
+                  "pink",
+                  "blue",
+                  "amber",
+                  "neutral",
+                  "green",
+                  "red"
+                ],
+                "type": "string"
+              },
+              "type": {
+                "const": "sequence"
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "span",
+              "tone",
+              "type",
+              "participants",
+              "messages",
+              "caption"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "caption": {
+                "maxLength": 300,
+                "minLength": 0,
+                "type": "string"
+              },
+              "icon": {
+                "maxLength": 96,
+                "minLength": 1,
+                "pattern": "^[a-z][a-z0-9-]{0,23}:[a-z0-9]+(?:-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              "id": {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              "row_bits": {
+                "maximum": 64,
+                "minimum": 8,
+                "type": "integer"
+              },
+              "rows": {
+                "items": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "bits": {
+                        "maximum": 64,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "detail": {
+                        "maxLength": 240,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "id": {
+                        "maxLength": 64,
+                        "minLength": 1,
+                        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                        "type": "string"
+                      },
+                      "label": {
+                        "maxLength": 80,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "short_label": {
+                        "maxLength": 16,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "tone": {
+                        "enum": [
+                          "cyan",
+                          "pink",
+                          "blue",
+                          "amber",
+                          "neutral",
+                          "green",
+                          "red"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "bits",
+                      "label",
+                      "tone"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 16,
+                  "minItems": 1,
+                  "type": "array"
+                },
+                "maxItems": 16,
+                "minItems": 1,
+                "type": "array"
+              },
+              "span": {
+                "maximum": 12,
+                "minimum": 2,
+                "type": "integer"
+              },
+              "tail": {
+                "additionalProperties": false,
+                "properties": {
+                  "detail": {
+                    "maxLength": 240,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "id": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                    "type": "string"
+                  },
+                  "label": {
+                    "maxLength": 80,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "max_bytes": {
+                    "maximum": 4096,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "min_bytes": {
+                    "maximum": 4096,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "step_bytes": {
+                    "maximum": 4096,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "tone": {
+                    "enum": [
+                      "cyan",
+                      "pink",
+                      "blue",
+                      "amber",
+                      "neutral",
+                      "green",
+                      "red"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "label",
+                  "tone",
+                  "min_bytes",
+                  "max_bytes",
+                  "step_bytes"
+                ],
+                "type": "object"
+              },
+              "title": {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              "tone": {
+                "enum": [
+                  "cyan",
+                  "pink",
+                  "blue",
+                  "amber",
+                  "neutral",
+                  "green",
+                  "red"
+                ],
+                "type": "string"
+              },
+              "type": {
+                "const": "packet-header"
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "span",
+              "tone",
+              "type",
+              "row_bits",
+              "rows",
+              "caption"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
               "bin_edges": {
                 "items": {
                   "maximum": 1000000000000,

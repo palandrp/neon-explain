@@ -163,7 +163,8 @@ with sync_playwright() as p:
     assert pg.locator('.ex-tile').count()==14
     assert pg.locator('.ex-chat-panel').is_visible()
     assert not pg.locator('.ex-chat-history').is_visible()
-    assert pg.locator('.ex-chat-status').text_content()=='Working…'
+    assert pg.locator('.ex-chat-status').text_content()=='Working'
+    assert pg.locator('.ex-chat-panel').get_attribute('data-busy')=='true'
     pg.get_by_role('button',name='Chat history').click()
     assert pg.locator('.ex-chat-log').get_by_text('Rearrange the sheet').is_visible()
     pg.evaluate("window.finishChat({reply:'<img src=x onerror=alert(1)> Done'})")
@@ -185,7 +186,7 @@ with sync_playwright() as p:
     pg.evaluate("""doc=>{state.display={id:doc.id,revision:1,display_revision:4};state.explanation={document:doc,revision:1};pollExplain()}""",sre)
     pg.get_by_role('heading',name=sre['title'],exact=True).wait_for()
     assert pg.locator('.ex-tile').count()==16
-    assert pg.locator('.ex-chat-status').text_content()=='Working…'
+    assert pg.locator('.ex-chat-status').text_content()=='Working'
     assert pg.locator('.ex-type-cycle').count()==1
     assert pg.locator('.ex-type-metric').count()==1
     assert pg.locator('.ex-type-chart').count()==1

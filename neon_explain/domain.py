@@ -3,7 +3,7 @@ import socket
 from urllib.parse import urlsplit, parse_qs
 from neon_core import db
 from neon_core.errors import Error
-from . import chat
+from . import chat, chat_progress
 from .catalog_contract import CATALOG_LIMIT, NotFound
 from .catalog_service import LocalCatalogReader
 from .schema import ValidationError
@@ -32,9 +32,24 @@ def handle(handler,path,method):
         except BodyError as exc: raise Error(exc.status,str(exc)) from exc
         except TimeoutError as exc: raise Error(408,'Request deadline exceeded.') from exc
         finally: deadline.cancel()
-        try: result = chat.reply(payload)
+        request_id = None
+        if isinstance(payload, dict) and 'request_id' in payload:
+            request_id = payload.pop('request_id')
+            if not chat_progress.valid_id(request_id): raise Error(400, 'Invalid request ID.')
+        try: result = chat.reply(payload, owner=user['id'], request_id=request_id)
         except chat.ChatError as exc: raise Error(exc.status, str(exc)) from exc
         handler.send(200, result)
+        return True
+    if path == '/api/explain/chat-progress' and method == 'GET':
+        with db.transaction() as c:
+            user = handler.require(c)
+            if user['role'] != 'admin': raise Error(403, 'Administrator access required.')
+            if not chat.enabled(user['role']): raise Error(503, 'Local Agent chat is not configured.')
+        try: params = parse_qs(urlsplit(handler.path).query, keep_blank_values=True, max_num_fields=1)
+        except ValueError as exc: raise Error(400, 'Invalid request ID.') from exc
+        if set(params) != {'id'} or len(params['id']) != 1 or not chat_progress.valid_id(params['id'][0]):
+            raise Error(400, 'Invalid request ID.')
+        handler.send(200, {'phase': chat_progress.get(user['id'], params['id'][0])})
         return True
     if method!='GET' or path not in ('/api/explain/display','/api/explain/document','/api/explain/catalog','/api/explain/active'): return False
     with db.transaction() as c:

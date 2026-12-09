@@ -10,26 +10,33 @@ function fixture(){
   const input={value:'Show DevOps',disabled:false,focus(){}};
   const submit={}, clear={}, status={}, detail={}, log=[];
   const elements={'input':input,'[type=submit]':submit,'[data-ex-chat-clear]':clear,'.ex-chat-status':status,'.ex-chat-detail':detail};
-  const pending=[], timers=new Map();let seq=0;
-  const sandbox={TextEncoder,document:{addEventListener(){},querySelector(){return null}},
+  const pending=[], progress=[], intervals=new Map(), timers=new Map();let seq=0;
+  const sandbox={TextEncoder,crypto:{getRandomValues(a){a.fill(10);return a}},document:{addEventListener(){},querySelector(){return null}},
     state:{chat_enabled:true},session:{user:{role:'admin'}},page:'catalog',explainFollow:true,
     followDisplay:async()=>{},pollExplain(){},
-    api(url,body){return new Promise((resolve,reject)=>pending.push({url,body,resolve,reject}))},
+    api(url,body){return new Promise((resolve,reject)=>(url.includes('chat-progress')?progress:pending).push({url,body,resolve,reject}))},
+    setInterval(fn,ms){assert.equal(ms,1500);intervals.set(++seq,fn);return seq},clearInterval(id){intervals.delete(id)},
     setTimeout(fn,ms){assert.equal(ms,210000);timers.set(++seq,fn);return seq},clearTimeout(id){timers.delete(id)},
-    panel:{querySelector:s=>elements[s]},log};
+    panel:{dataset:{},querySelector:s=>elements[s]},log};
   vm.createContext(sandbox);
   vm.runInContext(source+`\nexChatPanel=panel;exChatOpen=true;exChatMessage=(...args)=>log.push(args);`,sandbox);
   const send=()=>vm.runInContext('exChatSend({preventDefault(){}})',sandbox);
   const expire=()=>{assert.equal(timers.size,1);[...timers.values()][0]()};
-  return {input,submit,clear,status,detail,log,pending,timers,send,expire};
+  return {input,submit,clear,status,detail,log,pending,progress,intervals,timers,send,expire,panel:sandbox.panel};
 }
 (async()=>{
   const f=fixture();
   const first=f.send(); await flush();
   assert.equal(f.input.disabled,true);assert.equal(f.submit.disabled,true);
   await f.send();assert.equal(f.pending.length,1);
-  f.pending[0].resolve({reply:'Request returned.',reply_kind:'status'});await first;
-  assert.equal(f.status.textContent,'Request returned');assert.equal(f.input.disabled,false);
+  assert.equal(f.panel.dataset.busy,'true');assert.match(f.pending[0].body.request_id,/^[0-9a-f]{32}$/);
+  const tick=[...f.intervals.values()][0];tick();tick();assert.equal(f.progress.length,1);
+  f.progress[0].resolve({phase:'tools'});await flush();assert.equal(f.status.textContent,'Using tools');
+  tick();f.progress[1].resolve({phase:'thinking'});await flush();assert.equal(f.status.textContent,'Thinking');
+  tick();
+  f.pending[0].resolve({reply:'Ready for your next question.',reply_kind:'status'});await first;
+  assert.equal(f.status.textContent,'Ready');assert.equal(f.detail.textContent,'');assert.equal(f.intervals.size,0);assert.equal(f.panel.dataset.busy,'false');
+  f.progress[2].resolve({phase:'tools'});await flush();assert.equal(f.status.textContent,'Ready');assert.equal(f.input.disabled,false);
   assert.equal(f.submit.disabled,false);assert.equal(f.clear.disabled,false);assert.equal(f.timers.size,0);
   assert.equal(f.log[1][2],'status');
   f.input.value='Show SRE';const second=f.send();await flush();
@@ -42,6 +49,6 @@ function fixture(){
   const count=f.log.length;f.pending[2].resolve({reply:'Late response'});await flush();
   assert.equal(f.log.length,count);assert.equal(f.status.textContent,'Error');
   const fourth=f.send();await flush();f.pending[3].reject(new Error('Gateway unavailable'));await fourth;
-  assert.equal(f.input.disabled,false);assert.equal(f.timers.size,0);assert.match(f.detail.textContent,/No automatic retry/);
+  assert.equal(f.input.disabled,false);assert.equal(f.timers.size,0);assert.equal(f.intervals.size,0);assert.match(f.detail.textContent,/No automatic retry/);
   console.log('PASS: command receipt, dialogue, duplicate submission, timeout, late completion, HTTP failure');
 })().catch(err=>{console.error(err);process.exitCode=1});

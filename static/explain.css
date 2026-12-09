@@ -58,7 +58,15 @@ body .side,body .top,.ex-controls,.guide-start,.guide-page{display:none!importan
 .ex-chat-bar button{flex:none;width:30px;height:30px;padding:0;font-size:17px;line-height:1;background:#151d2ab3}
 .ex-chat-bar button.primary{background:#43f2db;color:#081713}
 .ex-chat-panel button:disabled{opacity:.5;cursor:not-allowed}
-.ex-chat-status{max-width:110px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted);font:11px ui-monospace,monospace}
+.ex-chat-status{max-width:124px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted);font:11px ui-monospace,monospace}
+.ex-chat-activity{display:none;color:var(--cyan);font:10px ui-monospace,monospace;white-space:nowrap;flex:none;min-width:0}
+.ex-chat-panel[data-busy=true] .ex-chat-activity{display:block;width:124px;overflow:hidden}
+.ex-chat-activity::before{content:"(o_o) processing";animation:ex-chat-faces 9s steps(1,end) infinite}
+.ex-chat-panel[data-busy=true] .ex-chat-status::after{content:"...";display:inline-block;vertical-align:bottom;width:3ch;clip-path:inset(0 3ch 0 0);animation:ex-chat-dots 1.2s steps(1,end) infinite}
+@keyframes ex-chat-dots{0%{clip-path:inset(0 3ch 0 0)}25%{clip-path:inset(0 2ch 0 0)}50%{clip-path:inset(0 1ch 0 0)}75%,100%{clip-path:inset(0)}}
+@keyframes ex-chat-faces{0%{content:"(o_o) processing"}25%{content:"(^_^) squidding"}50%{content:"(-_-) cubaturing"}75%{content:"(>_<) crunching"}}
+@media(max-width:620px){.ex-chat-panel[data-busy=true] .ex-chat-activity{display:none}}
+@media(prefers-reduced-motion:reduce){.ex-chat-activity::before,.ex-chat-panel[data-busy=true] .ex-chat-status::after{animation:none}.ex-chat-panel[data-busy=true] .ex-chat-status::after{clip-path:none}}
 .ex-chat-history{display:flex;flex-direction:column;max-height:min(340px,38dvh);min-height:0;overflow:hidden}
 .ex-chat-history>header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line);color:var(--cyan);font:700 11px ui-monospace,monospace}
 .ex-chat-history button{padding:4px 8px}
@@ -68,7 +76,7 @@ body .side,body .top,.ex-controls,.guide-start,.guide-page{display:none!importan
 .ex-chat-detail{padding:0 10px 6px;color:var(--muted);font-size:11px;overflow-wrap:anywhere;max-height:65px;overflow:auto}
 .ex-chat-detail:empty{display:none}
 @media(max-width:420px){
-.ex-chat-status{max-width:60px;font-size:10px}
+.ex-chat-status{max-width:86px;font-size:10px}
 .ex-chat-bar{gap:3px}
 .ex-chat-bar input{padding-inline:5px}
 }

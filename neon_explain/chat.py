@@ -5,6 +5,7 @@ import os
 import re
 import threading
 from .json_codec import decode
+from . import chat_progress
 from .http_input import SocketDeadline
 from .agent_policy import chat_instructions
 
@@ -19,7 +20,7 @@ MAX_RESPONSE = 256 * 1024
 TIMEOUT = 180
 BUSY = threading.BoundedSemaphore(1)
 MAX_REPLY = 1000  # UTF-8 bytes; dialogue is an operational acknowledgement, not a sheet.
-COMMAND_RECEIPT = 'Request returned. Check the shared display; action not verified.'
+COMMAND_RECEIPT = 'Ready for your next question.'
 
 
 def reply_mode():
@@ -115,7 +116,9 @@ def check_gateway():
         conn.close()
 
 
-def reply(payload):
+def reply(payload, *, owner=None, request_id=None):
+    if request_id is not None and not chat_progress.valid_id(request_id):
+        raise ChatError(400, 'Invalid request ID.')
     messages = history(payload)
     config = gateway()
     mode = reply_mode()
@@ -127,10 +130,12 @@ def reply(payload):
     conn = None
     deadline = None
     try:
+        if request_id is not None:
+            chat_progress.begin(owner, request_id)
         if mode == 'commands':
             # Never feed client-supplied assistant prose back in command mode.
             messages = [m if m['role'] == 'user' else {'role': 'assistant', 'content': COMMAND_RECEIPT} for m in messages]
-        body = json.dumps({'model': model, 'stream': False,
+        body = json.dumps({'model': model, 'stream': request_id is not None,
                            'messages': [{'role': 'system', 'content': chat_instructions(mode)}, *messages]}, ensure_ascii=False).encode()
         # Operator-configured host and fixed path; no redirects or ambient HTTP proxy.
         conn = http.client.HTTPConnection(host, port, timeout=TIMEOUT)
@@ -141,14 +146,22 @@ def reply(payload):
         response = conn.getresponse()
         if response.status != 200:
             raise ChatError(502, 'Agent gateway rejected the request. Check gateway and credentials.')
-        raw = response.read(MAX_RESPONSE + 1)
-        if len(raw) > MAX_RESPONSE:
-            raise ChatError(502, 'Agent response exceeds the bridge limit.')
-        deadline.check()
-        message = decode(raw)['choices'][0]['message']
-        if not isinstance(message, dict) or 'content' not in message:
-            raise ChatError(502, 'Invalid gateway completion.')
-        content = message['content']
+        if request_id is not None and response.getheader('Content-Type', '').split(';', 1)[0].strip().lower() == 'text/event-stream':
+            content = chat_progress.completion(response, deadline, mode,
+                lambda phase: chat_progress.update(owner, request_id, phase))
+        else:
+            # Legacy callers and gateways which return a complete JSON response.
+            raw = response.read(MAX_RESPONSE + 1)
+            if len(raw) > MAX_RESPONSE:
+                raise ChatError(502, 'Agent response exceeds the bridge limit.')
+            deadline.check()
+            choice = decode(raw)['choices'][0]
+            if choice.get('finish_reason') not in (None, 'stop'):
+                raise ChatError(502, 'Agent did not finish the request.')
+            message = choice['message']
+            if not isinstance(message, dict) or 'content' not in message:
+                raise ChatError(502, 'Invalid gateway completion.')
+            content = message['content']
         if mode == 'commands':
             if content is not None and not isinstance(content, str):
                 raise ChatError(502, 'Invalid gateway completion.')
@@ -161,11 +174,13 @@ def reply(payload):
         return {'reply': content}
     except ChatError:
         raise
-    except (OSError, http.client.HTTPException, ValueError, KeyError, IndexError, TypeError) as exc:
+    except (OSError, http.client.HTTPException, ValueError, KeyError, IndexError, TypeError, AttributeError) as exc:
         raise ChatError(502, 'Agent connection or response failed. Check the shared display before retrying.') from exc
     finally:
         if deadline is not None:
             deadline.cancel()
         if conn is not None:
             conn.close()
+        if request_id is not None:
+            chat_progress.end(owner, request_id)
         BUSY.release()

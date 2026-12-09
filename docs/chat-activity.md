@@ -2,7 +2,12 @@
 
 The composer has two independent activity channels: decorative local animation
 while a request is pending, and request-scoped gateway activity. The animation
-is not a connectivity or completion signal. It respects reduced-motion settings.
+is not a connectivity or completion signal. A single muted composer label
+combines an ASCII face and a playful word with animated dots. Independent
+shuffled bags avoid reusing a face or word before its pool is exhausted, even
+across requests. The label changes every three seconds. Reduced motion keeps
+a static label for the request; hidden views pause rotation. Real gateway phases
+remain available in the history footer, tooltip and accessible status region.
 
 An optional 32-character lowercase hexadecimal `request_id` in the existing
 `POST /api/explain/chat` payload enables upstream OpenAI-compatible streaming.

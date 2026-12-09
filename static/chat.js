@@ -33,6 +33,65 @@ function exChatWatchProgress(id){
   },1500);
   return ()=>{stopped=true;clearInterval(timer)};
 }
+
+// Decorative activity only; the gateway phase remains in the accessible status,
+// tooltip and history. Shuffle separate bags so short requests also get variety.
+const EX_CHAT_FACE_MS=3000;
+const EX_CHAT_FACES=Object.freeze([
+  '(o_o)','(^_^)','(-_-)','(>_<)','(O_O)','(._.)','(u_u)','(n_n)',
+  '(x_x)','(z_z)','(T_T)','(Q_Q)','(V_V)','(U_U)','(X_X)','(0_0)',
+  '(o_O)','(O_o)','(^_~)','(~_^)','(-_o)','(o_-)','(>_o)','(o_<)',
+  '(+_+)','(*_*)','(=_=)','(@_@)','(#_#)','($_$)','(?_?)','(!_!)',
+  '(^.^)','(o.o)','(-.-)','(>.<)','(u.u)','(x.x)','(o~o)','(^-^)',
+  '(o-v)','(v-o)','(o3o)','(^3^)','(=^=)','(o=o)','(oWo)','(^w^)',
+]);
+const EX_CHAT_WORDS=Object.freeze([
+  'processing','squidding','cubaturing','crunching','arbeiting',
+  'pondering','pixelating','neuroning','scheming','untangling',
+  'tinkering','sprocketing','blooping','beepbooping','grokking',
+  'brainstorming','noodling','doodling','whirring','humming',
+  'juggling','simmering','brewing','percolating','marinating',
+  'synthesizing','calibrating','calculating','tabulating','iterating',
+  'vectorizing','matrixing','tensoring','bitshifting','bytesizing',
+  'compiling','linking','parsing','tokenizing','buffering',
+  'stacking','heaping','hashing','caching','paging',
+  'pinging','ponging','packeting','routing','handshaking',
+  'orchestrating','scheduling','balancing','multiplexing','sharding',
+  'kubing','poddering','containering','dockering','helmcrafting',
+  'packetcraft','meshcrafting','graphing','charting','tiling',
+  'diagramming','mapping','plotting','sketching','outlining',
+  'weaving','stitching','folding','unfolding','origamiing',
+  'triangulating','squaring','circling','spiraling','tessellating',
+  'quantizing','qubiting','photoning','orbiting','gravitating',
+  'cosmicing','stargazing','wormholing','teleporting','timewarping',
+  'octopusing','tentacling','jellyfishing','krakening','penguining',
+  'hamstering','roboting','wizarding','alchemying','braincrafting',
+]);
+function exChatShuffleBag(values,random=Math.random){
+  let bag=[],last;
+  return ()=>{
+    if(!bag.length){
+      bag=[...values];
+      for(let i=bag.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]]}
+      // Avoid an immediate repeat across two shuffled cycles.
+      if(bag.length>1&&bag.at(-1)===last){[bag[0],bag[bag.length-1]]=[bag[bag.length-1],bag[0]]}
+    }
+    return last=bag.pop();
+  };
+}
+const exChatNextFace=exChatShuffleBag(EX_CHAT_FACES),exChatNextWord=exChatShuffleBag(EX_CHAT_WORDS);
+function exChatStartActivity(){
+  const activity=exChatPanel.querySelector('.ex-chat-activity');
+  const draw=()=>{activity.textContent=exChatNextFace()+' '+exChatNextWord()};
+  draw();
+  const timer=setInterval(()=>{
+    if(document.hidden||!exChatOpen||exChatPanel.isConnected===false||!state.chat_enabled||
+      globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+    draw();
+  },EX_CHAT_FACE_MS);
+  return ()=>{clearInterval(timer);activity.textContent=''};
+}
+
 const exChatBytes=text=>new TextEncoder().encode(text).length;
 function exChatContext(message){
   const result=[{role:'user',content:message}];
@@ -52,6 +111,7 @@ function exChatMessage(role,content,kind){
 }
 function exChatStatus(text,short=text){
   const status=exChatPanel.querySelector('.ex-chat-status');status.textContent=short;status.title=text;
+  exChatPanel.querySelector('.ex-chat-activity').title=text;
   exChatPanel.querySelector('.ex-chat-detail').textContent=text;
 }
 function exChatHistoryToggle(open){
@@ -64,8 +124,8 @@ function exChatHistoryToggle(open){
 function exChatSync(){
   if(!exChatPanel)return;
   exChatPanel.hidden=!exChatOpen;
-  exChatPanel.dataset.busy=String(exChatBusy);
   const enabled=Boolean(state.chat_enabled);
+  exChatPanel.dataset.busy=String(enabled&&exChatBusy);
   exChatPanel.querySelector('input').disabled=!enabled||exChatBusy;
   exChatPanel.querySelector('[type=submit]').disabled=!enabled||exChatBusy;
   exChatPanel.querySelector('[data-ex-chat-clear]').disabled=exChatBusy;
@@ -100,8 +160,9 @@ async function exChatSend(event){
   const input=exChatPanel.querySelector('input'), message=input.value.trim();if(!message)return;
   if(exChatBytes(message)>12000){exChatStatus('Message exceeds 12,000 UTF-8 bytes.','Too long');return}
   const messages=exChatContext(message);exChatBusy=true;exChatSync();exChatStatus('Waiting for the agent…','Working');
-  let stopProgress=()=>{};
+  let stopProgress=()=>{},stopActivity=()=>{};
   try{
+    stopActivity=exChatStartActivity();
     if(!explainFollow)await exChatWait(followDisplay());
     input.value='';exChatMessage('user',message);
     const id=exChatRequestId();
@@ -112,5 +173,5 @@ async function exChatSend(event){
     if(response.reply_kind==='status')exChatStatus('','Ready');
     else exChatStatus('Reply available in chat history.','Reply ready');
   }catch(error){exChatStatus(error.message+' No automatic retry.','Error');input.value=message;}
-  finally{stopProgress();exChatBusy=false;exChatSync();if(page==='dashboard'&&exChatOpen&&!exChatHistoryOpen&&(document.activeElement===document.body||exChatPanel.contains(document.activeElement)))input.focus();pollExplain()}
+  finally{stopProgress();stopActivity();exChatBusy=false;exChatSync();if(page==='dashboard'&&exChatOpen&&!exChatHistoryOpen&&(document.activeElement===document.body||exChatPanel.contains(document.activeElement)))input.focus();pollExplain()}
 }

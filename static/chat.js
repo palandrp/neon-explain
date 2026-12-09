@@ -1,6 +1,16 @@
 "use strict";
 // Keep the composer and transcript outside the sheet subtree.
 let exChatPanel=null, exChatOpen=false, exChatBusy=false, exChatHistory=[], exChatHistoryOpen=false;
+// UI deadline is independent of gateway completion; it does not cancel agent work.
+const EX_CHAT_WAIT_MS=210000;
+async function exChatWait(promise){
+  let timer;
+  try{
+    return await Promise.race([promise,new Promise((_,reject)=>{
+      timer=setTimeout(()=>reject(new Error('Agent response deadline exceeded. The agent may still be running; check the shared display before retrying.')),EX_CHAT_WAIT_MS);
+    })]);
+  }finally{clearTimeout(timer)}
+}
 const exChatBytes=text=>new TextEncoder().encode(text).length;
 function exChatContext(message){
   const result=[{role:'user',content:message}];
@@ -68,9 +78,9 @@ async function exChatSend(event){
   if(exChatBytes(message)>12000){exChatStatus('Message exceeds 12,000 UTF-8 bytes.','Too long');return}
   const messages=exChatContext(message);exChatBusy=true;exChatSync();exChatStatus('Agent is working…','Working…');
   try{
-    if(!explainFollow)await followDisplay();
+    if(!explainFollow)await exChatWait(followDisplay());
     input.value='';exChatMessage('user',message);
-    const response=await api('/api/explain/chat',{messages});
+    const response=await exChatWait(api('/api/explain/chat',{messages}));
     exChatHistory=[...messages,{role:'assistant',content:response.reply}].slice(-20);
     exChatMessage('assistant',response.reply,response.reply_kind);
     if(response.reply_kind==='status')exChatStatus(response.reply,'Request returned');

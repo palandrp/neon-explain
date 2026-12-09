@@ -5,6 +5,8 @@ import json
 import mimetypes
 import os
 import re
+import sys
+from urllib.parse import urlsplit
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
@@ -20,7 +22,26 @@ from neon_visual.visual_assets import registry
 ROOT = Path(__file__).resolve().parents[1]
 VISUAL = ROOT / 'visual'
 VIEWPORTS = ((1920, 1080), (2048, 1152), (2560, 1440), (3840, 2160), (390, 844))
-NAMES = ('devops', 'devops.ru', 'sre', 'sre.ru', 'diagram_fixture', 'chart_fixture')
+NAMES = ('devops', 'devops.ru', 'sre', 'sre.ru', 'diagram_fixture', 'chart_fixture',
+         'sequence_tcp', 'sequence_tcp.ru', 'sequence_oauth', 'sequence_oauth.ru',
+         'packet_fixture', 'packet_fixture.ru', 'range_fixture', 'range_fixture.ru',
+         'chart_annotations', 'chart_annotations.ru')
+
+
+def geometry_checks():
+    # Reuse the pinned provider's browser assertions, not its runtime server.
+    previous = sys.path[:]
+    sys.path.insert(0, str(VISUAL / 'tests'))
+    try:
+        from browser_sequence import check_geometry as sequence
+        from browser_packet import check_geometry as packet
+        from browser_range import check_geometry as ranges
+        from browser_chart_annotations import check_geometry as annotations
+        return {'sequence_tcp': ('sequence', sequence), 'sequence_oauth': ('sequence', sequence),
+                'packet_fixture': ('packet-header', packet), 'range_fixture': ('segmented-range', ranges),
+                'chart_annotations': ('chart', annotations)}
+    finally:
+        sys.path[:] = previous
 
 
 def acceptance(*, fixture_transport=False):
@@ -58,13 +79,14 @@ def acceptance(*, fixture_transport=False):
         if path.is_relative_to(VISUAL / 'static'):
             assert resources['/static' + route].resolve() == path
     errors, failed = [], []
+    checks = geometry_checks()
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_):
             pass
 
         def do_GET(self):
-            path = self.path
+            path = urlsplit(self.path).path
             if path == "/favicon.ico":
                 status, body, mime = 204, b"", "image/x-icon"
             elif path in resources:
@@ -104,10 +126,10 @@ def acceptance(*, fixture_transport=False):
                     html = (VISUAL / 'playground.html').read_text()
                     html = re.sub(r'<meta http-equiv="Content-Security-Policy"[^>]*>', '', html)
                     html = re.sub(r'<link rel="stylesheet" href="([^"<>]+)">',
-                                  lambda m: '<style>' + (VISUAL / m[1]).read_text() + '</style>', html)
+                                  lambda m: '<style>' + (VISUAL / urlsplit(m[1]).path).read_text() + '</style>', html)
                     html = re.sub(r'<script defer src="[^"<>]+"></script>', '', html)
                     page.set_content(html)
-                    page.evaluate("docs=>{window.neonFixtures=docs;window.fetch=async path=>{const name=path.slice(9,-5);return {ok:Object.hasOwn(window.neonFixtures,name),json:async()=>window.neonFixtures[name]}}}", fixtures)
+                    page.evaluate("docs=>{window.neonFixtures=docs;window.fetch=async path=>{const name=new URL(path,'http://fixture.invalid/').pathname.slice(10,-5);return {ok:Object.hasOwn(window.neonFixtures,name),json:async()=>window.neonFixtures[name]}}}", fixtures)
                     for name in ('visual-assets.js', 'diagrams.js', 'charts.js', 'renderer.js', 'preview.js'):
                         page.add_script_tag(content=(VISUAL / 'static' / name).read_text())
                 else:
@@ -129,9 +151,13 @@ def acceptance(*, fixture_transport=False):
                     assert page.locator('.ex-tile').count() == len(doc['tiles']), name
                     assert page.locator('.ex-tile > header > h2').all_text_contents() == [t['title'] for t in doc['tiles']]
                     assert 'Unsupported tile type.' not in page.locator('#tiles').inner_text()
+                    geometry = checks.get(name.removesuffix('.ru'))
                     for width, height in VIEWPORTS:
                         page.set_viewport_size(dict(width=width, height=height))
                         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (name, width)
+                        if geometry:
+                            kind, check = geometry
+                            check(page, [tile for tile in doc['tiles'] if tile['type'] == kind])
                     print(f'{name}: {len(doc["tiles"])} tiles, {len(VIEWPORTS)} viewports PASS')
 
                 for name, doc in documents.items():

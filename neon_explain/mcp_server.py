@@ -18,7 +18,7 @@ from .catalog_contract import CatalogPort, CATALOG_LIMIT, Conflict, NotFound
 from .schema import SCHEMA, TILE, DOC_ID, ASSET_ID, validate, ValidationError
 from neon_visual.visual_assets import registry, RegistryError
 from neon_visual.visual_composition import capabilities
-from neon_visual import __version__ as VISUAL_VERSION
+from neon_visual import version_info
 from .http_input import BodyError, SocketDeadline, read_json_body
 
 LOG=logging.getLogger('neon_explain.mcp')
@@ -38,12 +38,12 @@ PAGE={'limit':{'type':'integer','minimum':1,'maximum':CATALOG_LIMIT},'offset':{'
 TOOL_SPECS={
     'search_assets': ('Search local visual assets by name, ID, category and keywords. Results contain reusable IDs, not SVG. Use short English keywords.',{'query':{'type':'string','maxLength':200},'category':{'type':'string','maxLength':64},**PAGE},[],True),
     'get_asset': ('Get metadata and provenance for one visual asset ID.',{'id':ASSET_ID},['id'],True),
-    'get_visual_capabilities': ('List supported tile types and visual asset placement options. Read get_schema for the complete DSL.',{},[],True),
-    'get_schema': ('Get the explanation JSON Schema v1, tile primitives and semantic rules. Read this before authoring.',{},[],True),
+    'get_visual_capabilities': ('Discover installed Visual version, API, schema, tile types and asset placement options. Read with get_schema before drafting.',{},[],True),
+    'get_schema': ('Get the installed explanation JSON Schema and semantic rules. Read with get_visual_capabilities before drafting.',{},[],True),
     'search_explanations': ('Search indexed document text and metadata. Ranked by subject match. Empty query lists the catalog; use offset for additional pages. Archived documents are excluded unless include_archived is true.',{'query':{'type':'string','maxLength':200},**PAGE,'include_archived':{'type':'boolean'}},[],True),
     'get_explanation': ('Read the complete declarative JSON document and its revision. Omit revision for the latest; pass a revision to read historical content. Returns source_id, source_digest and available localizations with stale flags. Compare candidates before selecting.',{'id':DOC_ID,'revision':REV},['id'],True),
-    'validate_explanation': ('Validate a draft without persisting or displaying it. Checks diagram, table and quantitative invariants.',{'document':SCHEMA},None,True),
-    'save_explanation': ('Create or replace a document. For a new ID pass null revision; for existing ID pass its current revision. For translations use source ID plus --l10n-- plus lowercase locale, and translation.source_id/source_digest from the source. Does not change the selected ID; updating the selected document refreshes followers.',{'document':SCHEMA,'expected_revision':NEW_REV},None,False),
+    'validate_explanation': ('Validate a complete reviewed draft without persisting or displaying it. Checks structural and semantic invariants, not factual accuracy or rendered layout. Repair errors in memory.',{'document':SCHEMA},None,True),
+    'save_explanation': ('Save a reviewed and validated document, not experimental drafts. For a new ID pass null revision; for existing ID pass its current revision. For translations use source ID plus --l10n-- plus lowercase locale, and translation.source_id/source_digest from the source. Does not change the selected ID; updating the selected document refreshes followers.',{'document':SCHEMA,'expected_revision':NEW_REV},None,False),
     'replace_tile': ('Replace one existing tile by matching its ID. Validates the entire resulting document and requires the current revision.',{'id':DOC_ID,'tile':TILE,'expected_revision':REV},None,False),
     'list_revisions': ('List immutable revisions of a document, newest first.',{'id':DOC_ID,**PAGE},['id'],True),
     'archive_explanation': ('Archive a document, removing it from normal search and clearing the shared display if selected. Requires current revision. History is retained.',{'id':DOC_ID,'expected_revision':REV},None,False),
@@ -75,9 +75,9 @@ class Tools:
     def get_asset(self,id):
         return registry().get(id)
     def get_visual_capabilities(self):
-        return {**capabilities(), 'visual_version': VISUAL_VERSION, 'visual_schema_version': 1}
+        return {**capabilities(), **version_info()}
     def get_schema(self):
-        return {'schema':SCHEMA,'semantic_rules':['Unique tile IDs.','Each table row matches header width.','Automatic diagrams: see get_visual_capabilities for layout and object rules.', 'Quantitative tiles: see get_visual_capabilities for data, provenance and chart constraints.', 'Graph nodes fit within 600×220 coordinates, do not overlap, and labels fit.','Graph edges reference distinct existing nodes; no duplicate edges.','96 KiB maximum encoded document. Plain text and registered asset IDs only. Use search_assets to discover icons; never embed SVG or external URLs.','Desktop grid has 12 columns; span 2–12. Use flow for ordered steps, cycle or loop for recurring processes, hierarchy for trees, and architecture for layered topology.','Search and revision history are paginated, at most 100 records per call.','Author sources in English by default. Translations carry translation.source_id and translation.source_digest from get_explanation; use <source-id>--l10n--<lowercase-language>. Keep tile IDs and structure; translate text and adapt graph labels to fit. A changed source makes translations stale.']}
+        return {'schema':SCHEMA,'semantic_rules':['Unique tile IDs.','Each table row matches header width.','Automatic diagrams: see get_visual_capabilities for layout and object rules.', 'Quantitative tiles: see get_visual_capabilities for data, provenance and chart constraints.', 'Graph nodes fit within 600×220 coordinates, do not overlap, and labels fit.','Graph edges reference distinct existing nodes; no duplicate edges.','96 KiB maximum encoded document. Plain text and registered asset IDs only. Use search_assets to discover icons; never embed SVG or external URLs.','Desktop grid has 12 columns; span 2–12. Use sequence for ordered participant exchanges, flow for short non-interparticipant stages, graph for connectivity, cycle or loop for recurrence, hierarchy for trees, architecture for layers, packet-header for bit fields, segmented-range for intervals, and line-chart regions/events for phases and annotated samples.','Search and revision history are paginated, at most 100 records per call.','Author sources in English by default. Translations carry translation.source_id and translation.source_digest from get_explanation; use <source-id>--l10n--<lowercase-language>. Keep tile IDs and structure; translate text and adapt graph labels to fit. A changed source makes translations stale.']}
     def search_explanations(self,query='',limit=30,offset=0,include_archived=False):
         return self.documents.search(query,limit,offset,include_archived)
     def get_explanation(self,id,revision=None):

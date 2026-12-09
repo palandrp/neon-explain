@@ -39,7 +39,19 @@ assert call('get_asset',{'id':'lucide:rocket'})['id']=='lucide:rocket'
 capabilities=call('get_visual_capabilities',{})
 assert {'list','chart','metric','gauge','formula'} <= set(capabilities['tile_types'])
 assert set(capabilities['chart_types'])=={'bar','line','donut','histogram','heatmap'}
-assert call('get_schema',{})['schema']['properties']['schema_version']['const']==1
+from neon_visual import version_info
+from neon_explain.schema import SCHEMA
+from neon_visual.schema import TILE
+info = version_info()
+assert {k: capabilities[k] for k in info} == info
+schema = call('get_schema', {})['schema']
+assert schema == SCHEMA and schema['properties']['tiles']['items'] == TILE
+assert schema['properties']['schema_version']['const'] == 1
+variants = {v['properties']['type']['const']: v for v in TILE['oneOf']}
+assert set(capabilities['tile_types']) == set(variants)
+assert {'sequence', 'packet-header', 'segmented-range'} <= variants.keys()
+assert {'regions', 'events', 'x_axis', 'y_axis'} <= variants['chart']['properties'].keys()
+print('Visual:', info, '| tile types:', len(variants))
 for candidate in call('search_explanations',{'limit':3}):
     ident=candidate['id']
     record=call('get_explanation',{'id':ident})

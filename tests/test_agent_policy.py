@@ -24,6 +24,18 @@ class AgentPolicyTests(unittest.TestCase):
                     self.assertNotIn('save_explanation', info['instructions'])
                     self.assertNotIn('show_explanation', info['instructions'])
 
+    def test_authoring_policy_is_shared_without_mutation_in_read_only(self):
+        from neon_explain.agent_policy import AUTHORING
+        for full in (True, False):
+            policy = mcp_instructions(full)
+            self.assertEqual(policy.count(AUTHORING), 1)
+            for rule in ('sequence for ordered exchanges', 'segmented-range for numeric intervals',
+                         'alternative compact row partition', 'repair errors in memory',
+                         'do not render previews or measure pixels'):
+                self.assertIn(rule, policy)
+        self.assertNotIn('not experimental revisions', mcp_instructions(False))
+        self.assertIn('not experimental revisions', mcp_instructions(True))
+
     def test_gateway_instructions_name_server_and_reuse_workflow(self):
         for mode in ('dialogue', 'commands'):
             text = chat_instructions(mode)

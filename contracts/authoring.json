@@ -2,40 +2,41 @@
   "contract_version": 1,
   "document_schema": "contracts/document.schema.json",
   "document_schema_version": 1,
-  "explain_version": "0.1.28",
+  "explain_version": "0.1.29",
   "instructions": "AGENTS.md",
   "max_document_bytes": 98304,
   "validation": "PYTHONPATH=visual:. python3 -m neon_explain.authoring --validate FILE...",
   "visual": {
-    "commit": "03dbde043fd5ff8d5f996ae66545ea847ff4179b",
+    "api": 1,
+    "commit": "061c96a0462e8ff32f41965f436d1f7ad62bb8b4",
     "repository": "https://github.com/palandrp/neon-visual",
     "resources": {
       "agent_instructions": {
         "path": "visual/AGENTS.md",
-        "url": "https://github.com/palandrp/neon-visual/blob/03dbde043fd5ff8d5f996ae66545ea847ff4179b/AGENTS.md"
+        "url": "https://github.com/palandrp/neon-visual/blob/061c96a0462e8ff32f41965f436d1f7ad62bb8b4/AGENTS.md"
       },
       "asset_index": {
         "path": "visual/contracts/asset-index.json",
-        "url": "https://github.com/palandrp/neon-visual/blob/03dbde043fd5ff8d5f996ae66545ea847ff4179b/contracts/asset-index.json"
+        "url": "https://github.com/palandrp/neon-visual/blob/061c96a0462e8ff32f41965f436d1f7ad62bb8b4/contracts/asset-index.json"
       },
       "authoring_guide": {
         "path": "visual/docs/authoring.md",
-        "url": "https://github.com/palandrp/neon-visual/blob/03dbde043fd5ff8d5f996ae66545ea847ff4179b/docs/authoring.md"
+        "url": "https://github.com/palandrp/neon-visual/blob/061c96a0462e8ff32f41965f436d1f7ad62bb8b4/docs/authoring.md"
       },
       "capabilities": {
         "path": "visual/contracts/capabilities.json",
-        "url": "https://github.com/palandrp/neon-visual/blob/03dbde043fd5ff8d5f996ae66545ea847ff4179b/contracts/capabilities.json"
+        "url": "https://github.com/palandrp/neon-visual/blob/061c96a0462e8ff32f41965f436d1f7ad62bb8b4/contracts/capabilities.json"
       },
       "examples": {
         "path": "visual/examples/",
-        "url": "https://github.com/palandrp/neon-visual/tree/03dbde043fd5ff8d5f996ae66545ea847ff4179b/examples/"
+        "url": "https://github.com/palandrp/neon-visual/tree/061c96a0462e8ff32f41965f436d1f7ad62bb8b4/examples/"
       },
       "tile_schema": {
         "path": "visual/contracts/visual.schema.json",
-        "url": "https://github.com/palandrp/neon-visual/blob/03dbde043fd5ff8d5f996ae66545ea847ff4179b/contracts/visual.schema.json"
+        "url": "https://github.com/palandrp/neon-visual/blob/061c96a0462e8ff32f41965f436d1f7ad62bb8b4/contracts/visual.schema.json"
       }
     },
     "schema_version": 1,
-    "version": "0.1.2"
+    "version": "0.1.4"
   }
 }

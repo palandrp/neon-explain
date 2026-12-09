@@ -4,7 +4,7 @@ import json
 import re
 from pathlib import Path
 
-from neon_visual import __version__ as visual_version
+from neon_visual import version_info
 from . import __version__
 from .catalog import digest
 from .json_codec import decode
@@ -30,6 +30,7 @@ def exports():
     links = {key: {'path': 'visual/' + path,
                    'url': (base.replace('/blob/', '/tree/') if path.endswith('/') else base) + path}
              for key, path in paths.items()}
+    visual = version_info()
     return {
         'document.schema.json': SCHEMA,
         'authoring.json': {
@@ -39,7 +40,8 @@ def exports():
             'document_schema': 'contracts/document.schema.json',
             'instructions': 'AGENTS.md',
             'max_document_bytes': MAX_BYTES,
-            'visual': {'version': visual_version, 'commit': pin, 'schema_version': 1,
+            'visual': {'version': visual['visual_version'], 'api': visual['visual_api'],
+                       'commit': pin, 'schema_version': visual['visual_schema_version'],
                        'repository': 'https://github.com/palandrp/neon-visual',
                        'resources': links},
             'validation': 'PYTHONPATH=visual:. python3 -m neon_explain.authoring --validate FILE...',

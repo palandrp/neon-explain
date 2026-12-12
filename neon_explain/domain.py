@@ -3,7 +3,7 @@ import socket
 from urllib.parse import urlsplit, parse_qs
 from neon_core import db
 from neon_core.errors import Error
-from . import chat, chat_progress
+from . import chat, chat_progress, chat_context
 from .catalog_contract import CATALOG_LIMIT, NotFound
 from .catalog_service import LocalCatalogReader
 from .schema import ValidationError
@@ -36,7 +36,16 @@ def handle(handler,path,method):
         if isinstance(payload, dict) and 'request_id' in payload:
             request_id = payload.pop('request_id')
             if not chat_progress.valid_id(request_id): raise Error(400, 'Invalid request ID.')
-        try: result = chat.reply(payload, owner=user['id'], request_id=request_id)
+        context = None
+        if isinstance(payload, dict) and 'context' in payload:
+            raw_context = payload.pop('context')
+            try:
+                with db.transaction() as c:
+                    # Resolve identity and provider metadata, never hold a transaction during the agent call.
+                    context = chat_context.normalize(raw_context, LocalCatalogReader(c))
+            except chat_context.ContextError as exc:
+                raise Error(exc.status, str(exc)) from exc
+        try: result = chat.reply(payload, owner=user['id'], request_id=request_id, context=context)
         except chat.ChatError as exc: raise Error(exc.status, str(exc)) from exc
         handler.send(200, result)
         return True

@@ -2,7 +2,7 @@
   "contract_version": 1,
   "document_schema": "contracts/document.schema.json",
   "document_schema_version": 1,
-  "explain_version": "0.1.29",
+  "explain_version": "0.1.30",
   "instructions": "AGENTS.md",
   "max_document_bytes": 98304,
   "validation": "PYTHONPATH=visual:. python3 -m neon_explain.authoring --validate FILE...",

@@ -104,6 +104,31 @@ class LocalizationTests(unittest.TestCase):
         self.tools.archive_explanation(EN['id'],2)
         with self.assertRaises(catalog.Conflict):self.tools.restore_revision(RU['id'],1,2)
 
+    def test_agent_authoring_invariants(self):
+        self.seed()
+        legacy=copy.deepcopy(RU);legacy.pop('translation');legacy['id']='legacy-ru'
+        with self.assertRaises(ValidationError): self.tools.save_explanation(legacy,None)
+        # Operator import and edits of existing legacy sources still work.
+        with self.c: import_document(self.c,legacy,lambda *args:None)
+        legacy['title']='Updated legacy';self.tools.save_explanation(legacy,1)
+        changed=copy.deepcopy(legacy);changed['language']='en'
+        with self.assertRaises(catalog.Conflict): self.tools.save_explanation(changed,2)
+        source=self.tools.get_explanation(EN['id'])
+        variant=copy.deepcopy(EN);variant.update(id=EN['id']+'--l10n--de',language='de',
+            translation={'source_id':EN['id'],'source_digest':source['source_digest']})
+        drift=copy.deepcopy(variant);drift['tiles'].reverse()
+        with self.assertRaises(ValidationError): self.tools.save_explanation(drift,None)
+        self.tools.save_explanation(variant,None)
+        tile=copy.deepcopy(variant['tiles'][0]);tile['span']=2 if tile['span']!=2 else 3
+        with self.assertRaises(ValidationError): self.tools.replace_tile(variant['id'],tile,1)
+        self.assertEqual(self.tools.get_explanation(variant['id'])['revision'],1)
+        edited=copy.deepcopy(EN);edited['subtitle']='New source revision';self.tools.save_explanation(edited,1)
+        with self.assertRaises(catalog.Conflict): self.tools.show_explanation(variant['id'],1)
+        with self.assertRaises(catalog.Conflict): self.tools.save_explanation(variant,1)
+        variant['translation']['source_digest']=self.tools.get_explanation(EN['id'])['source_digest']
+        self.tools.save_explanation(variant,1)
+        self.tools.show_explanation(variant['id'],2)
+
     def test_invalid_translation_identity(self):
         self.seed()
         bad=copy.deepcopy(RU);bad['id']='other--l10n--ru'

@@ -3,6 +3,7 @@ import json
 import hashlib
 from datetime import datetime, timezone
 from .schema import DOC_ID, LOCALE_SEPARATOR, check, validate, ValidationError
+from .localization import visual_signature
 
 from .catalog_contract import CATALOG_LIMIT, Conflict, NotFound
 
@@ -137,7 +138,7 @@ def _write(c, document, old, archived, audit, action):
     return new
 
 
-def save(c, document, expected_revision, audit, *, allow_stale=False):
+def save(c, document, expected_revision, audit, *, allow_stale=False, agent=False):
     validate(document)
     if expected_revision is not None and (type(expected_revision) is not int or expected_revision<1): raise ValidationError('Invalid expected revision.')
     try: old=get(c,document['id'])
@@ -146,7 +147,8 @@ def save(c, document, expected_revision, audit, *, allow_stale=False):
         if expected_revision is not None: raise Conflict('New explanation requires expected_revision=null.')
     elif old['revision']!=expected_revision: raise Conflict('Revision changed. Read current explanation and retry.')
     elif old['archived']: raise Conflict('Restore archived explanation before editing.')
-    if old and old['document']==document: return old
+    unchanged = old is not None and old['document']==document
+    if unchanged and not agent: return old
     link=document.get('translation')
     if link:
         source=get(c,link['source_id'])
@@ -154,22 +156,30 @@ def save(c, document, expected_revision, audit, *, allow_stale=False):
             raise Conflict('Translation requires an active source document.')
         if source['document']['language'].lower()==document['language'].lower():
             raise ValidationError('Translation language must differ from source.')
-        if not allow_stale and link['source_digest']!=digest(source['document']):
+        if (agent or not allow_stale) and link['source_digest']!=digest(source['document']):
             raise Conflict('Source changed. Read its current document before translating.')
-    elif old and old['document']['language'].lower()!=document['language'].lower():
-        if any(r[0]!=document['id'] and not r[3] for r in family_rows(c,document['id'])):
-            raise Conflict('Cannot change the source language while translations exist.')
+        if agent and not unchanged and visual_signature(document)!=visual_signature(source['document']):
+            raise ValidationError('Translation visual structure differs from source. Preserve the source layout and nonlocalized values.')
+    else:
+        if agent and old is None and document['language']!='en':
+            raise ValidationError('New canonical sources must use language en. Save a linked localization separately.')
+        if old and old['document']['language'].lower()!=document['language'].lower():
+            if agent:
+                raise Conflict('Agent edits cannot change canonical source language. Use the operator import workflow for migration.')
+            if any(r[0]!=document['id'] and not r[3] for r in family_rows(c,document['id'])):
+                raise Conflict('Cannot change the source language while translations exist.')
+    if unchanged: return old
     return _write(c,document,old,False,audit,'update' if old else 'create')
 
 
-def replace_tile(c, ident, tile, expected_revision, audit):
+def replace_tile(c, ident, tile, expected_revision, audit, *, agent=False):
     old=get(c,ident)
     if type(expected_revision) is not int or expected_revision!=old['revision']: raise Conflict('Revision changed. Read current explanation and retry.')
     if not isinstance(tile,dict) or not isinstance(tile.get('id'),str): raise ValidationError('Tile id required.')
     document=json.loads(encode(old['document']))
     for i,current in enumerate(document['tiles']):
         if current['id']==tile['id']:
-            document['tiles'][i]=tile; return save(c,document,expected_revision,audit)
+            document['tiles'][i]=tile; return save(c,document,expected_revision,audit,agent=agent)
     raise NotFound('Tile not found.')
 
 
@@ -180,10 +190,15 @@ def _select(c, ident, audit):
     after=display(c);audit('explain_display','active','update',before,after);return after
 
 
-def show(c, ident, expected_revision, audit):
+def show(c, ident, expected_revision, audit, *, agent=False):
     record=get(c,ident)
     if type(expected_revision) is not int or expected_revision!=record['revision']: raise Conflict('Explanation revision changed.')
     if record['archived']: raise Conflict('Archived explanation cannot be displayed.')
+    link=record['document'].get('translation')
+    if agent and link:
+        source=get(c,link['source_id'])
+        if source['archived'] or link['source_digest']!=digest(source['document']):
+            raise Conflict('Translation is stale. Refresh it from the current source before displaying.')
     return _select(c,ident,audit)
 
 

@@ -9,6 +9,7 @@ from . import __version__
 from .catalog import digest
 from .json_codec import decode
 from .schema import MAX_BYTES, SCHEMA, validate
+from .localization import visual_signature
 
 ROOT = Path(__file__).resolve().parents[1]
 MAX_FILE_BYTES = 1024 * 1024
@@ -61,27 +62,6 @@ def publish(*, check=False):
                 raise ValueError(f'Out of date: {path.relative_to(ROOT)}; run make authoring-contracts.')
         else:
             path.write_text(content, encoding='utf-8')
-
-
-def visual_signature(document):
-    """Compare visual structure while allowing localized text and node line wrapping."""
-    variants = {item['properties']['type']['const']: item
-                for item in SCHEMA['properties']['tiles']['items']['oneOf']}
-
-    def signature(value, spec, field=None):
-        if spec.get('type') == 'object':
-            return {key: signature(item, spec['properties'][key], key)
-                    for key, item in value.items()}
-        if spec.get('type') == 'array':
-            if field == 'lines':
-                return None
-            return [signature(item, spec['items'], field) for item in value]
-        if (spec.get('type') == 'string' and not {'enum', 'pattern', 'const'} & spec.keys()
-                and field not in ('unit', 'expression', 'symbol')):
-            return None
-        return value
-
-    return [signature(tile, variants[tile['type']]) for tile in document['tiles']]
 
 
 def validate_bundle(paths):

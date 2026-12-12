@@ -43,6 +43,19 @@ function searchCatalog(input){
   },250);
 }
 async function followDisplay(){const epoch=++explainEpoch;const active=await api('/api/explain/active');if(epoch!==explainEpoch)return;explainFollow=true;explainRecord=active.explanation;explainDisplay=active.display;explainPollFailed=false;await enterPage('dashboard')}
+// The available sheet budget includes its heading/footer, not the entire monitor.
+function explainAvailableHeight(sheet){
+  const clearance=session?.user?.role==='admin'?54:12;
+  return window.innerHeight-sheet.getBoundingClientRect().top-window.scrollY-clearance;
+}
+function explainChatContext(){
+  const sheet=document.getElementById('explain-sheet');
+  if(!sheet)throw new Error('Open the Explain display before sending.');
+  const dimension=value=>Math.max(1,Math.min(16384,Math.floor(value)));
+  return {context_version:1,viewport:{width:dimension(sheet.clientWidth),height:dimension(explainAvailableHeight(sheet)),
+    focus_mode:document.body.classList.contains('ex-focus')},view:{mode:explainFollow?'following':'local_preview',
+    document_id:explainRecord?.document.id??null,revision:explainRecord?.revision??null}};
+}
 // Use spare viewport height for typography; never shrink below the normal layout.
 function fitExplainSheet(){
   const sheet=document.getElementById('explain-sheet');
@@ -50,9 +63,7 @@ function fitExplainSheet(){
   const set=scale=>sheet.style.setProperty('--ex-scale',String(scale));
   set(1);
   if(!sheet.querySelector('.ex-grid')||!matchMedia('(min-width:1201px) and (min-height:700px)').matches||matchMedia('print').matches)return;
-  // Leave clearance for the fixed composer independent of its visibility.
-  const clearance=session?.user?.role==='admin'?54:12;
-  const available=window.innerHeight-sheet.getBoundingClientRect().top-window.scrollY-clearance;
+  const available=explainAvailableHeight(sheet);
   const fits=()=>sheet.getBoundingClientRect().height<=available&&sheet.scrollWidth<=sheet.clientWidth+1;
   if(!fits())return;
   let low=1,high=Math.max(1.8,Math.min(2.4,window.innerHeight/900));

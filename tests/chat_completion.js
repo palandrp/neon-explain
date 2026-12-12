@@ -13,8 +13,9 @@ function fixture(){
   const elements={'input':input,'[type=submit]':submit,'[data-ex-chat-clear]':clear,'.ex-chat-status':status,'.ex-chat-activity':activity,'.ex-chat-detail':detail};
   const pending=[], progress=[], intervals=new Map(), timers=new Map();let seq=0;
   const sandbox={TextEncoder,crypto:{getRandomValues(a){a.fill(10);return a}},document:{addEventListener(){},querySelector(){return null}},
-    matchMedia:()=>({matches:reduced}),state:{chat_enabled:true},session:{user:{role:'admin'}},page:'catalog',explainFollow:true,
-    followDisplay:async()=>{},pollExplain(){},
+    matchMedia:()=>({matches:reduced}),state:{chat_enabled:true},session:{user:{role:'admin'}},page:'catalog',explainFollow:true,explainEpoch:0,
+    explainChatContext(){return {context_version:1,viewport:{width:1800,height:900,focus_mode:true},view:{mode:sandbox.explainFollow?'following':'local_preview',document_id:'open-sheet',revision:2}}},
+    renderUpdatedSheet(){},pollExplain(){},
     api(url,body){return new Promise((resolve,reject)=>(url.includes('chat-progress')?progress:pending).push({url,body,resolve,reject}))},
     setInterval(fn,ms){assert.ok([1500,3000].includes(ms));intervals.set(++seq,{fn,ms});return seq},clearInterval(id){intervals.delete(id)},
     setTimeout(fn,ms){assert.equal(ms,210000);timers.set(++seq,fn);return seq},clearTimeout(id){timers.delete(id)},
@@ -50,6 +51,8 @@ function fixture(){
   assert.equal(f.input.disabled,true);assert.equal(f.submit.disabled,true);
   await f.send();assert.equal(f.pending.length,1);
   assert.equal(f.panel.dataset.busy,'true');assert.match(f.pending[0].body.request_id,/^[0-9a-f]{32}$/);
+  assert.equal(f.pending[0].body.context.view.document_id,'open-sheet');
+  assert.equal(f.pending[0].body.context.viewport.width,1800);
   assert.equal(f.intervals.size,2);assert.ok(f.activity.textContent);
   const rotate=f.tick(3000),tick=f.tick(1500),initial=f.activity.textContent;
   rotate();assert.notEqual(f.activity.textContent,initial);
@@ -77,5 +80,15 @@ function fixture(){
   assert.equal(f.log.length,count);assert.equal(f.status.textContent,'Error');
   const fourth=f.send();await flush();f.pending[3].reject(new Error('Gateway unavailable'));await fourth;
   assert.equal(f.input.disabled,false);assert.equal(f.timers.size,0);assert.equal(f.intervals.size,0);assert.match(f.detail.textContent,/No automatic retry/);
-  console.log('PASS: shuffled pools, phase isolation, rotation, reduced motion, hidden view, command receipt, dialogue, duplicate submission, timeout, late completion, HTTP failure');
+  const preview=fixture();preview.evaluate("page='dashboard';explainFollow=false");
+  const fifth=preview.send();await flush();
+  assert.equal(preview.pending[0].body.context.view.mode,'local_preview');
+  assert.equal(preview.evaluate('explainFollow'),false);
+  preview.evaluate('explainEpoch++'); // User chose another sheet during the request.
+  preview.pending[0].resolve({reply:'Ready',reply_kind:'status'});await fifth;
+  assert.equal(preview.evaluate('explainFollow'),false);
+  preview.input.value='Show another sheet';const sixth=preview.send();await flush();
+  preview.pending[1].resolve({reply:'Ready',reply_kind:'status'});await sixth;
+  assert.equal(preview.evaluate('explainFollow'),true);
+  console.log('PASS: shuffled pools, phase isolation, rotation, reduced motion, hidden view, command receipt, dialogue, duplicate submission, timeout, late completion, HTTP failure, preview snapshot');
 })().catch(err=>{console.error(err);process.exitCode=1});

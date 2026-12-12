@@ -162,16 +162,22 @@ async function exChatSend(event){
   const messages=exChatContext(message);exChatBusy=true;exChatSync();exChatStatus('Waiting for the agent…','Working');
   let stopProgress=()=>{},stopActivity=()=>{};
   try{
+    // Snapshot the actual open sheet before any await or display transition.
+    const context=explainChatContext(), epoch=explainEpoch;
     stopActivity=exChatStartActivity();
-    if(!explainFollow)await exChatWait(followDisplay());
     input.value='';exChatMessage('user',message);
     const id=exChatRequestId();
     stopProgress=exChatWatchProgress(id);
-    const response=await exChatWait(api('/api/explain/chat',id?{messages,request_id:id}:{messages}));
+    const response=await exChatWait(api('/api/explain/chat',id?{messages,context,request_id:id}:{messages,context}));
     exChatHistory=[...messages,{role:'assistant',content:response.reply}].slice(-20);
     exChatMessage('assistant',response.reply,response.reply_kind);
     if(response.reply_kind==='status')exChatStatus('','Ready');
     else exChatStatus('Reply available in chat history.','Reply ready');
+    // Do not take the user away from a sheet chosen while the agent was working.
+    // Resume the existing shared-display following behavior only after HTTP completion.
+    if(context.view.mode==='local_preview'&&page==='dashboard'&&epoch===explainEpoch){
+      explainEpoch++;explainFollow=true;renderUpdatedSheet();
+    }
   }catch(error){exChatStatus(error.message+' No automatic retry.','Error');input.value=message;}
   finally{stopProgress();stopActivity();exChatBusy=false;exChatSync();if(page==='dashboard'&&exChatOpen&&!exChatHistoryOpen&&(document.activeElement===document.body||exChatPanel.contains(document.activeElement)))input.focus();pollExplain()}
 }

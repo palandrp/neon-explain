@@ -33,9 +33,9 @@ class LocalCatalog:
         with self._transaction() as connection:
             return operation(connection, *args, **kwargs)
 
-    def _write(self, operation, *args, metadata=False):
+    def _write(self, operation, *args, metadata=False, **kwargs):
         with self._transaction(write=True) as connection:
-            result = operation(connection, *args, lambda *a: self._audit(connection, *a))
+            result = operation(connection, *args, lambda *a: self._audit(connection, *a), **kwargs)
             return catalog.metadata(result) if metadata else result
 
     def search(self, query='', limit=30, offset=0, include_archived=False, *, grouped=False):
@@ -54,10 +54,10 @@ class LocalCatalog:
         return self._read(catalog.revisions, ident, limit, offset)
 
     def save(self, document, expected_revision):
-        return self._write(catalog.save, document, expected_revision, metadata=True)
+        return self._write(catalog.save, document, expected_revision, metadata=True, agent=True)
 
     def replace_tile(self, ident, tile, expected_revision):
-        return self._write(catalog.replace_tile, ident, tile, expected_revision, metadata=True)
+        return self._write(catalog.replace_tile, ident, tile, expected_revision, metadata=True, agent=True)
 
     def archive(self, ident, expected_revision):
         return self._write(catalog.archive, ident, expected_revision, metadata=True)
@@ -66,7 +66,7 @@ class LocalCatalog:
         return self._write(catalog.restore, ident, revision, expected_revision, metadata=True)
 
     def show(self, ident, expected_revision):
-        return self._write(catalog.show, ident, expected_revision)
+        return self._write(catalog.show, ident, expected_revision, agent=True)
 
     def clear(self):
         return self._write(catalog.clear)

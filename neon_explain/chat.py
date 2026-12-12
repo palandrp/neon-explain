@@ -6,6 +6,7 @@ import re
 import threading
 from .json_codec import decode
 from . import chat_progress
+from .chat_context import gateway_messages
 from .http_input import SocketDeadline
 from .agent_policy import chat_instructions
 
@@ -116,7 +117,7 @@ def check_gateway():
         conn.close()
 
 
-def reply(payload, *, owner=None, request_id=None):
+def reply(payload, *, owner=None, request_id=None, context=None):
     if request_id is not None and not chat_progress.valid_id(request_id):
         raise ChatError(400, 'Invalid request ID.')
     messages = history(payload)
@@ -135,6 +136,7 @@ def reply(payload, *, owner=None, request_id=None):
         if mode == 'commands':
             # Never feed client-supplied assistant prose back in command mode.
             messages = [m if m['role'] == 'user' else {'role': 'assistant', 'content': COMMAND_RECEIPT} for m in messages]
+        messages = gateway_messages(messages, context)
         body = json.dumps({'model': model, 'stream': request_id is not None,
                            'messages': [{'role': 'system', 'content': chat_instructions(mode)}, *messages]}, ensure_ascii=False).encode()
         # Operator-configured host and fixed path; no redirects or ambient HTTP proxy.

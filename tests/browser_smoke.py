@@ -241,6 +241,21 @@ with sync_playwright() as p:
     pg.locator('#ex-locale').select_option(ru['id']);pg.wait_for_function("document.querySelector('#explain-sheet').lang==='ru'")
     assert pg.locator('#ex-connection').text_content()=='Local preview'
     assert pg.locator('.ex-tile').count()==14
+    context=pg.evaluate('explainChatContext()')
+    assert context['view']=={'mode':'local_preview','document_id':ru['id'],'revision':1}
+    assert context['viewport']['width']==pg.locator('#explain-sheet').evaluate('e=>e.clientWidth')
+    assert context['viewport']['height']<=1080-54
+    assert context['viewport']['focus_mode'] is False
+    pg.get_by_role('button',name='Focus view').click()
+    focused=pg.evaluate('explainChatContext()')
+    assert focused['view']==context['view'] and focused['viewport']['focus_mode'] is True
+    assert focused['viewport']['width']>context['viewport']['width']
+    pg.set_viewport_size({'width':390,'height':844})
+    mobile=pg.evaluate('explainChatContext()')
+    assert 0<mobile['viewport']['width']<=390 and 0<mobile['viewport']['height']<=844-54
+    assert mobile['view']==context['view']
+    pg.set_viewport_size({'width':1920,'height':1080})
+    pg.get_by_role('button',name='Exit focus').click()
     pg.locator('#ex-locale').select_option(SEED['id']);pg.wait_for_function("document.querySelector('#explain-sheet').lang==='en'")
     pg.locator('#ex-locale').blur();pg.keyboard.press('a');assert pg.locator('.ex-chat-panel').is_visible()
     pg.locator('#ex-chat-input').press_sequentially('facl');assert pg.locator('#ex-chat-input').input_value()=='facl'

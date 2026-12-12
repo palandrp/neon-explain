@@ -146,7 +146,7 @@ class SecurityTests(unittest.TestCase):
             start=time.monotonic()
             try:
                 with self.assertRaises(chat.ChatError) as caught: chat.reply({'messages':[{'role':'user','content':'test'}]})
-                self.assertEqual(caught.exception.status,502);self.assertLess(time.monotonic()-start,1)
+                self.assertEqual(caught.exception.status,504);self.assertLess(time.monotonic()-start,1)
                 self.assertTrue(chat.BUSY.acquire(False));chat.BUSY.release()
             finally: stop.set();worker.join(2)
 

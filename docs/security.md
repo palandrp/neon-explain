@@ -66,11 +66,16 @@ ambient HTTP proxies.
 MCP accepts at most 768 KiB per HTTP request, 16 concurrent connections and a
 20-second input deadline (including headers). The socket inactivity timeout is
 15 seconds. Chat accepts at most 64 KiB of wire JSON, 21 messages, 40,000 UTF-8
-bytes of context and 256 KiB of gateway response. Only one gateway request is
-active per app process. Dialogue replies are bounded to 1,000 UTF-8 bytes. The gateway HTTP exchange is bounded by a 180-second
-wall-clock deadline after connection establishment, in addition to socket
-inactivity timeouts; DNS/connect and model-side work are not cancelled by this
-limit. The browser listener still inherits Core's header parsing and timeout
+bytes of context. Gateway responses are limited to 256 KiB for JSON or 4 MiB
+for SSE (256 KiB per frame, at most 4,096 distinct tool IDs and 256 active tools).
+Only one gateway request is active per app process. Dialogue replies are bounded
+to 1,000 UTF-8 bytes. Streaming chat uses a renewable 120-second inactivity
+budget and a nonrenewable 900-second wall-clock budget after connection
+establishment. Only new tool lifecycle events or nonblank model deltas renew
+the inactivity budget; status messages, polling and keepalives do not. Legacy
+non-streaming requests retain the 180-second budget. Connect uses a 10-second
+socket timeout; DNS resolution and remote model/tool work are not guaranteed
+cancelled when the local deadline expires. The browser watchdog is 960 seconds. The browser listener still inherits Core's header parsing and timeout
 policy. Tool execution and retained catalog history are not subject to a total
 storage quota; monitor volume usage and backups. A hostile authorized agent can
 still exhaust available storage or CPU with repeated valid requests.

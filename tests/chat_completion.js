@@ -18,7 +18,7 @@ function fixture(){
     renderUpdatedSheet(){},pollExplain(){},
     api(url,body){return new Promise((resolve,reject)=>(url.includes('chat-progress')?progress:pending).push({url,body,resolve,reject}))},
     setInterval(fn,ms){assert.ok([1500,3000].includes(ms));intervals.set(++seq,{fn,ms});return seq},clearInterval(id){intervals.delete(id)},
-    setTimeout(fn,ms){assert.equal(ms,210000);timers.set(++seq,fn);return seq},clearTimeout(id){timers.delete(id)},
+    setTimeout(fn,ms){assert.equal(ms,960000);timers.set(++seq,fn);return seq},clearTimeout(id){timers.delete(id)},
     panel:{dataset:{},querySelector:s=>elements[s]},log};
   vm.createContext(sandbox);
   vm.runInContext(source+`\nexChatPanel=panel;exChatOpen=true;exChatMessage=(...args)=>log.push(args);`,sandbox);
@@ -62,7 +62,9 @@ function fixture(){
   f.hide(false);rotate();assert.notEqual(f.activity.textContent,rotated);
   const current=f.activity.textContent;tick();tick();assert.equal(f.progress.length,1);
   f.progress[0].resolve({phase:'tools'});await flush();assert.equal(f.status.textContent,'Using tools');assert.equal(f.activity.title,'The agent is using tools…');assert.equal(f.activity.textContent,current);
-  tick();f.progress[1].resolve({phase:'thinking'});await flush();assert.equal(f.status.textContent,'Thinking');
+  tick();f.progress[1].resolve({phase:'thinking',active:true,elapsed_seconds:240,idle_seconds:3,completed_tools:7});await flush();assert.equal(f.status.textContent,'Thinking');
+  assert.match(f.detail.textContent,/7 tool calls completed.*Last progress 3s ago.*240s elapsed/);
+  assert.equal(f.timers.size,1);
   tick();
   f.pending[0].resolve({reply:'Ready for your next question.',reply_kind:'status'});await first;
   assert.equal(f.status.textContent,'Ready');assert.equal(f.detail.textContent,'');assert.equal(f.intervals.size,0);assert.equal(f.panel.dataset.busy,'false');assert.equal(f.activity.textContent,'');

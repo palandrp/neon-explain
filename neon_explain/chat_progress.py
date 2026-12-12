@@ -5,10 +5,13 @@ heartbeat payloads are not forwarded to the browser.
 """
 import re
 import threading
+import time
+from dataclasses import dataclass
 from .json_codec import decode
 
 MAX_FRAME = 256 * 1024
 MAX_STREAM = 4 * 1024 * 1024
+MAX_TOOL_IDS = 4096
 LOCK = threading.Lock()
 _active = None
 
@@ -17,30 +20,65 @@ def valid_id(value):
     return isinstance(value, str) and re.fullmatch(r'[0-9a-f]{32}', value) is not None
 
 
+@dataclass
+class RequestActivity:
+    owner: object
+    request_id: str
+    started: float
+    last_progress: float
+    phase: str = 'waiting'
+    completed_tools: int = 0
+
+
+def _matches(owner, request_id):
+    return _active is not None and (_active.owner, _active.request_id) == (owner, request_id)
+
+
 def begin(owner, request_id):
     global _active
     with LOCK:
-        _active = (owner, request_id, 'waiting')
+        now = time.monotonic()
+        _active = RequestActivity(owner, request_id, now, now)
 
 
 def update(owner, request_id, phase):
-    global _active
     if phase not in ('waiting', 'thinking', 'tools', 'working'):
         raise ValueError('Invalid activity phase.')
     with LOCK:
-        if _active and _active[:2] == (owner, request_id):
-            _active = (owner, request_id, phase)
+        if _matches(owner, request_id):
+            _active.phase = phase
+
+
+def activity(owner, request_id, kind):
+    if kind not in ('tool_started', 'tool_completed', 'model_delta'):
+        raise ValueError('Invalid progress kind.')
+    with LOCK:
+        if _matches(owner, request_id):
+            _active.last_progress = time.monotonic()
+            if kind == 'tool_completed':
+                _active.completed_tools += 1
 
 
 def get(owner, request_id):
     with LOCK:
-        return _active[2] if _active and _active[:2] == (owner, request_id) else 'waiting'
+        return _active.phase if _matches(owner, request_id) else 'waiting'
+
+
+def snapshot(owner, request_id):
+    with LOCK:
+        if not _matches(owner, request_id):
+            return {'phase': 'waiting', 'active': False}
+        now = time.monotonic()
+        return {'phase': _active.phase, 'active': True,
+                'elapsed_seconds': int(now - _active.started),
+                'idle_seconds': int(now - _active.last_progress),
+                'completed_tools': _active.completed_tools}
 
 
 def end(owner, request_id):
     global _active
     with LOCK:
-        if _active and _active[:2] == (owner, request_id):
+        if _matches(owner, request_id):
             _active = None
 
 
@@ -73,10 +111,11 @@ def frames(response, deadline):
                 data.append(value)
 
 
-def completion(response, deadline, mode, notify):
+def completion(response, deadline, mode, notify, activity=lambda kind: None):
     """Return final text only for dialogue; require a successful terminal event."""
     finished = False
     active_tools = set()
+    completed_tools = set()
     content = []
     for event, raw in frames(response, deadline):
         if event == b'message' and raw == b'[DONE]':
@@ -87,13 +126,18 @@ def completion(response, deadline, mode, notify):
             data = decode(raw)
             ident, status = data.get('toolCallId'), data.get('status')
             if isinstance(ident, str) and 0 < len(ident) <= 256:
-                if status == 'running':
-                    if len(active_tools) >= 256:
-                        raise ValueError('Too many active tool calls.')
+                if status == 'running' and ident not in active_tools and ident not in completed_tools:
+                    if len(active_tools) >= 256 or len(active_tools) + len(completed_tools) >= MAX_TOOL_IDS:
+                        raise ValueError('Too many tool calls.')
                     active_tools.add(ident)
+                    activity('tool_started')
                     notify('tools')
-                elif status == 'completed':
+                elif status == 'completed' and ident not in completed_tools:
+                    if ident not in active_tools and len(active_tools) + len(completed_tools) >= MAX_TOOL_IDS:
+                        raise ValueError('Too many tool calls.')
                     active_tools.discard(ident)
+                    completed_tools.add(ident)
+                    activity('tool_completed')
                     notify('tools' if active_tools else 'working')
             continue
         if event == b'hermes.status':
@@ -117,12 +161,18 @@ def completion(response, deadline, mode, notify):
                 raise ValueError('Agent turn did not finish normally.')
             finished = True
         delta = choice.get('delta', {})
-        if delta.get('reasoning_content'):
+        reasoning = delta.get('reasoning_content')
+        if reasoning is not None and not isinstance(reasoning, str):
+            raise ValueError('Invalid gateway reasoning delta.')
+        if reasoning and reasoning.strip():
+            activity('model_delta')
             notify('tools' if active_tools else 'thinking')
         text = delta.get('content')
         if text is not None and not isinstance(text, str):
             raise ValueError('Invalid gateway content.')
         if text:
+            if text.strip() and not (reasoning and reasoning.strip()):
+                activity('model_delta')
             notify('tools' if active_tools else 'working')
             if mode == 'dialogue':
                 content.append(text)

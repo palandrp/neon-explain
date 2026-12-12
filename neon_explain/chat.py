@@ -1,12 +1,14 @@
 """Bounded, local-admin chat bridge to an external agent gateway."""
 import http.client
 import json
+import logging
 import os
 import re
 import threading
 from .json_codec import decode
 from . import chat_progress
 from .chat_context import gateway_messages
+from .chat_deadline import ActivityDeadline
 from .http_input import SocketDeadline
 from .agent_policy import chat_instructions
 
@@ -18,7 +20,11 @@ MAX_HISTORY = 21
 MAX_CONTENT = 12000  # UTF-8 bytes per message
 MAX_HISTORY_BYTES = 40000
 MAX_RESPONSE = 256 * 1024
-TIMEOUT = 180
+TIMEOUT = 180  # Legacy non-streaming calls.
+IDLE_TIMEOUT = 120
+TOTAL_TIMEOUT = 900
+CONNECT_TIMEOUT = 10
+LOG = logging.getLogger(__name__)
 BUSY = threading.BoundedSemaphore(1)
 MAX_REPLY = 1000  # UTF-8 bytes; dialogue is an operational acknowledgement, not a sheet.
 COMMAND_RECEIPT = 'Ready for your next question.'
@@ -140,17 +146,23 @@ def reply(payload, *, owner=None, request_id=None, context=None):
         body = json.dumps({'model': model, 'stream': request_id is not None,
                            'messages': [{'role': 'system', 'content': chat_instructions(mode)}, *messages]}, ensure_ascii=False).encode()
         # Operator-configured host and fixed path; no redirects or ambient HTTP proxy.
-        conn = http.client.HTTPConnection(host, port, timeout=TIMEOUT)
+        conn = http.client.HTTPConnection(host, port, timeout=CONNECT_TIMEOUT)
         conn.connect()
-        deadline = SocketDeadline(conn.sock, TIMEOUT)
+        idle, total = (IDLE_TIMEOUT, TOTAL_TIMEOUT) if request_id is not None else (TIMEOUT, TIMEOUT)
+        # The watchdog, not a per-read timeout, governs the response lifetime.
+        conn.sock.settimeout(total)
+        deadline = ActivityDeadline(conn.sock, idle, total)
         conn.request('POST', '/v1/chat/completions', body=body,
                      headers={'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token})
         response = conn.getresponse()
         if response.status != 200:
             raise ChatError(502, 'Agent gateway rejected the request. Check gateway and credentials.')
         if request_id is not None and response.getheader('Content-Type', '').split(';', 1)[0].strip().lower() == 'text/event-stream':
+            def activity(kind):
+                deadline.touch()
+                chat_progress.activity(owner, request_id, kind)
             content = chat_progress.completion(response, deadline, mode,
-                lambda phase: chat_progress.update(owner, request_id, phase))
+                lambda phase: chat_progress.update(owner, request_id, phase), activity)
         else:
             # Legacy callers and gateways which return a complete JSON response.
             raw = response.read(MAX_RESPONSE + 1)
@@ -164,6 +176,7 @@ def reply(payload, *, owner=None, request_id=None, context=None):
             if not isinstance(message, dict) or 'content' not in message:
                 raise ChatError(502, 'Invalid gateway completion.')
             content = message['content']
+        deadline.check()
         if mode == 'commands':
             if content is not None and not isinstance(content, str):
                 raise ChatError(502, 'Invalid gateway completion.')
@@ -177,6 +190,12 @@ def reply(payload, *, owner=None, request_id=None, context=None):
     except ChatError:
         raise
     except (OSError, http.client.HTTPException, ValueError, KeyError, IndexError, TypeError, AttributeError) as exc:
+        reason = deadline.reason() if deadline is not None else None
+        if reason:
+            LOG.warning('Agent request deadline exceeded: %s.', reason)
+            message = ('The agent has stopped reporting progress.' if reason == 'idle'
+                       else 'The agent reached the maximum request duration.')
+            raise ChatError(504, message + ' Some changes may have been saved; check the shared display before retrying.') from exc
         raise ChatError(502, 'Agent connection or response failed. Check the shared display before retrying.') from exc
     finally:
         if deadline is not None:

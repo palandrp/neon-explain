@@ -58,7 +58,7 @@ def handle(handler,path,method):
         except ValueError as exc: raise Error(400, 'Invalid request ID.') from exc
         if set(params) != {'id'} or len(params['id']) != 1 or not chat_progress.valid_id(params['id'][0]):
             raise Error(400, 'Invalid request ID.')
-        handler.send(200, {'phase': chat_progress.get(user['id'], params['id'][0])})
+        handler.send(200, chat_progress.snapshot(user['id'], params['id'][0]))
         return True
     if method!='GET' or path not in ('/api/explain/display','/api/explain/document','/api/explain/catalog','/api/explain/active'): return False
     with db.transaction() as c:

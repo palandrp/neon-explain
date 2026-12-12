@@ -1,8 +1,9 @@
 "use strict";
 // Keep the composer and transcript outside the sheet subtree.
 let exChatPanel=null, exChatOpen=false, exChatBusy=false, exChatHistory=[], exChatHistoryOpen=false;
-// UI deadline is independent of gateway completion; it does not cancel agent work.
-const EX_CHAT_WAIT_MS=210000;
+// Server owns inactivity decisions. Browser is a final safety net (15 min server
+// budget plus request/connection/delivery grace); it does not cancel agent work.
+const EX_CHAT_WAIT_MS=960000;
 async function exChatWait(promise){
   let timer;
   try{
@@ -18,15 +19,18 @@ function exChatRequestId(){
 }
 function exChatWatchProgress(id){
   if(!id)return ()=>{};
-  let stopped=false, pending=false, last='waiting';
+  let stopped=false, pending=false, last='';
   const phases={waiting:['Waiting for the agent…','Working'],thinking:['The agent is thinking…','Thinking'],tools:['The agent is using tools…','Using tools'],working:['The agent is working…','Working']};
   const timer=setInterval(async()=>{
     if(stopped||pending||document.hidden)return;
     pending=true;
     try{
       const result=await api('/api/explain/chat-progress?id='+id);
-      if(!stopped&&state.chat_enabled&&Object.hasOwn(phases,result.phase)&&last!==result.phase){
-        last=result.phase;exChatStatus(...phases[last]);
+      if(!stopped&&state.chat_enabled&&Object.hasOwn(phases,result.phase)){
+        const [message,short]=phases[result.phase];
+        const counts=result.active===true&&[result.elapsed_seconds,result.idle_seconds,result.completed_tools].every(n=>Number.isSafeInteger(n)&&n>=0);
+        const detail=counts?`${message} · ${result.completed_tools} tool calls completed · Last progress ${result.idle_seconds}s ago · ${result.elapsed_seconds}s elapsed`:message;
+        if(last!==detail){last=detail;exChatStatus(detail,short)}
       }
     }catch(error){/* A failed activity probe must not affect the running request. */}
     finally{pending=false}

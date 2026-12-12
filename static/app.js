@@ -56,8 +56,35 @@ function explainChatContext(){
     focus_mode:document.body.classList.contains('ex-focus')},view:{mode:explainFollow?'following':'local_preview',
     document_id:explainRecord?.document.id??null,revision:explainRecord?.revision??null}};
 }
-// Use spare viewport height for typography; never shrink below the normal layout.
+// Explain owns the mount lifecycle; Visual owns all adaptive geometry.
+let explainLayoutStop=null, explainLayoutWatch=null, explainResizeTimer=null;
+function stopExplainLayout(){
+  clearTimeout(explainResizeTimer);explainResizeTimer=null;
+  explainLayoutWatch?.disconnect();explainLayoutWatch=null;
+  const stop=explainLayoutStop;explainLayoutStop=null;stop?.();
+}
+function mountExplainLayout(){
+  const grid=document.querySelector('#explain-sheet .ex-grid');
+  if(!grid?.isConnected||!grid.children.length||matchMedia('print').matches||
+     typeof NEONSheetLayout==='undefined'||typeof NEONJointLayout==='undefined')return;
+  try{
+    explainLayoutStop=NEONSheetLayout.observe(grid,{jointPlanner:NEONJointLayout.compose});
+    // Core can replace its entire shell (including About) without a product hook.
+    const watch=new MutationObserver(()=>{
+      if(!grid.isConnected&&explainLayoutWatch===watch)stopExplainLayout();
+    });
+    explainLayoutWatch=watch;
+    for(let el=grid.parentElement;el;el=el.parentElement)watch.observe(el,{childList:true});
+  }catch(error){stopExplainLayout();console.warn('Adaptive Visual layout unavailable.',error)}
+}
 function fitExplainSheet(){
+  // Measure the legacy grid once for typography, then let Visual compose at that scale.
+  // Never run the typography search against stale adaptive placement or resize probes.
+  stopExplainLayout();
+  try{fitExplainTypography()}finally{mountExplainLayout()}
+}
+// Use spare viewport height for typography; never shrink below the normal layout.
+function fitExplainTypography(){
   const sheet=document.getElementById('explain-sheet');
   if(!sheet)return;
   const set=scale=>sheet.style.setProperty('--ex-scale',String(scale));
@@ -75,11 +102,18 @@ function fitExplainSheet(){
   }
   set(low);
 }
-window.addEventListener('resize',fitExplainSheet);
-window.addEventListener('beforeprint',()=>document.getElementById('explain-sheet')?.style.removeProperty('--ex-scale'));
+window.addEventListener('resize',()=>{
+  if(!explainLayoutStop){fitExplainSheet();return}
+  // Visual handles live resizing; only recompute the host font budget after it settles.
+  clearTimeout(explainResizeTimer);explainResizeTimer=setTimeout(fitExplainSheet,150);
+});
+window.addEventListener('beforeprint',()=>{
+  stopExplainLayout();document.getElementById('explain-sheet')?.style.removeProperty('--ex-scale');
+});
 window.addEventListener('afterprint',fitExplainSheet);
 document.fonts?.ready.then(fitExplainSheet);
 function renderUpdatedSheet(){
+  stopExplainLayout();
   const active=document.activeElement;
   const key=active?.matches('.ex-controls button')?Object.keys(active.dataset)[0]:null;
   const localeFocused=active?.id==='ex-locale';
@@ -107,7 +141,7 @@ async function pollExplain(){
 Object.assign(NEON_UI,{
   nav: role=>role==='admin'?['dashboard','catalog','audit']:['dashboard','catalog'],
   onLoad(){explainEpoch++;explainCatalog=state.catalog||[];explainDisplay=state.display;if(explainFollow||!explainRecord)explainRecord=state.explanation},
-  views:()=>({dashboard:()=>explainSheet(explainRecord,explainFollow),catalog:catalogView}),
+  views:()=>{stopExplainLayout();return {dashboard:()=>explainSheet(explainRecord,explainFollow),catalog:catalogView}},
   breadcrumb: p=>p==='dashboard'?'VISUAL REFERENCE':p==='catalog'?'KNOWLEDGE CATALOG':'SYSTEM',
   async enter(p){
     const epoch=++catalogSearchEpoch;clearTimeout(catalogSearchTimer);explainEpoch++;

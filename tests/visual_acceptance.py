@@ -130,7 +130,8 @@ def acceptance(*, fixture_transport=False):
                     html = re.sub(r'<script defer src="[^"<>]+"></script>', '', html)
                     page.set_content(html)
                     page.evaluate("docs=>{window.neonFixtures=docs;window.fetch=async path=>{const name=new URL(path,'http://fixture.invalid/').pathname.slice(10,-5);return {ok:Object.hasOwn(window.neonFixtures,name),json:async()=>window.neonFixtures[name]}}}", fixtures)
-                    for name in ('visual-assets.js', 'diagrams.js', 'charts.js', 'renderer.js', 'preview.js'):
+                    for name in ('visual-assets.js', 'diagrams.js', 'charts.js', 'renderer.js',
+                                 'tile-layout.js', 'sheet-layout.js', 'semantic-layout.js', 'joint-layout.js', 'preview.js'):
                         page.add_script_tag(content=(VISUAL / 'static' / name).read_text())
                 else:
                     def restrict(route):

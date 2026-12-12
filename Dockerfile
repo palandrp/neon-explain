@@ -9,6 +9,7 @@ COPY core/neon_core /app/core/neon_core
 COPY core/static /app/core/static
 COPY ${PRODUCT_PACKAGE} /app/${PRODUCT_PACKAGE}
 COPY visual/neon_visual /app/visual/neon_visual
+COPY visual/static/tile-layout.js visual/static/sheet-layout.js visual/static/semantic-layout.js visual/static/joint-layout.js visual/static/tile-layout.css visual/static/sheet-layout.css /app/visual/static/
 COPY visual/static/renderer.js visual/static/tiles.css visual/static/diagrams.js visual/static/diagrams.css visual/static/charts.js visual/static/charts.css visual/static/visual-assets.js visual/static/visual-assets.css /app/visual/static/
 ENV PYTHONPATH=/app/core:/app:/app/visual NEON_PRODUCT_STATIC=/app/static
 COPY static /app/static

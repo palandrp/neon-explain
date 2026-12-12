@@ -15,6 +15,7 @@ The application and private MCP listener share an image and SQLite database.
 | Visual tile validation | `neon_visual.schema.validate_tiles`, tile schema | `visual/neon_visual/` |
 | Asset lookup | `AssetRegistry` | `visual/neon_visual/visual_assets/` |
 | Rendering | `NEONVisual.renderTile(tile, index)` | `visual/static/` |
+| Adaptive layout | `NEONSheetLayout.observe(grid, {jointPlanner: NEONJointLayout.compose})` | `visual/static/`; Explain owns mount/cleanup |
 | Workspace | Sheet, catalog, localization, focus and chat | `static/app.js`, `static/explain.css`, `static/chat.js` |
 | Agent transport | MCP tools and chat gateway | `mcp_server.py`, `chat.py`, `scripts/agent_adapters/` |
 
@@ -24,6 +25,15 @@ visual implementations. The product Dockerfile follows the pinned Core runtime
 recipe and includes Visual's Python package and browser assets; the Core submodule
 and shared runtime remain unchanged. Static routes expose only explicitly listed
 files, and the visual renderer consumes validated data rather than agent markup.
+
+Explain uses joint composition by default on mounted screen sheets. It first
+chooses its existing typography budget against the unmodified grid, then
+mounts the Visual observer at that scale. Visual handles measured tile widths,
+internal layout and sheet placement; authored spans and DOM order are retained.
+Rendered geometry is transient, not persisted or sent to the agent as a
+prepublication measurement. Explain cleans up before replacing sheets and
+printing, and remounts after a screen-size or typography change. Vertical
+scrolling remains available for dense content.
 
 ## Contracts and dependencies
 

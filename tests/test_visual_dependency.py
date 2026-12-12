@@ -63,7 +63,9 @@ class VisualDependencyTests(unittest.TestCase):
     def test_static_routes_point_to_pinned_sources(self):
         from neon_explain.product import STATIC_ASSETS
         for name in ('tiles.css','renderer.js','charts.js','charts.css','diagrams.js',
-                     'diagrams.css','visual-assets.js','visual-assets.css'):
+                     'diagrams.css','visual-assets.js','visual-assets.css',
+                     'tile-layout.js','sheet-layout.js','semantic-layout.js','joint-layout.js',
+                     'tile-layout.css','sheet-layout.css'):
             actual=(ROOT/'static'/STATIC_ASSETS['/'+name]).resolve()
             self.assertEqual(actual,ROOT/'visual/static'/name)
             self.assertTrue(actual.is_file())
@@ -72,6 +74,9 @@ class VisualDependencyTests(unittest.TestCase):
         recipe=(ROOT/'Dockerfile').read_text()
         self.assertIn('COPY visual/neon_visual /app/visual/neon_visual',recipe)
         self.assertIn('PYTHONPATH=/app/core:/app:/app/visual',recipe)
+        for name in ('tile-layout.js','sheet-layout.js','semantic-layout.js','joint-layout.js',
+                     'tile-layout.css','sheet-layout.css'):
+            self.assertIn('visual/static/'+name,recipe)
         core=ROOT/'core/deploy/Dockerfile'
         if core.is_file():
             for line in core.read_text().splitlines():

@@ -40,6 +40,8 @@ AUTHORING = (
     'Group similar-height tiles; avoid tall diagrams stretching unrelated neighbors. Give the main mechanism a wide tile and concise supporting blocks. '
     'Avoid long horizontal flow cards, narrow tables, excessive wrapping, repeated summaries and empty space. Consider an alternative compact row partition. '
     'Use the available sheet area effectively. If viewport hints exist, compose for that CSS-pixel budget; use it for meaningful visual detail, not filler or stretching. '
+    'Authored spans and order are semantic layout hints. The browser may adapt rendered widths, internal arrangement and positions without changing the document. '
+    'Keep related content adjacent in narrative order; do not rely on exact rendered coordinates or add blank filler to force placement. '
     'Aim for a readable single-screen overview where feasible; allow vertical scrolling for dense content rather than deleting facts or shrinking text. '
     'Native-size diagrams may scroll internally. Use concise labels and meaningful detail. Keep layout and nonlocalized structure across languages: '
     'tile IDs, order, spans, types, assets, tones, geometry, endpoints, bit widths, intervals, values, units, phase/event indices and provenance. '

@@ -312,4 +312,56 @@ with sync_playwright() as p:
                 assert pg.locator('#explain-sheet').evaluate('e=>e.getBoundingClientRect().bottom<=innerHeight'),(doc['id'],width)
         print('Localized rich sheet:',doc['id'])
     print('Quantitative tiles and data tables passed; page errors:',errors)
-    assert not errors;b.close()
+    assert not errors
+    # Keep the legacy renderer regression above, and exercise the actual production
+    # adaptive port in a second page. No stub planner or duplicated geometry engine.
+    layout_css=''.join((root/'visual/static'/name).read_text() for name in ('tile-layout.css','sheet-layout.css'))
+    layout_js='\n'+'\n'.join((root/'visual/static'/name).read_text() for name in
+                            ('tile-layout.js','sheet-layout.js','semantic-layout.js','joint-layout.js'))+'\n'
+    adaptive_html=html.replace('</style><body>',layout_css+'</style><body>',1).replace(
+        '\nNEON_UI.onLoad();renderView();',layout_js+'NEON_UI.onLoad();renderView();',1)
+    adaptive=b.new_page(viewport={'width':1920,'height':1080})
+    adaptive.on('pageerror',lambda e:errors.append(str(e)))
+    adaptive.set_content(adaptive_html)
+    def adaptive_check(doc):
+        adaptive.get_by_role('heading',name=doc['title'],exact=True).wait_for()
+        adaptive.wait_for_selector('.ex-grid.ex-sheet-active')
+        adaptive.evaluate('''async()=>{await document.fonts.ready;
+            await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));}''')
+        assert adaptive.locator('.ex-tile > header > h2').all_text_contents()==[t['title'] for t in doc['tiles']]
+        assert adaptive.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+        assert adaptive.evaluate('''()=>{
+            const boxes=[...document.querySelectorAll('.ex-grid > .ex-tile')].map(t=>t.getBoundingClientRect());
+            return boxes.every((a,i)=>boxes.slice(i+1).every(b=>
+              Math.min(a.right,b.right)-Math.max(a.left,b.left)<=1||
+              Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)<=1));
+        }'''),doc['id']
+    adaptive_check(SEED)
+    adaptive.evaluate("window.oldGrid=document.querySelector('.ex-grid');window.oldTiles=JSON.stringify(explainRecord.document.tiles)")
+    adaptive.get_by_role('button',name='Focus view').click()
+    adaptive_check(SEED)
+    assert adaptive.evaluate("!oldGrid.isConnected&&!oldGrid.classList.contains('ex-sheet-active')&&oldTiles===JSON.stringify(explainRecord.document.tiles)")
+    for width,height in ((390,844),(2560,1440)):
+        adaptive.set_viewport_size({'width':width,'height':height})
+        adaptive.evaluate('fitExplainSheet()')
+        adaptive_check(SEED)
+    adaptive.evaluate("window.oldGrid=document.querySelector('.ex-grid')")
+    adaptive.get_by_role('button',name='Catalog ↗').click()
+    assert adaptive.evaluate("!oldGrid.isConnected&&!oldGrid.classList.contains('ex-sheet-active')&&explainLayoutStop===null")
+    adaptive.get_by_role('button',name='Follow agent display').click()
+    adaptive_check(SEED)
+    adaptive.evaluate("""doc=>{state.explanation={document:doc,revision:1};state.display={id:doc.id,revision:1,display_revision:30};return pollExplain()}""",sre)
+    adaptive_check(sre)
+    adaptive.emulate_media(media='print')
+    adaptive.evaluate("window.dispatchEvent(new Event('beforeprint'))")
+    assert adaptive.locator('.ex-sheet-active,.ex-layout-active').count()==0
+    adaptive.emulate_media(media='screen')
+    adaptive.evaluate("window.dispatchEvent(new Event('afterprint'))")
+    adaptive_check(sre)
+    # Simulate Core replacing its shell without the product's view callback.
+    adaptive.evaluate("window.oldGrid=document.querySelector('.ex-grid');document.querySelector('#view').replaceChildren()")
+    adaptive.wait_for_function("!oldGrid.isConnected&&!oldGrid.classList.contains('ex-sheet-active')&&explainLayoutStop===null")
+    adaptive.close()
+    assert not errors
+    print('Joint Visual composition, immutable document order, responsive mounts, cleanup and print passed')
+    b.close()

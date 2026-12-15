@@ -27,11 +27,15 @@ else
   echo 'MCP: disabled for this start.'
 fi
 # Probe the configured gateway from the running app after local services are ready.
-# The host deadline also bounds Docker exec and DNS stalls.
-if timeout --kill-after=2s 30s docker compose exec -T app python -m neon_explain.chat_readiness; then
+# Allow time for Docker exec to launch the bounded in-container probe.
+echo 'Checking Chat Gateway...'
+if timeout --kill-after=2s 20s docker compose exec -T app python -m neon_explain.chat_readiness; then
   :
 else
   status=$?
+  if [[ $status == 124 || $status == 137 ]]; then
+    echo 'Chat Gateway: Docker exec timed out or was terminated.' >&2
+  fi
   echo "WARNING: Chat Gateway readiness failed (exit $status). Explain remains available. Check the agent gateway and its listener; run scripts/agent.sh hermes-connect chat-check for Hermes." >&2
 fi
 printf '\nReady. Open http://localhost:%s (or configured LOCAL_URL). If no account exists, create an administrator with:\n  docker compose exec app python -m %s.cli user you@example.com admin --local\n' "$NEON_PORT" "$NEON_RUNTIME_MODULE"

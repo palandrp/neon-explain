@@ -4,6 +4,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import io
 import os
 import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+import tempfile
 import threading
 import unittest
 from unittest.mock import patch
@@ -16,7 +21,7 @@ class ReadinessTests(unittest.TestCase):
         output = io.StringIO()
         with (patch.dict(os.environ, env, clear=True),
               contextlib.redirect_stdout(output), contextlib.redirect_stderr(output)):
-            code = chat_readiness.main()
+            code = chat_readiness.probe()
         return code, output.getvalue()
 
     def environment(self, port):
@@ -82,3 +87,64 @@ class ReadinessTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn('dns_failure', output)
         self.assertNotIn('private-host', output)
+
+    def test_worker_deadline_covers_dns_stall(self):
+        # A separate Python process blocks before a TCP socket exists.
+        with tempfile.TemporaryDirectory() as tmp:
+            marker = Path(tmp) / 'dns-pid'
+            source = f"""import os, socket, time, sys
+from pathlib import Path
+sys.path[:] = {sys.path!r}
+from neon_explain import chat_readiness
+def stall(*args, **kwargs):
+    Path({str(marker)!r}).write_text(str(os.getpid()))
+    time.sleep(60)
+socket.getaddrinfo = stall
+sys.exit(chat_readiness.probe())
+"""
+            started = time.monotonic()
+            output = io.StringIO()
+            with (patch.dict(os.environ, self.environment(8642), clear=True),
+                  patch.object(chat_readiness, 'PROBE_TIMEOUT', 4),
+                  contextlib.redirect_stderr(output)):
+                self.assertEqual(chat_readiness.run_worker([sys.executable, '-S', '-u', '-c', source]), 1)
+            self.assertIn('probe deadline exceeded', output.getvalue())
+            self.assertLess(time.monotonic() - started, 10)
+            pid = int(marker.read_text())
+            with self.assertRaises(ProcessLookupError):
+                os.kill(pid, 0)
+
+    def test_worker_deadline_covers_http_stall(self):
+        received, release = threading.Event(), threading.Event()
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def do_GET(self):
+                received.set()
+                release.wait(15)
+
+        server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        source = f"import sys; sys.path[:] = {sys.path!r}; from neon_explain import chat_readiness; sys.exit(chat_readiness.probe())"
+        try:
+            output = io.StringIO()
+            with (patch.dict(os.environ, self.environment(server.server_port), clear=True),
+                  patch.object(chat_readiness, 'PROBE_TIMEOUT', 4),
+                  contextlib.redirect_stderr(output)):
+                self.assertEqual(chat_readiness.run_worker([sys.executable, '-S', '-u', '-c', source]), 1)
+            self.assertTrue(received.is_set())
+            self.assertIn('probe deadline exceeded', output.getvalue())
+        finally:
+            release.set()
+            server.shutdown()
+            server.server_close()
+            thread.join()
+
+    def test_supervised_cli(self):
+        with patch.dict(os.environ, {'PUBLIC_URL': 'https://example.test'}, clear=True):
+            result = subprocess.run([sys.executable, '-m', 'neon_explain.chat_readiness'],
+                                    capture_output=True, text=True, timeout=20)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('disabled (public access mode)', result.stdout)

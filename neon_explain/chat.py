@@ -95,7 +95,7 @@ def history(payload):
     return messages
 
 
-def check_gateway():
+def check_gateway(notify=lambda stage: None):
     """Authenticated read-only probe from the app network; does not invoke a model."""
     config = gateway()
     if config is None or reply_mode() is None or os.getenv('PUBLIC_URL', '').strip():
@@ -104,12 +104,16 @@ def check_gateway():
     conn = http.client.HTTPConnection(host, port, timeout=8)
     deadline = None
     try:
+        notify('DNS/TCP connection')
         conn.connect()
         deadline = SocketDeadline(conn.sock, 8)
+        notify('sending model discovery request')
         conn.request('GET', '/v1/models', headers={'Authorization': 'Bearer ' + token})
+        notify('waiting for response headers')
         response = conn.getresponse()
         if response.status != 200:
             raise ChatError(502, f'Gateway model discovery rejected (HTTP {response.status}).')
+        notify('reading model discovery response')
         raw = response.read(MAX_RESPONSE + 1)
         deadline.check()
         if len(raw) > MAX_RESPONSE or model not in {item['id'] for item in decode(raw)['data']}:

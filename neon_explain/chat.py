@@ -6,7 +6,7 @@ import os
 import re
 import threading
 from .json_codec import decode
-from . import chat_progress
+from . import chat_progress, agent_outcome
 from .chat_context import gateway_messages
 from .chat_deadline import ActivityDeadline
 from .chat_diagnostics import ChatTrace
@@ -124,7 +124,7 @@ def check_gateway():
         conn.close()
 
 
-def reply(payload, *, owner=None, request_id=None, context=None, trace=None):
+def reply(payload, *, owner=None, request_id=None, context=None, trace=None, journal=None):
     trace = trace if trace is not None else ChatTrace()
     trace.step('validate')
     if request_id is not None and not chat_progress.valid_id(request_id):
@@ -149,7 +149,9 @@ def reply(payload, *, owner=None, request_id=None, context=None, trace=None):
         if mode == 'commands':
             # Never feed client-supplied assistant prose back in command mode.
             messages = [m if m['role'] == 'user' else {'role': 'assistant', 'content': COMMAND_RECEIPT} for m in messages]
-        messages = gateway_messages(messages, context)
+            if journal is not None:
+                journal.open()
+        messages = gateway_messages(messages, context, journal.id if journal is not None and journal.active else None)
         body = json.dumps({'model': model, 'stream': request_id is not None,
                            'messages': [{'role': 'system', 'content': chat_instructions(mode)}, *messages]}, ensure_ascii=False).encode()
         # Operator-configured host and fixed path; no redirects or ambient HTTP proxy.
@@ -199,7 +201,9 @@ def reply(payload, *, owner=None, request_id=None, context=None, trace=None):
         if mode == 'commands':
             if content is not None and not isinstance(content, str):
                 raise ChatError(502, 'Invalid gateway completion.')
-            return {'reply': COMMAND_RECEIPT, 'reply_kind': 'status'}
+            proof = journal.finish() if journal is not None and journal.active else None
+            result, trace.task_result = agent_outcome.outcome(agent_outcome.marker(content), proof)
+            return result
         if not isinstance(content, str) or not content.strip():
             raise ChatError(502, 'Agent gateway returned no text reply.')
         encoded = content.encode('utf-8')
@@ -231,4 +235,11 @@ def reply(payload, *, owner=None, request_id=None, context=None, trace=None):
             conn.close()
         if request_id is not None:
             chat_progress.end(owner, request_id)
-        BUSY.release()
+        try:
+            if journal is not None and journal.active:
+                proof = journal.finish()
+                trace.task_result = {'reported_outcome': None, 'status': 'transport_failed', **proof}
+        except Exception as exc:
+            LOG.warning('Chat turn journal close failed: %s', type(exc).__name__)
+        finally:
+            BUSY.release()

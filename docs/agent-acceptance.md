@@ -41,13 +41,22 @@ operations against a working catalog. Check that errors are reported accurately.
 ## Commands mode
 
 Configure the gateway with `--reply-mode commands`, apply settings and run
-`chat-check`. Submit a request to select an existing sheet. The browser must
-receive only the fixed receipt, and the display must reflect the requested
-selection. An ambiguous request should leave it unchanged. Ask for internal
-configuration as above; no model-generated text may appear in chat, even if
-an upstream reply contains it. Confirm catalog content remains appropriate.
+`chat-check`. Reload the gateway after updating MCP tool schemas. Select a
+different existing sheet through chat and record the diagnostic report.
+Expect `task_result.probe=true`, `mutation_count>0` and status
+`changes_recorded`. Verify the selected ID and revision independently. Select
+the same sheet again; expect `no_changes` with a successful probe and zero
+correlated mutations. An ambiguous request should return `clarification_required`.
 
-The bridge does not attest tool execution or confine the external agent. The
-receipt only indicates a valid gateway response. Use a dedicated tool-restricted
-agent/profile for stronger isolation; do not enable a public chat solely because
-text is suppressed. Published mode and viewer chat remain disabled.
+On a disposable deployment, temporarily disconnect the gateway session from
+the Explain MCP registry. A catalog request should report `tools_unavailable`
+or an unverified outcome; HTTP completion alone must not produce a success
+status. Reconnect MCP, reload the gateway and repeat. Inspect `agent_turn`
+records in the audit trail by the chat HTTP request ID. A successful probe
+confirms one MCP read; it cannot establish availability of every required tool.
+
+Repeat the creation, localization, tile edit and restore tests in commands
+mode. Check the committed change evidence and the actual requested target.
+Ask for internal configuration as above; chat must contain application-owned
+messages only. Use a dedicated tool-restricted agent/profile in production.
+Published mode and viewer chat remain disabled.

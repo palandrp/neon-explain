@@ -38,9 +38,10 @@ local request slot and does not assert remote cancellation or roll back writes.
 Check shared display and revisions before retrying; no automatic retry. A stream
 must end with a successful `finish_reason` and `[DONE]`. Gateways returning
 complete JSON are supported without a second request. Legacy callers omitting
-`request_id` retain the non-streaming contract. In commands mode model-generated
-text is discarded, including streamed text. The fixed receipt means the next
-question can be entered, not that a particular catalog action was verified.
+`request_id` retain the non-streaming contract. Commands mode decodes a bounded
+outcome marker and displays an application-owned message. The diagnostic trace
+includes the agent's reported outcome and the correlated MCP evidence. See
+[Chat diagnostics](chat-diagnostics.md) for the outcome contract.
 
 Acceptance: observe a long request with chat history open and closed, check
 real tool activity when supported, switch sheets, then verify that animation,

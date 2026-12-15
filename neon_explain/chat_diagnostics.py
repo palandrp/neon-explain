@@ -65,6 +65,7 @@ class ChatTrace:
         self.activity = {'tool_started': 0, 'tool_completed': 0, 'model_delta': 0}
         self.last_progress = None
         self.network = None
+        self.task_result = None
         self.step('authorize')
 
     def elapsed(self):
@@ -147,6 +148,7 @@ class ChatTrace:
                   'gateway_status': self.gateway_status, 'transport': self.transport,
                   'reply_mode': self.mode, 'outcome': 'failed' if self.failure else 'completed'}
         if self.failure: result['failure'] = self.failure
+        if self.task_result is not None: result['task_result'] = self.task_result
         if include_network and self.network is not None:
             result['network'] = self.network
         return result

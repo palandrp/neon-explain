@@ -118,9 +118,10 @@ the command-only presentation interface instead:
 ./scripts/agent.sh hermes-connect chat-check
 ```
 
-In `commands` mode Explain suppresses all model-generated reply text and
-returns a fixed application receipt. The receipt does not prove that a tool
-ran or succeeded. The display is the output channel; ambiguous requests
+In `commands` mode Explain accepts fixed outcome markers and displays an
+application-owned status. A server-generated turn ID correlates the MCP probe
+and committed catalog or display changes with the chat request. Review the
+selected document to confirm the requested result. Ambiguous requests
 should not change it. To restore dialogue, use `--reply-mode dialogue`.
 
 Both connection commands are repeatable and do not restart containers or start

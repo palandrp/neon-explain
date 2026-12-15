@@ -1,5 +1,5 @@
 """Local catalog port implementation; owns transaction and audit composition."""
-from . import catalog
+from . import catalog, agent_outcome
 
 
 class LocalCatalogReader:
@@ -35,7 +35,16 @@ class LocalCatalog:
 
     def _write(self, operation, *args, metadata=False, **kwargs):
         with self._transaction(write=True) as connection:
-            result = operation(connection, *args, lambda *a: self._audit(connection, *a), **kwargs)
+            turn = agent_outcome.TURN_ID.get()
+            if turn is not None:
+                agent_outcome.require_active(connection, turn)
+
+            def audit(entity, ident, action, before, after):
+                self._audit(connection, entity, ident, action, before, after)
+                if turn is not None:
+                    agent_outcome.record_mutation(connection, self._audit, turn, entity, ident, action, after)
+
+            result = operation(connection, *args, audit, **kwargs)
             return catalog.metadata(result) if metadata else result
 
     def search(self, query='', limit=30, offset=0, include_archived=False, *, grouped=False):
@@ -45,7 +54,13 @@ class LocalCatalog:
         return self._read(catalog.describe, ident, revision)
 
     def display(self):
-        return self._read(catalog.display)
+        turn = agent_outcome.TURN_ID.get()
+        if turn is None:
+            return self._read(catalog.display)
+        with self._transaction(write=True) as connection:
+            result = catalog.display(connection)
+            agent_outcome.record_probe(connection, self._audit, turn)
+            return result
 
     def active(self):
         return self._read(catalog.active)

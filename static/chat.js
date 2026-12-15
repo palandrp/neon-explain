@@ -181,14 +181,18 @@ async function exChatSend(event){
     diagnosticStage='exChatApplyFailed';
     exChatHistory=[...messages,{role:'assistant',content:response.reply}].slice(-20);
     exChatMessage('assistant',response.reply,response.reply_kind);
-    if(response.reply_kind==='status')exChatStatus('','Ready');
+    const labels={changes_recorded:'Changes recorded',no_changes:'No changes',tools_unavailable:'Tools unavailable',failed:'Failed',partial:'Partial',clarification_required:'Clarify',unverified:'Unverified',invalid_outcome:'Invalid outcome'};
+    const hasOutcome=response.reply_kind==='status'&&Object.hasOwn(labels,response.outcome);
+    const successful=!hasOutcome||['changes_recorded','no_changes','clarification_required'].includes(response.outcome);
+    if(hasOutcome)exChatStatus(response.reply,labels[response.outcome]);
+    else if(response.reply_kind==='status')exChatStatus('','Ready');
     else exChatStatus('Reply available in chat history.','Reply ready');
     // Do not take the user away from a sheet chosen while the agent was working.
     // Resume the existing shared-display following behavior only after HTTP completion.
-    if(context.view.mode==='local_preview'&&page==='dashboard'&&epoch===explainEpoch){
+    if((!hasOutcome||response.outcome==='changes_recorded')&&context.view.mode==='local_preview'&&page==='dashboard'&&epoch===explainEpoch){
       explainEpoch++;explainFollow=true;renderUpdatedSheet();
     }
-    exChatDiag('exChatComplete');
+    exChatDiag(successful?'exChatComplete':'exChatOutcomeFailed');
   }catch(error){exChatDiag(error instanceof ExChatWatchdogError?'exChatWatchdog':diagnosticStage);exChatStatus(error.message+' No automatic retry.','Error');input.value=message;}
   finally{stopProgress();stopActivity();exChatBusy=false;exChatSync();if(page==='dashboard'&&exChatOpen&&!exChatHistoryOpen&&(document.activeElement===document.body||exChatPanel.contains(document.activeElement)))input.focus();pollExplain()}
 }

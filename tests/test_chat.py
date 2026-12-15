@@ -90,7 +90,10 @@ class ChatTests(unittest.TestCase):
                                 {'role': 'user', 'content': 'Show in Russian'}]}
         with patch.dict(os.environ, env, clear=True):
             for _ in range(3):
-                self.assertEqual(chat.reply(payload), {'reply': chat.COMMAND_RECEIPT, 'reply_kind': 'status'})
+                result = chat.reply(payload)
+                self.assertEqual(result['outcome'], 'invalid_outcome')
+                self.assertEqual(result['reply_kind'], 'status')
+                self.assertNotIn('Sensitive mock', result['reply'])
             self.assertTrue(chat.enabled('admin'))
             self.assertFalse(chat.enabled('viewer'))
             with patch.dict(os.environ, {'NEON_EXPLAIN_AGENT_REPLY_MODE': 'invalid'}):

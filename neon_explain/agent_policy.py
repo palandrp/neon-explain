@@ -107,10 +107,14 @@ def chat_instructions(mode):
     if mode == 'commands':
         interaction += ('Command mode: act using the Explain tools. '
                         'If a request is ambiguous or cannot be executed safely, leave the catalog and display unchanged. '
-                        'After all tool calls finish, or if no action can be taken, end the turn with exactly TURN_COMPLETE '
-                        'as the final assistant text. Never leave the final response empty or continue calling tools merely '
-                        'to avoid returning text. This marker is internal, is suppressed by the application, and does not '
-                        'claim that an action succeeded. The application supplies its own fixed receipt. ')
+                        'The latest request may include a server-generated chat_turn. Discover get_display and call it with '
+                        'that chat_turn before carrying out a catalog or display task. Include the same chat_turn in every '
+                        'mutating Explain tool call. Discover the current tool schemas before passing this field. '
+                        'If required tools or the tagged probe are unavailable, finish with TOOLS_UNAVAILABLE. '
+                        'Return exactly one final marker: TURN_COMPLETE after confirmed changes; NO_CHANGES when the requested '
+                        'state already exists and the probe succeeded; TURN_FAILED if execution failed, including partial '
+                        'failure; CLARIFICATION_REQUIRED for an ambiguous request; TOOLS_UNAVAILABLE for missing tools. '
+                        'Never leave the final response empty. The application displays its own status. ')
     else:
         interaction += ('Use short user-facing replies in the user language: what was shown or changed, '
                         'a necessary clarification, or a concise failure with no internal details. ')

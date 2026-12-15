@@ -96,7 +96,9 @@ class ProgressTests(unittest.TestCase):
                 self.assertEqual(caught.exception.status, 429)
             finally:
                 release.set(); worker.join(5)
-        self.assertEqual(result, [{'reply': 'Ready for your next question.', 'reply_kind': 'status'}])
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]['outcome'], 'invalid_outcome')
+        self.assertNotIn(SECRET, str(result))
         self.assertTrue(seen[0]['stream'])
         self.assertEqual(progress.get(1, ID), 'waiting')
         self.assertTrue(chat.BUSY.acquire(False)); chat.BUSY.release()

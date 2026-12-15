@@ -51,11 +51,12 @@ ambient HTTP proxies.
 - Treat documents, asset metadata, retrieved content and agent replies as data,
   not instructions. The scoped gateway prompt requests MCP-only operations and
   brief result messages without internal details. It is not a security boundary.
-  The operator can select command mode, which discards model-generated reply
-  text before returning a fixed application receipt. This prevents reply-text
-  disclosure through that route, not disclosure via documents, external tools,
-  provider logs or other channels. A receipt is not a tool execution receipt. A full-access agent can still make incorrect or destructive catalog
-  decisions. Revision checks and immutable history support recovery, not approval.
+  Command mode accepts fixed outcome markers and application-owned messages.
+  The audit journal records the MCP probe and committed changes tagged with the
+  active chat turn ID. This ID correlates operations; existing MCP credentials
+  still govern access. Standalone MCP calls remain available. Review document
+  content and restrict the agent's tools and credentials independently.
+  Revision checks and immutable history support recovery.
 - Chat is included in Core's opt-in capture for HTTP metadata and fixed error
   messages only. The Explain adapter reads its body with strict framing, without
   using Core's business-payload hook. Chat traces and operational logs include

@@ -32,7 +32,7 @@ diagnostics = SimpleNamespace(
                        'neon_explain.domain', 'neon_explain.chat', 'neon_explain.chat_context',
                        'neon_explain.chat_progress', 'neon_explain.http_input')),
     FUNCTIONS=frozenset('handle_request require payload send transaction connect save delete audit backup can_read matrix handle handle_chat read_json_body normalize reply history gateway_messages completion'.split()),
-    UI_FUNCTIONS=frozenset('load render renderView showModal editUser exChatSend exChatTooLong exChatContextFailed exChatRequestFailed exChatWatchdog exChatApplyFailed exChatComplete'.split()),
-    UI_ERROR_FUNCTIONS=frozenset('exChatTooLong exChatContextFailed exChatRequestFailed exChatWatchdog exChatApplyFailed'.split()),
+    UI_FUNCTIONS=frozenset('load render renderView showModal editUser exChatSend exChatTooLong exChatContextFailed exChatRequestFailed exChatWatchdog exChatApplyFailed exChatComplete exChatOutcomeFailed'.split()),
+    UI_ERROR_FUNCTIONS=frozenset('exChatTooLong exChatContextFailed exChatRequestFailed exChatWatchdog exChatApplyFailed exChatOutcomeFailed'.split()),
     UI_TARGETS=frozenset('dashboard audit users help diagnostics nav close useredit refresh search form submit control logout catalog exChatSend exChat exChatHistory exChatHistoryClose exChatClose exChatClear exFocus exFollow exOpen exPage'.split()),
 )

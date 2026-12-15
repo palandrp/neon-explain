@@ -1,0 +1,127 @@
+"""Command outcomes and transaction-scoped MCP evidence."""
+from contextvars import ContextVar
+import json
+import re
+import secrets
+import time
+
+from .catalog_contract import Conflict
+
+ENTITY = 'agent_turn'
+MCP_ACTOR = 'mcp:neon-explain'
+LEASE_SECONDS = 1200
+TURN_ID = ContextVar('explain_chat_turn', default=None)
+TAGGED_TOOLS = frozenset(('get_display', 'save_explanation', 'replace_tile',
+                          'archive_explanation', 'restore_revision', 'clear_display',
+                          'show_explanation'))
+MARKERS = frozenset(('TURN_COMPLETE', 'TOOLS_UNAVAILABLE', 'TURN_FAILED',
+                     'CLARIFICATION_REQUIRED', 'NO_CHANGES'))
+MAX_MARKER_CHARS = 64
+
+
+def valid_turn(value):
+    return isinstance(value, str) and re.fullmatch(r'[0-9a-f]{32}', value) is not None
+
+
+def marker(text):
+    if isinstance(text, str) and len(text) <= MAX_MARKER_CHARS:
+        value = text.strip()
+        if value in MARKERS:
+            return value
+    return None
+
+
+def require_active(connection, ident):
+    row = connection.execute(
+        "SELECT action,after_json FROM audit WHERE entity=? AND entity_id=? "
+        "AND action IN ('open','close') ORDER BY id DESC LIMIT 1", (ENTITY, ident)).fetchone()
+    if row is None or row[0] != 'open' or json.loads(row[1])['expires_at'] <= time.time():
+        raise Conflict('Chat turn is closed or expired. Send a new request.')
+
+
+def evidence(connection, ident):
+    counts = dict(connection.execute(
+        "SELECT action,count(*) FROM audit WHERE entity=? AND entity_id=? AND actor=? "
+        "AND action IN ('probe','mutation') GROUP BY action", (ENTITY, ident, MCP_ACTOR)))
+    return {'probe': counts.get('probe', 0) > 0, 'mutation_count': counts.get('mutation', 0)}
+
+
+def record_probe(connection, audit, ident):
+    require_active(connection, ident)
+    if not evidence(connection, ident)['probe']:
+        audit(connection, ENTITY, ident, 'probe', None, None)
+
+
+def record_mutation(connection, audit, ident, entity, record_id, action, after):
+    detail = {'entity': entity, 'record_id': record_id, 'action': action}
+    if isinstance(after, dict):
+        for key in ('revision', 'display_revision'):
+            if type(after.get(key)) is int:
+                detail[key] = after[key]
+    if entity == 'explain_display' and isinstance(after, dict):
+        detail['selected_document_id'] = after.get('id')
+    audit(connection, ENTITY, ident, 'mutation', None, detail)
+
+
+class TurnJournal:
+    """A short-lived lease and evidence in the existing audit table."""
+    def __init__(self, transaction, audit, owner, request_id):
+        self.transaction = transaction
+        self.audit = audit
+        self.owner = owner
+        self.id = request_id if valid_turn(request_id) else secrets.token_hex(16)
+        self.active = False
+
+    def open(self):
+        with self.transaction(write=True) as connection:
+            if connection.execute('SELECT 1 FROM audit WHERE entity=? AND entity_id=? LIMIT 1',
+                                  (ENTITY, self.id)).fetchone():
+                raise Conflict('Chat turn ID has already been used.')
+            self.audit(connection, self.owner, ENTITY, self.id, 'open', None,
+                       {'expires_at': int(time.time()) + LEASE_SECONDS})
+        self.active = True
+
+    def finish(self):
+        with self.transaction(write=True) as connection:
+            result = evidence(connection, self.id)
+            self.audit(connection, self.owner, ENTITY, self.id, 'close', None, None)
+        self.active = False
+        return result
+
+
+MESSAGES = {
+    'changes_recorded': 'Catalog or display changes recorded. Check the shared display.',
+    'tools_unavailable': 'The agent reported that required Explain tools are unavailable. Check the MCP connection and gateway session.',
+    'failed': 'The agent reported a failure. Check the shared display before retrying.',
+    'partial': 'Catalog or display changes recorded. Completion remains unconfirmed. Check the shared display before retrying.',
+    'clarification_required': 'The agent needs clarification. Specify the explanation and the requested change.',
+    'no_changes': 'The agent reported that no changes were needed. No correlated changes were recorded.',
+    'unverified': 'The agent finished without verifiable completion. Check the shared display and the diagnostic report.',
+    'invalid_outcome': 'The agent returned an invalid completion status. Check the shared display and the diagnostic report.',
+}
+
+
+def outcome(reported, proof=None):
+    proof = proof or {'probe': False, 'mutation_count': 0}
+    changed = proof['mutation_count'] > 0
+    if reported == 'TURN_COMPLETE' and proof['probe'] and changed:
+        status = 'changes_recorded'
+    elif changed:
+        status = 'partial'
+    elif reported == 'TOOLS_UNAVAILABLE':
+        status = 'tools_unavailable'
+    elif reported == 'TURN_FAILED':
+        status = 'failed'
+    elif reported == 'CLARIFICATION_REQUIRED':
+        status = 'clarification_required'
+    elif reported == 'NO_CHANGES' and proof['probe']:
+        status = 'no_changes'
+    elif reported in ('TURN_COMPLETE', 'NO_CHANGES'):
+        status = 'unverified'
+    else:
+        status = 'invalid_outcome'
+    summary = {'reported_outcome': reported, 'status': status, **proof}
+    message = MESSAGES[status]
+    if status == 'unverified' and not proof['probe']:
+        message = 'MCP access could not be verified in this gateway session. Check the MCP connection and diagnostic report.'
+    return {'reply': message, 'reply_kind': 'status', 'outcome': status}, summary

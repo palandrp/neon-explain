@@ -76,10 +76,12 @@ def normalize(raw, reader):
     }
 
 
-def gateway_messages(messages, context):
-    """Do not mutate browser history or put request data into the system prompt."""
-    if context is None:
+def gateway_messages(messages, context, chat_turn=None):
+    """Wrap the current request; leave earlier history and system policy intact."""
+    if context is None and chat_turn is None:
         return messages
+    payload = {'request': messages[-1]['content'], 'explain_context': context}
+    if chat_turn is not None:
+        payload['chat_turn'] = chat_turn
     return [*messages[:-1], {'role': 'user', 'content': json.dumps(
-        {'request': messages[-1]['content'], 'explain_context': context},
-        ensure_ascii=False, separators=(',', ':'))}]
+        payload, ensure_ascii=False, separators=(',', ':'))}]

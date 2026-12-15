@@ -114,8 +114,8 @@ class DeadlineTests(unittest.TestCase):
     def test_real_http_progress_outlives_initial_deadline(self):
         frames = [(0, tool('1', 'running')), (.12, tool('1', 'completed')),
                   (.12, tool('2', 'running')), (.12, tool('2', 'completed')),
-                  (.12, chunk({'reasoning_content': 'working'})), (.12, DONE)]
-        self.assertEqual(self.run_gateway(frames), {'reply': chat.COMMAND_RECEIPT, 'reply_kind': 'status'})
+                  (.12, chunk({'reasoning_content': 'working'})), (.12, chunk({'content': 'TURN_COMPLETE'}) + DONE)]
+        self.assertEqual(self.run_gateway(frames)['outcome'], 'unverified')
 
     def test_real_http_heartbeat_and_duplicate_do_not_renew(self):
         frames = [(0, tool('1', 'completed'))] + [(.08, b': heartbeat\n\n' + tool('1', 'completed') +

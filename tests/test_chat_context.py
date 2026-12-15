@@ -95,7 +95,7 @@ class ContextTests(unittest.TestCase):
         raw = browser_context(); ctx = chat_context.normalize(raw, Reader())
         body = {'messages': [{'role': 'user', 'content': 'Edit this explanation'}]}
         with patch.dict(os.environ, env, clear=True):
-            self.assertEqual(chat.reply(body, context=ctx), {'reply': chat.COMMAND_RECEIPT, 'reply_kind': 'status'})
+            self.assertEqual(chat.reply(body, context=ctx)['outcome'], 'unverified')
             raw['viewport']['width'] = 1200
             chat.reply(body, context=chat_context.normalize(raw, Reader()))
         self.assertEqual(seen[0]['messages'][0], seen[1]['messages'][0])

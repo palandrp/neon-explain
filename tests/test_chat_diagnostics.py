@@ -98,7 +98,9 @@ class ChatDiagnosticsTests(unittest.TestCase):
                             with self.assertRaises(chat.ChatError): chat.reply(PAYLOAD, request_id=ID, trace=trace)
                             self.assertEqual(trace.failure['code'], case[3])
                         else:
-                            self.assertEqual(chat.reply(PAYLOAD, request_id=ID, trace=trace)['reply'], chat.COMMAND_RECEIPT)
+                            result = chat.reply(PAYLOAD, request_id=ID, trace=trace)
+                            self.assertEqual(result['outcome'], 'invalid_outcome')
+                            self.assertNotIn(SECRET, result['reply'])
                             self.assertIsNone(trace.failure)
                             self.assertEqual(trace.activity['tool_completed'], 1)
                             self.assertEqual(trace.activity['model_delta'], 2)
@@ -141,7 +143,9 @@ class ChatDiagnosticsTests(unittest.TestCase):
             with left, right, patch.object(domain.db, 'transaction', return_value=nullcontext(None)), \
                     patch.dict(os.environ, environment(8642), clear=True), \
                     patch('http.client.HTTPConnection.connect', side_effect=socket.gaierror(-2, SECRET)), \
+                    patch.object(domain, 'TurnJournal') as journal, \
                     patch.object(diag, 'event') as emitted:
+                journal.return_value.active = False
                 with self.assertRaises(Error) as caught: domain.handle(handler, '/api/explain/chat', 'POST')
                 diag.response(caught.exception.status, {'error': caught.exception.message}, 100)
                 self.assertEqual(item['response']['message'], 'Agent connection or response failed. Check the shared display before retrying.')

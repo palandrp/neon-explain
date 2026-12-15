@@ -9,6 +9,7 @@ import time
 from dataclasses import dataclass
 from .json_codec import decode
 from .chat_diagnostics import StreamError
+from .agent_outcome import marker, MAX_MARKER_CHARS
 
 MAX_FRAME = 256 * 1024
 MAX_STREAM = 4 * 1024 * 1024
@@ -113,16 +114,20 @@ def frames(response, deadline):
 
 
 def completion(response, deadline, mode, notify, activity=lambda kind: None):
-    """Return final text only for dialogue; require a successful terminal event."""
+    """Decode dialogue text or an allowlisted command marker."""
     finished = False
     active_tools = set()
     completed_tools = set()
     content = []
+    command = ''
+    overflow = False
     for event, raw in frames(response, deadline):
         if event == b'message' and raw == b'[DONE]':
             if not finished:
                 raise StreamError('missing_finish_reason', 'Missing gateway finish reason.')
-            return ''.join(content) if mode == 'dialogue' else None
+            if mode == 'dialogue':
+                return ''.join(content)
+            return marker(command) if not overflow else None
         if event == b'hermes.tool.progress':
             data = decode(raw)
             ident, status = data.get('toolCallId'), data.get('status')
@@ -177,4 +182,10 @@ def completion(response, deadline, mode, notify, activity=lambda kind: None):
             notify('tools' if active_tools else 'working')
             if mode == 'dialogue':
                 content.append(text)
+            elif not overflow:
+                if len(command) + len(text) > MAX_MARKER_CHARS:
+                    command = ''
+                    overflow = True
+                else:
+                    command += text
     raise StreamError('incomplete_stream', 'Gateway stream ended before completion.')

@@ -12,7 +12,7 @@ import re
 import socket
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from . import __version__
+from . import __version__, agent_outcome
 from .agent_policy import mcp_instructions
 from .catalog_contract import CatalogPort, CATALOG_LIMIT, Conflict, NotFound
 from .schema import SCHEMA, TILE, DOC_ID, ASSET_ID, validate, ValidationError
@@ -62,7 +62,10 @@ def permitted_tools(mode):
 
 def tool_list(allowed=None):
     if allowed is None: allowed = permitted_tools('full')
-    return [{'name':name,'description':description,'inputSchema':object_schema(props,required),
+    return [{'name':name,'description':description,'inputSchema':object_schema(
+                {**props, 'chat_turn': {'type':'string','pattern':'^[0-9a-f]{32}$',
+                 'description':'Server-generated chat_turn from the current Explain request. Include it in chat operations.'}} if name in agent_outcome.TAGGED_TOOLS else props,
+                list(props) if required is None else required),
              'annotations':{'readOnlyHint':read_only,'destructiveHint':not read_only,'idempotentHint':read_only,'openWorldHint':False}}
             for name,(description,props,required,read_only) in TOOL_SPECS.items() if name in allowed]
 
@@ -103,11 +106,20 @@ class Tools:
     def call(self,name,arguments):
         if not isinstance(name,str) or name not in TOOL_SPECS: raise ValidationError('Unknown tool.')
         if not isinstance(arguments,dict): raise ValidationError('Arguments must be an object.')
+        arguments = dict(arguments)
+        turn = None
+        if 'chat_turn' in arguments:
+            turn = arguments.pop('chat_turn')
+            if name not in agent_outcome.TAGGED_TOOLS or not agent_outcome.valid_turn(turn):
+                raise ValidationError('Invalid chat_turn.')
         func=getattr(self,name)
         try: inspect.signature(func).bind(**arguments)
         except TypeError as exc: raise ValidationError('Invalid tool arguments.') from exc
-        result=func(**arguments)
-        return result
+        token = agent_outcome.TURN_ID.set(turn)
+        try:
+            return func(**arguments)
+        finally:
+            agent_outcome.TURN_ID.reset(token)
 
 
 def valid_id(ident):

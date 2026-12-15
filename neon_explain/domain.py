@@ -5,6 +5,7 @@ from neon_core import db, diagnostics as diag
 from neon_core.errors import Error
 from . import chat, chat_progress, chat_context
 from .chat_diagnostics import ChatTrace
+from .agent_outcome import TurnJournal
 from .catalog_contract import CATALOG_LIMIT, NotFound
 from .catalog_service import LocalCatalogReader
 from .schema import ValidationError
@@ -48,7 +49,8 @@ def handle_chat(handler, trace):
                 context = chat_context.normalize(raw_context, LocalCatalogReader(c))
         except chat_context.ContextError as exc:
             raise Error(exc.status, str(exc)) from exc
-    try: result = chat.reply(payload, owner=user['id'], request_id=request_id, context=context, trace=trace)
+    journal = TurnJournal(db.transaction, db.audit, user['id'], getattr(handler, 'request_id', None))
+    try: result = chat.reply(payload, owner=user['id'], request_id=request_id, context=context, trace=trace, journal=journal)
     except chat.ChatError as exc: raise Error(exc.status, str(exc)) from exc
     trace.step('deliver')
     handler.send(200, result)
@@ -80,7 +82,9 @@ def handle(handler,path,method):
                 if trace.failure:
                     item['diagnostic_error'] = {key: trace.failure[key] for key in ('stage', 'code')}
             # Same server-generated reference as Core's http.request and X-Request-ID.
-            diag.event('explain.chat', 'ERROR' if status >= 500 else 'WARNING' if status >= 400 else 'INFO',
+            task_status = (trace.task_result or {}).get('status')
+            task_failed = task_status not in (None, 'changes_recorded', 'no_changes', 'clarification_required')
+            diag.event('explain.chat', 'ERROR' if status >= 500 else 'WARNING' if status >= 400 or task_failed else 'INFO',
                        request_id=getattr(handler, 'request_id', None), status=status, agent_gateway=trace.summary(include_network=False))
     if path == '/api/explain/chat-progress' and method == 'GET':
         with db.transaction() as c:

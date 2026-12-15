@@ -29,7 +29,30 @@ Example failure classifications: `dns_failure`, `connection_refused`,
 `remote_disconnected`, `invalid_http_response`, `gateway_unauthorized`,
 `gateway_rate_limited`, `invalid_json`, `gateway_stream_error`,
 `missing_finish_reason`, `incomplete_stream`, `idle_timeout`, `total_timeout`.
-Verify MCP operation results separately.
+
+## Command outcomes
+
+The latest gateway request carries a server-generated `chat_turn`. The agent
+calls `get_display` with this field, then supplies it in each mutating MCP
+call. The server records the probe and committed changes in the existing audit
+table under `agent_turn`, keyed by the chat HTTP request ID. A tagged write and
+its evidence commit in one transaction. No-op writes produce no mutation
+evidence. Closing the turn prevents further tagged operations; abandoned turns
+expire after 20 minutes. Standalone MCP operations remain independent.
+
+`agent_gateway.task_result` records the reported marker, application status,
+probe flag and committed change count. `TURN_COMPLETE` requires a successful
+probe and at least one correlated change for status `changes_recorded`.
+`NO_CHANGES` requires a probe and zero correlated changes. `TOOLS_UNAVAILABLE`,
+`TURN_FAILED` and `CLARIFICATION_REQUIRED` have separate messages. Changes
+followed by an incomplete or conflicting outcome produce `partial`.
+Unknown or missing markers produce `invalid_outcome` unless changes were
+recorded. The browser records `exChatOutcomeFailed` for unsuccessful outcomes.
+
+The evidence identifies committed operations; semantic correctness and the
+requested target still require inspection. Untagged operations are excluded
+from the evidence. Reload the agent's MCP registry after updating tool schemas.
+This contract applies to commands mode; dialogue keeps its existing replies.
 
 Chat messages, document content, context, prompt, credentials, raw gateway bodies,
 reasoning text, tool arguments, tool IDs and exception messages are not stored in

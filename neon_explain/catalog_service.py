@@ -13,6 +13,9 @@ class LocalCatalogReader:
     def describe(self, ident, revision=None):
         return catalog.describe(self._connection, ident, revision)
 
+    def revision_document(self, ident, revision):
+        return catalog.get(self._connection, ident, revision)['document']
+
     def display(self):
         return catalog.display(self._connection)
 

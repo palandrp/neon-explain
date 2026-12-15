@@ -1,6 +1,8 @@
 """NEON Core browser adapter. Agent writes never traverse the public HTTP listener."""
+import json
+import re
 import socket
-from urllib.parse import urlsplit, parse_qs
+from urllib.parse import urlsplit, parse_qs, quote
 from neon_core import db, diagnostics as diag
 from neon_core.errors import Error
 from . import chat, chat_progress, chat_context
@@ -58,7 +60,47 @@ def handle_chat(handler, trace):
     return True
 
 
+def handle_revision_export(handler, path):
+    with db.transaction() as c:
+        user = handler.require(c)
+        if user['role'] != 'admin':
+            raise Error(403, 'Administrator access required.')
+        documents = LocalCatalogReader(c)
+        try:
+            params = parse_qs(urlsplit(handler.path).query, keep_blank_values=True, max_num_fields=2)
+            history = path == '/api/explain/revisions'
+            allowed = {'id', 'offset'} if history else {'id', 'revision'}
+            if (set(params) - allowed or 'id' not in params or
+                    any(len(values) != 1 for values in params.values())):
+                raise ValidationError('Invalid revision export parameters.')
+            ident = params['id'][0]
+            if history:
+                offset = params.get('offset', ['0'])[0]
+                if not re.fullmatch(r'[0-9]{1,10}', offset):
+                    raise ValidationError('Invalid revision offset.')
+                result = documents.revisions(ident, limit=CATALOG_LIMIT, offset=int(offset))
+            else:
+                value = params.get('revision', [''])[0]
+                if not re.fullmatch(r'[1-9][0-9]{0,15}', value) or int(value) > 2**53 - 1:
+                    raise ValidationError('Invalid revision.')
+                revision = int(value)
+                result = documents.revision_document(ident, revision)
+        except NotFound as exc:
+            raise Error(404, str(exc)) from exc
+        except ValueError as exc:
+            raise Error(400, str(exc) if isinstance(exc, ValidationError) else 'Invalid revision export parameters.') from exc
+    if history:
+        handler.send(200, result)
+    else:
+        body = (json.dumps(result, ensure_ascii=False, indent=2) + '\n').encode('utf-8')
+        filename = f'{quote(ident, safe="")}-r{revision}.json'
+        handler.send(200, body, headers=[('Content-Disposition', f'attachment; filename="{filename}"')])
+    return True
+
+
 def handle(handler,path,method):
+    if method == 'GET' and path in ('/api/explain/revisions', '/api/explain/export'):
+        return handle_revision_export(handler, path)
     if path == '/api/explain/chat' and method == 'POST':
         trace = ChatTrace()
         status = 200

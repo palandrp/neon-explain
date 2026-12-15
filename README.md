@@ -30,6 +30,7 @@ Sign in at `http://localhost:8096` (default) with the configured password (14–
 - **Catalog** searches across languages and lists one entry per source, with its available locales. Previews do not change the shared display. **Following agent** resumes synchronization.
 - **Focus view** hides the Core shell; Escape exits. Typography scales with available viewport height. Dense sheets scroll; diagrams and tables may scroll within their tiles.
 - **Locale** selects a saved translation as a local preview without changing the shared display. Translations whose source changed are marked stale.
+- **Export JSON** (administrator) opens the revision history for the displayed document and language. Select a saved revision to download its JSON as `<document-id>-r<revision>.json`. The download leaves the catalog and display unchanged.
 - **Agent chat** opens the optional overlay. Enter sends a message; ≡ opens history; × closes it. Sending resumes shared-display mode. The draft and transcript survive sheet changes but not refresh or sign-out.
 
 | Key | Action |

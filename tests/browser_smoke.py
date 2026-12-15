@@ -243,6 +243,34 @@ with sync_playwright() as p:
     assert pg.locator('.ex-tile').count()==14
     context=pg.evaluate('explainChatContext()')
     assert context['view']=={'mode':'local_preview','document_id':ru['id'],'revision':1}
+    # Export the open locale, keeping its revision selected even beyond the first history page.
+    pg.evaluate("""()=>{
+      const dialog=document.createElement('dialog');dialog.id='revision-test-modal';document.body.append(dialog);
+      window.showModal=html=>{dialog.innerHTML=html;dialog.showModal()};
+      window.exportTestApi=api;api=async(path,body)=>{
+        if(!path.startsWith('/api/explain/revisions?'))return exportTestApi(path,body);
+        const q=new URLSearchParams(path.split('?')[1]);window.exportTestId=q.get('id');
+        const offset=Number(q.get('offset'));
+        return Array.from({length:offset===0?100:1},(_,i)=>({revision:101-offset-i,created:'2026-12-15T00:00:00+00:00',archived:false}));
+      };
+    }""")
+    pg.get_by_role('button',name='Export JSON').click()
+    pg.wait_for_function("!document.querySelector('#ex-export-revision').disabled")
+    assert pg.evaluate('exportTestId')==ru['id']
+    assert pg.locator('#ex-export-revision').input_value()=='1'
+    pg.locator('#ex-export-revision').select_option('101')
+    assert pg.locator('#ex-export-download').get_attribute('href')==f"/api/explain/export?id={ru['id']}&revision=101"
+    pg.get_by_role('button',name='Older',exact=True).click()
+    pg.wait_for_function("document.querySelector('#ex-export-status').textContent.startsWith('101–101')")
+    assert pg.locator('#ex-export-revision').input_value()=='101'
+    pg.locator('#ex-export-revision').select_option('1')
+    assert pg.locator('#ex-export-download').get_attribute('href')==f"/api/explain/export?id={ru['id']}&revision=1"
+    pg.evaluate("document.querySelector('#revision-test-modal').close();document.querySelector('#revision-test-modal').remove();api=exportTestApi")
+    assert pg.evaluate("""()=>{session.user.role='viewer';try{
+      const sheet=document.createElement('div');sheet.innerHTML=explainSheet(explainRecord,explainFollow);
+      return !sheet.querySelector('[data-ex-export]');
+    }finally{session.user.role='admin'}}""")
+    assert pg.evaluate('explainChatContext().view')==context['view']
     assert context['viewport']['width']==pg.locator('#explain-sheet').evaluate('e=>e.clientWidth')
     assert context['viewport']['height']<=1080-54
     assert context['viewport']['focus_mode'] is False

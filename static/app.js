@@ -20,10 +20,61 @@ async function selectLocale(select){
   }catch(e){if(epoch===explainEpoch&&page==='dashboard'){select.value=original;toast(e.message)}}
 }
 function bindLocale(){document.getElementById('ex-locale')?.addEventListener('change',e=>selectLocale(e.target))}
+
+function revisionExportControl(){
+  return session?.user?.role==='admin'?'<button data-ex-export="1" title="Download a saved document revision">Export JSON</button>':'';
+}
+async function openRevisionExport(record){
+  if(!record||session?.user?.role!=='admin')return;
+  const id=record.document.id, viewed=String(record.revision);
+  showModal(`<section id="ex-revision-export"><div class="row"><h2>Export revision</h2><button data-close>Close</button></div>
+    <p>${explainEsc(id)} · ${explainEsc(record.document.language.toUpperCase())} · r${explainEsc(viewed)}</p>
+    <div class="field"><label for="ex-export-revision">Revision</label><select id="ex-export-revision" disabled></select></div>
+    <div class="tools"><button type="button" id="ex-export-prev" disabled>Newer</button><button type="button" id="ex-export-next" disabled>Older</button><small id="ex-export-status" role="status">Loading revisions…</small></div>
+    <div class="tools"><a id="ex-export-download" class="primary" download hidden>Download JSON</a></div></section>`);
+  const panel=document.getElementById('ex-revision-export');
+  if(!panel)return;
+  const select=panel.querySelector('#ex-export-revision'), prev=panel.querySelector('#ex-export-prev'),
+        next=panel.querySelector('#ex-export-next'), status=panel.querySelector('#ex-export-status'),
+        download=panel.querySelector('#ex-export-download');
+  let offset=0, selected=viewed, count=null;
+  const alive=()=>panel.isConnected&&panel.closest('dialog')?.open;
+  function updateLink(){
+    selected=select.value;
+    download.href='/api/explain/export?'+new URLSearchParams({id,revision:selected});
+  }
+  async function load(target){
+    prev.disabled=next.disabled=select.disabled=true;download.hidden=true;download.removeAttribute('href');
+    status.textContent='Loading revisions…';
+    try{
+      const rows=await api('/api/explain/revisions?'+new URLSearchParams({id,offset:String(target)}));
+      if(!alive())return;
+      const options=rows.map(r=>new Option('r'+r.revision+(String(r.revision)===viewed?' · displayed':'')+
+        ' · '+r.created+(r.archived?' · archived':''),String(r.revision)));
+      for(const revision of new Set([viewed,selected])){
+        if(!options.some(o=>o.value===revision))options.unshift(new Option('r'+revision+(revision===viewed?' · displayed':''),revision));
+      }
+      select.replaceChildren(...options);select.value=selected;offset=target;count=rows.length;
+      status.textContent=rows.length?`${offset+1}–${offset+rows.length} · UTC`:'No further revisions';
+    }catch(error){
+      if(alive())status.textContent=error.message;
+    }finally{
+      if(alive()&&count!==null){
+        prev.disabled=offset===0;next.disabled=count<catalogPageSize;select.disabled=false;
+        updateLink();download.hidden=false;
+      }
+    }
+  }
+  select.addEventListener('change',updateLink);
+  prev.addEventListener('click',()=>load(Math.max(0,offset-catalogPageSize)));
+  next.addEventListener('click',()=>load(offset+catalogPageSize));
+  await load(0);
+}
+
 function explainSheet(record,following=true) {
   if(!record)return `<div id="explain-sheet"><header class="ex-heading"><div><div class="ex-kicker">NEON // EXPLAIN</div><h1>No explanation selected</h1></div><div class="ex-controls"><button data-ex-follow="1" aria-pressed="${following}">${following?'● Following agent':'○ Local preview'}</button><button data-ex-focus="1" aria-keyshortcuts="F" title="Toggle focus (F)">${document.body.classList.contains('ex-focus')?'Exit focus':'Focus view'}</button>${session?.user?.role==='admin'?`<button data-ex-chat="1" aria-keyshortcuts="A" title="Toggle agent chat (A)" aria-controls="ex-chat-panel" aria-expanded="${exChatOpen}">Agent chat</button>`:''}<button data-nav="catalog" aria-keyshortcuts="C" title="Open catalog (C)">Catalog ↗</button></div></header><div class="empty">Open an explanation from the catalog or ask the agent to show one.</div><footer class="ex-footer"><span id="ex-connection">${following?'Following shared display':'Local preview'}</span></footer></div>`;
   const d=record.document;
-  return `<div id="explain-sheet" lang="${explainEsc(d.language)}"><header class="ex-heading"><div><div class="ex-kicker">NEON // EXPLAIN <span> / ${explainEsc(d.id)} · r${record.revision}</span></div><h1>${explainEsc(d.title)}</h1><p>${explainEsc(d.subtitle)}</p></div><div class="ex-controls">${localeControl(record)}<button data-ex-follow="1" aria-pressed="${following}">${following?'● Following agent':'○ Local preview'}</button><button data-ex-focus="1" aria-keyshortcuts="F" title="Toggle focus (F)">${document.body.classList.contains('ex-focus')?'Exit focus':'Focus view'}</button>${session?.user?.role==='admin'?`<button data-ex-chat="1" aria-keyshortcuts="A" title="Toggle agent chat (A)" aria-controls="ex-chat-panel" aria-expanded="${exChatOpen}">Agent chat</button>`:''}<button data-nav="catalog" aria-keyshortcuts="C" title="Open catalog (C)">Catalog ↗</button></div></header><div class="ex-grid">${d.tiles.map(NEONVisual.renderTile).join('')}</div><footer class="ex-footer"><span>${d.tiles.length} tiles · Schema v${d.schema_version} · <span id="ex-connection">${explainPollFailed?'Display sync unavailable':following?'Following shared display':'Local preview'}</span></span><details><summary>Sources (${d.sources.length})</summary><ul>${d.sources.map(x=>`<li>${explainEsc(x)}</li>`).join('')}</ul></details></footer></div>`;
+  return `<div id="explain-sheet" lang="${explainEsc(d.language)}"><header class="ex-heading"><div><div class="ex-kicker">NEON // EXPLAIN <span> / ${explainEsc(d.id)} · r${record.revision}</span></div><h1>${explainEsc(d.title)}</h1><p>${explainEsc(d.subtitle)}</p></div><div class="ex-controls">${localeControl(record)}${revisionExportControl()}<button data-ex-follow="1" aria-pressed="${following}">${following?'● Following agent':'○ Local preview'}</button><button data-ex-focus="1" aria-keyshortcuts="F" title="Toggle focus (F)">${document.body.classList.contains('ex-focus')?'Exit focus':'Focus view'}</button>${session?.user?.role==='admin'?`<button data-ex-chat="1" aria-keyshortcuts="A" title="Toggle agent chat (A)" aria-controls="ex-chat-panel" aria-expanded="${exChatOpen}">Agent chat</button>`:''}<button data-nav="catalog" aria-keyshortcuts="C" title="Open catalog (C)">Catalog ↗</button></div></header><div class="ex-grid">${d.tiles.map(NEONVisual.renderTile).join('')}</div><footer class="ex-footer"><span>${d.tiles.length} tiles · Schema v${d.schema_version} · <span id="ex-connection">${explainPollFailed?'Display sync unavailable':following?'Following shared display':'Local preview'}</span></span><details><summary>Sources (${d.sources.length})</summary><ul>${d.sources.map(x=>`<li>${explainEsc(x)}</li>`).join('')}</ul></details></footer></div>`;
 }
 function catalogRows(list){return list.length?list.map(m=>`<button class="ex-catalog-card" data-ex-open="${explainEsc(m.id)}"><span class="ex-kicker">${explainEsc(m.id)} · r${m.revision}</span><strong>${explainEsc(m.title)}</strong><span>${explainEsc(m.subtitle)}</span><small>${m.tile_count} tiles · ${explainEsc((m.languages||[m.language]).map(l=>l.toUpperCase()).join(' / '))} · ${explainEsc(m.tags.join(' / '))}</small></button>`).join(''):'<div class="empty">No matching explanations.</div>'}
 function catalogPagination(list){return `<div class="tools"><button data-ex-page="prev" ${catalogOffset===0?'disabled':''}>Previous</button><span>${list.length?`${catalogOffset+1}–${catalogOffset+list.length}`:'No results on this page'}</span><button data-ex-page="next" ${list.length<catalogPageSize?'disabled':''}>Next</button></div>`}
@@ -152,6 +203,7 @@ Object.assign(NEON_UI,{
   },
   bind(p){if(p==='dashboard'){fitExplainSheet();bindLocale();exChatMount();}if(p==='catalog')document.getElementById('ex-search')?.addEventListener('input',e=>searchCatalog(e.target))},
   async action(d){
+    if(d.exExport){await openRevisionExport(explainRecord);return}
     if(d.exChat){exChatToggle(!exChatOpen);return}
     if(Object.hasOwn(d,'exChatHistory')){exChatHistoryToggle(!exChatHistoryOpen);return}
     if(Object.hasOwn(d,'exChatHistoryClose')){exChatCloseHistory();return}

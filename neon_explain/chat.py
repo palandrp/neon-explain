@@ -9,6 +9,7 @@ from .json_codec import decode
 from . import chat_progress
 from .chat_context import gateway_messages
 from .chat_deadline import ActivityDeadline
+from .chat_diagnostics import ChatTrace
 from .http_input import SocketDeadline
 from .agent_policy import chat_instructions
 
@@ -123,20 +124,26 @@ def check_gateway():
         conn.close()
 
 
-def reply(payload, *, owner=None, request_id=None, context=None):
+def reply(payload, *, owner=None, request_id=None, context=None, trace=None):
+    trace = trace if trace is not None else ChatTrace()
+    trace.step('validate')
     if request_id is not None and not chat_progress.valid_id(request_id):
         raise ChatError(400, 'Invalid request ID.')
     messages = history(payload)
+    trace.step('configure')
     config = gateway()
     mode = reply_mode()
     if config is None or mode is None or os.getenv('PUBLIC_URL', '').strip():
         raise ChatError(503, 'Local agent chat is not configured.')
+    trace.mode = mode
+    trace.step('admit')
     host, port, model, token = config
     if not BUSY.acquire(blocking=False):
         raise ChatError(429, 'Another agent request is running.')
     conn = None
     deadline = None
     try:
+        trace.step('prepare')
         if request_id is not None:
             chat_progress.begin(owner, request_id)
         if mode == 'commands':
@@ -146,24 +153,33 @@ def reply(payload, *, owner=None, request_id=None, context=None):
         body = json.dumps({'model': model, 'stream': request_id is not None,
                            'messages': [{'role': 'system', 'content': chat_instructions(mode)}, *messages]}, ensure_ascii=False).encode()
         # Operator-configured host and fixed path; no redirects or ambient HTTP proxy.
+        trace.step('connect')
         conn = http.client.HTTPConnection(host, port, timeout=CONNECT_TIMEOUT)
         conn.connect()
         idle, total = (IDLE_TIMEOUT, TOTAL_TIMEOUT) if request_id is not None else (TIMEOUT, TIMEOUT)
         # The watchdog, not a per-read timeout, governs the response lifetime.
         conn.sock.settimeout(total)
         deadline = ActivityDeadline(conn.sock, idle, total)
+        trace.step('send')
         conn.request('POST', '/v1/chat/completions', body=body,
                      headers={'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token})
+        trace.step('headers')
         response = conn.getresponse()
+        trace.gateway_status = response.status
         if response.status != 200:
             raise ChatError(502, 'Agent gateway rejected the request. Check gateway and credentials.')
         if request_id is not None and response.getheader('Content-Type', '').split(';', 1)[0].strip().lower() == 'text/event-stream':
+            trace.transport = 'sse'
+            trace.step('stream')
             def activity(kind):
                 deadline.touch()
+                trace.progress(kind)
                 chat_progress.activity(owner, request_id, kind)
             content = chat_progress.completion(response, deadline, mode,
                 lambda phase: chat_progress.update(owner, request_id, phase), activity)
         else:
+            trace.transport = 'json'
+            trace.step('json')
             # Legacy callers and gateways which return a complete JSON response.
             raw = response.read(MAX_RESPONSE + 1)
             if len(raw) > MAX_RESPONSE:
@@ -177,6 +193,7 @@ def reply(payload, *, owner=None, request_id=None, context=None):
                 raise ChatError(502, 'Invalid gateway completion.')
             content = message['content']
         deadline.check()
+        trace.step('finalize')
         if mode == 'commands':
             if content is not None and not isinstance(content, str):
                 raise ChatError(502, 'Invalid gateway completion.')
@@ -187,15 +204,23 @@ def reply(payload, *, owner=None, request_id=None, context=None):
         if len(encoded) > MAX_REPLY:
             content = encoded[:MAX_REPLY - 32].decode('utf-8', errors='ignore') + '\n[Reply truncated]'
         return {'reply': content}
-    except ChatError:
+    except ChatError as exc:
+        if trace.gateway_status is not None and trace.gateway_status != 200:
+            code = {401: 'gateway_unauthorized', 403: 'gateway_forbidden', 429: 'gateway_rate_limited',
+                    404: 'gateway_not_found'}.get(trace.gateway_status, 'gateway_http_error')
+        else:
+            code = 'gateway_invalid_completion'
+        trace.fail(exc, code)
         raise
     except (OSError, http.client.HTTPException, ValueError, KeyError, IndexError, TypeError, AttributeError) as exc:
         reason = deadline.reason() if deadline is not None else None
         if reason:
+            trace.fail(exc, 'idle_timeout' if reason == 'idle' else 'total_timeout')
             LOG.warning('Agent request deadline exceeded: %s.', reason)
             message = ('The agent has stopped reporting progress.' if reason == 'idle'
                        else 'The agent reached the maximum request duration.')
             raise ChatError(504, message + ' Some changes may have been saved; check the shared display before retrying.') from exc
+        trace.fail(exc)
         raise ChatError(502, 'Agent connection or response failed. Check the shared display before retrying.') from exc
     finally:
         if deadline is not None:

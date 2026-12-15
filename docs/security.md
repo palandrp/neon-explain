@@ -56,9 +56,11 @@ ambient HTTP proxies.
   disclosure through that route, not disclosure via documents, external tools,
   provider logs or other channels. A receipt is not a tool execution receipt. A full-access agent can still make incorrect or destructive catalog
   decisions. Revision checks and immutable history support recovery, not approval.
-- The chat route is excluded from Core's diagnostic capture allowlist. The
-  Explain adapter reads its body with strict framing, without using Core's
-  generic diagnostic payload hook. External gateways and model providers may log messages;
+- Chat is included in Core's opt-in capture for HTTP metadata and fixed error
+  messages only. The Explain adapter reads its body with strict framing, without
+  using Core's business-payload hook. Chat traces and operational logs include
+  bounded gateway stages, status, error codes and counters, never chat content,
+  gateway payloads or credentials. External gateways and model providers may log messages;
   do not submit data they are not authorized to receive.
 
 ## Resource limits

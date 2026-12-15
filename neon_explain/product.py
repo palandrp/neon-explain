@@ -1,6 +1,8 @@
+from types import SimpleNamespace
 from neon_visual import version_info
 from . import __version__
 from .catalog_schema import DOMAIN_SCHEMA, TABLES
+from .chat_diagnostics import SAFE_ERRORS
 
 SLUG = 'neon-explain'
 TITLE = 'NEON // Explain'
@@ -22,4 +24,14 @@ PERMISSIONS = [('View explanation catalog and active sheet', frozenset(ROLES)), 
 ADAPTER = 'neon_explain.domain'
 ETL = None
 STATIC_ASSETS = {'/ui-config.js':'ui-config.js', '/tiles.css':'../visual/static/tiles.css', '/explain.css':'explain.css', '/visual-assets.js':'../visual/static/visual-assets.js', '/visual-assets.css':'../visual/static/visual-assets.css', '/diagrams.js':'../visual/static/diagrams.js', '/diagrams.css':'../visual/static/diagrams.css', '/charts.js':'../visual/static/charts.js', '/charts.css':'../visual/static/charts.css', '/renderer.js':'../visual/static/renderer.js', '/tile-layout.css':'../visual/static/tile-layout.css', '/sheet-layout.css':'../visual/static/sheet-layout.css', '/tile-layout.js':'../visual/static/tile-layout.js', '/sheet-layout.js':'../visual/static/sheet-layout.js', '/semantic-layout.js':'../visual/static/semantic-layout.js', '/joint-layout.js':'../visual/static/joint-layout.js', '/chat.js':'chat.js', '/app.js':'app.js'}
-DIAGNOSTIC_ROUTES = ('/api/explain/display', '/api/explain/document', '/api/explain/catalog','/api/explain/active')
+DIAGNOSTIC_ROUTES = ('/api/explain/display', '/api/explain/document', '/api/explain/catalog','/api/explain/active', '/api/explain/chat')
+# Extend Core's existing opt-in metadata capture, never its payload fields.
+diagnostics = SimpleNamespace(
+    SAFE_ERRORS=SAFE_ERRORS,
+    MODULES=frozenset(('neon_core.db', 'neon_core.web', 'neon_core.access', 'neon_core.import_ui',
+                       'neon_explain.domain', 'neon_explain.chat', 'neon_explain.chat_context',
+                       'neon_explain.chat_progress', 'neon_explain.http_input')),
+    FUNCTIONS=frozenset('handle_request require payload send transaction connect save delete audit backup can_read matrix handle handle_chat read_json_body normalize reply history gateway_messages completion'.split()),
+    UI_FUNCTIONS=frozenset('load render renderView showModal editUser exChatSend exChatTooLong exChatContextFailed exChatRequestFailed exChatWatchdog exChatApplyFailed exChatComplete'.split()),
+    UI_TARGETS=frozenset('dashboard audit users help diagnostics nav close useredit refresh search form submit control logout catalog exChatSend exChat exChatHistory exChatHistoryClose exChatClose exChatClear exFocus exFollow exOpen exPage'.split()),
+)

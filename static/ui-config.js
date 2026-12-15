@@ -2,7 +2,8 @@
 Object.assign(NEON_UI, {
   title: 'NEON // Explain', moduleLabel: 'EXPLANATIONS', roles: ['viewer','admin'],
   labels: {dashboard:'Explain',catalog:'Catalog'},
-  diagnosticRoutes: ['/api/explain/display','/api/explain/document','/api/explain/catalog','/api/explain/active']
+  diagnosticRoutes: ['/api/explain/display','/api/explain/document','/api/explain/catalog','/api/explain/active','/api/explain/chat'],
+  diagnosticActions: ['exChatSend','exChat','exChatHistory','exChatHistoryClose','exChatClose','exChatClear','exFocus','exFollow','exOpen','exPage']
 });
 Object.assign(NEON_UI.guide.pages, {
   dashboard:['Active explanation','Follow the agent-controlled display or open a sheet from the catalog.'],

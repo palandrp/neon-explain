@@ -1,9 +1,10 @@
 """NEON Core browser adapter. Agent writes never traverse the public HTTP listener."""
 import socket
 from urllib.parse import urlsplit, parse_qs
-from neon_core import db
+from neon_core import db, diagnostics as diag
 from neon_core.errors import Error
 from . import chat, chat_progress, chat_context
+from .chat_diagnostics import ChatTrace
 from .catalog_contract import CATALOG_LIMIT, NotFound
 from .catalog_service import LocalCatalogReader
 from .schema import ValidationError
@@ -15,40 +16,70 @@ def snapshot(c, role):
     return {'catalog':documents.search(limit=CATALOG_LIMIT,grouped=True),'chat_enabled':chat.enabled(role),**documents.active()}
 
 
+def handle_chat(handler, trace):
+    if any(len(handler.headers.get_all(name, [])) != 1 for name in ('Host','Origin','X-CSRF-Token')):
+        raise Error(403, 'Ambiguous request headers.')
+    with db.transaction() as c:
+        user = handler.require(c, csrf=True)
+        if user['role'] != 'admin': raise Error(403, 'Administrator access required.')
+        trace.step('configure')
+        if not chat.enabled(user['role']): raise Error(503, 'Local Agent chat is not configured.')
+    # Release the SQLite transaction before calling the agent; MCP must be able to write.
+    # Chat text is not part of Core's optional diagnostic payload capture.
+    trace.step('read_body')
+    deadline=SocketDeadline(handler.connection,20,socket.SHUT_RD)
+    try:
+        payload=read_json_body(handler.headers,handler.rfile,65536)
+        deadline.check()
+    except BodyError as exc: raise Error(exc.status,str(exc)) from exc
+    except TimeoutError as exc: raise Error(408,'Request deadline exceeded.') from exc
+    finally: deadline.cancel()
+    request_id = None
+    if isinstance(payload, dict) and 'request_id' in payload:
+        request_id = payload.pop('request_id')
+        if not chat_progress.valid_id(request_id): raise Error(400, 'Invalid request ID.')
+    trace.step('context')
+    context = None
+    if isinstance(payload, dict) and 'context' in payload:
+        raw_context = payload.pop('context')
+        try:
+            with db.transaction() as c:
+                # Resolve identity and provider metadata, never hold a transaction during the agent call.
+                context = chat_context.normalize(raw_context, LocalCatalogReader(c))
+        except chat_context.ContextError as exc:
+            raise Error(exc.status, str(exc)) from exc
+    try: result = chat.reply(payload, owner=user['id'], request_id=request_id, context=context, trace=trace)
+    except chat.ChatError as exc: raise Error(exc.status, str(exc)) from exc
+    trace.step('deliver')
+    handler.send(200, result)
+    trace.step('complete')
+    return True
+
+
 def handle(handler,path,method):
     if path == '/api/explain/chat' and method == 'POST':
-        if any(len(handler.headers.get_all(name, [])) != 1 for name in ('Host','Origin','X-CSRF-Token')):
-            raise Error(403, 'Ambiguous request headers.')
-        with db.transaction() as c:
-            user = handler.require(c, csrf=True)
-            if user['role'] != 'admin': raise Error(403, 'Administrator access required.')
-            if not chat.enabled(user['role']): raise Error(503, 'Local Agent chat is not configured.')
-        # Release the SQLite transaction before calling the agent; MCP must be able to write.
-        # Chat text is not part of Core's optional diagnostic payload capture.
-        deadline=SocketDeadline(handler.connection,20,socket.SHUT_RD)
+        trace = ChatTrace()
+        status = 200
         try:
-            payload=read_json_body(handler.headers,handler.rfile,65536)
-            deadline.check()
-        except BodyError as exc: raise Error(exc.status,str(exc)) from exc
-        except TimeoutError as exc: raise Error(408,'Request deadline exceeded.') from exc
-        finally: deadline.cancel()
-        request_id = None
-        if isinstance(payload, dict) and 'request_id' in payload:
-            request_id = payload.pop('request_id')
-            if not chat_progress.valid_id(request_id): raise Error(400, 'Invalid request ID.')
-        context = None
-        if isinstance(payload, dict) and 'context' in payload:
-            raw_context = payload.pop('context')
-            try:
-                with db.transaction() as c:
-                    # Resolve identity and provider metadata, never hold a transaction during the agent call.
-                    context = chat_context.normalize(raw_context, LocalCatalogReader(c))
-            except chat_context.ContextError as exc:
-                raise Error(exc.status, str(exc)) from exc
-        try: result = chat.reply(payload, owner=user['id'], request_id=request_id, context=context)
-        except chat.ChatError as exc: raise Error(exc.status, str(exc)) from exc
-        handler.send(200, result)
-        return True
+            return handle_chat(handler, trace)
+        except Exception as exc:
+            status = exc.status if isinstance(exc, Error) else 500
+            trace.fail(exc, {
+                'authorize': 'access_or_configuration_rejected', 'read_body': 'invalid_request_body',
+                'context': 'context_conflict' if status == 409 else 'invalid_context', 'validate': 'invalid_chat_request',
+                'configure': 'gateway_not_configured', 'admit': 'agent_busy',
+            }.get(trace.stage) if isinstance(exc, Error) else None)
+            raise
+        finally:
+            # Core has already verified the recording owner and session. Do not
+            # invoke its business-payload hook for chat; attach only fixed metadata.
+            summary = trace.summary()
+            item = diag.CURRENT.get()
+            if item is not None and item['route'] == '/api/explain/chat':
+                item['agent_gateway'] = summary
+            # Same server-generated reference as Core's http.request and X-Request-ID.
+            diag.event('explain.chat', 'ERROR' if status >= 500 else 'WARNING' if status >= 400 else 'INFO',
+                       request_id=getattr(handler, 'request_id', None), status=status, agent_gateway=summary)
     if path == '/api/explain/chat-progress' and method == 'GET':
         with db.transaction() as c:
             user = handler.require(c)

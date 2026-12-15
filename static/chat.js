@@ -4,11 +4,14 @@ let exChatPanel=null, exChatOpen=false, exChatBusy=false, exChatHistory=[], exCh
 // Server owns inactivity decisions. Browser is a final safety net (15 min server
 // budget plus request/connection/delivery grace); it does not cancel agent work.
 const EX_CHAT_WAIT_MS=960000;
+class ExChatWatchdogError extends Error {}
+// Fixed function markers, never the message, draft, exception text or DOM.
+function exChatDiag(name){if(typeof DIAGNOSTICS!=='undefined')DIAGNOSTICS.call(name)}
 async function exChatWait(promise){
   let timer;
   try{
     return await Promise.race([promise,new Promise((_,reject)=>{
-      timer=setTimeout(()=>reject(new Error('Agent response deadline exceeded. The agent may still be running; check the shared display before retrying.')),EX_CHAT_WAIT_MS);
+      timer=setTimeout(()=>reject(new ExChatWatchdogError('Agent response deadline exceeded. The agent may still be running; check the shared display before retrying.')),EX_CHAT_WAIT_MS);
     })]);
   }finally{clearTimeout(timer)}
 }
@@ -141,7 +144,7 @@ function exChatMount(){
   if(!exChatPanel){
     exChatOpen=Boolean(state.chat_enabled);
     exChatPanel=document.createElement('aside');exChatPanel.className='ex-chat-panel';exChatPanel.id='ex-chat-panel';exChatPanel.setAttribute('aria-label','Agent chat');
-    exChatPanel.innerHTML='<section class="ex-chat-history" id="ex-chat-history" aria-label="Chat history" hidden><header><strong>AGENT // HISTORY</strong><div><button type="button" data-ex-chat-clear>Clear</button> <button type="button" data-ex-chat-history-close aria-label="Close history">×</button></div></header><div class="ex-chat-log" role="log" aria-live="polite"></div><div class="ex-chat-detail"></div></section><form class="ex-chat-bar"><input id="ex-chat-input" type="text" maxlength="12000" aria-label="Message to agent" placeholder="Ask the agent…" autocomplete="off" required><span class="ex-chat-activity" aria-hidden="true"></span><span class="ex-chat-status" role="status"></span><button class="primary" type="submit" aria-label="Send">↑</button><button type="button" data-ex-chat-history aria-label="Chat history" aria-controls="ex-chat-history" aria-expanded="false">≡</button><button type="button" data-ex-chat-close aria-label="Close chat">×</button></form>';
+    exChatPanel.innerHTML='<section class="ex-chat-history" id="ex-chat-history" aria-label="Chat history" hidden><header><strong>AGENT // HISTORY</strong><div><button type="button" data-ex-chat-clear>Clear</button> <button type="button" data-ex-chat-history-close aria-label="Close history">×</button></div></header><div class="ex-chat-log" role="log" aria-live="polite"></div><div class="ex-chat-detail"></div></section><form class="ex-chat-bar"><input id="ex-chat-input" type="text" maxlength="12000" aria-label="Message to agent" placeholder="Ask the agent…" autocomplete="off" required><span class="ex-chat-activity" aria-hidden="true"></span><span class="ex-chat-status" role="status"></span><button class="primary" type="submit" data-ex-chat-send aria-label="Send">↑</button><button type="button" data-ex-chat-history aria-label="Chat history" aria-controls="ex-chat-history" aria-expanded="false">≡</button><button type="button" data-ex-chat-close aria-label="Close chat">×</button></form>';
     exChatPanel.querySelector('form').addEventListener('submit',exChatSend);
   }
   document.querySelector('#view')?.append(exChatPanel);exChatSync();
@@ -162,9 +165,10 @@ function exChatClear(){if(exChatBusy||!exChatPanel)return;exChatHistory=[];exCha
 async function exChatSend(event){
   event.preventDefault();if(exChatBusy||!state.chat_enabled||session?.user?.role!=='admin')return;
   const input=exChatPanel.querySelector('input'), message=input.value.trim();if(!message)return;
-  if(exChatBytes(message)>12000){exChatStatus('Message exceeds 12,000 UTF-8 bytes.','Too long');return}
+  exChatDiag('exChatSend');
+  if(exChatBytes(message)>12000){exChatDiag('exChatTooLong');exChatStatus('Message exceeds 12,000 UTF-8 bytes.','Too long');return}
   const messages=exChatContext(message);exChatBusy=true;exChatSync();exChatStatus('Waiting for the agent…','Working');
-  let stopProgress=()=>{},stopActivity=()=>{};
+  let stopProgress=()=>{},stopActivity=()=>{},diagnosticStage='exChatContextFailed';
   try{
     // Snapshot the actual open sheet before any await or display transition.
     const context=explainChatContext(), epoch=explainEpoch;
@@ -172,7 +176,9 @@ async function exChatSend(event){
     input.value='';exChatMessage('user',message);
     const id=exChatRequestId();
     stopProgress=exChatWatchProgress(id);
+    diagnosticStage='exChatRequestFailed';
     const response=await exChatWait(api('/api/explain/chat',id?{messages,context,request_id:id}:{messages,context}));
+    diagnosticStage='exChatApplyFailed';
     exChatHistory=[...messages,{role:'assistant',content:response.reply}].slice(-20);
     exChatMessage('assistant',response.reply,response.reply_kind);
     if(response.reply_kind==='status')exChatStatus('','Ready');
@@ -182,6 +188,7 @@ async function exChatSend(event){
     if(context.view.mode==='local_preview'&&page==='dashboard'&&epoch===explainEpoch){
       explainEpoch++;explainFollow=true;renderUpdatedSheet();
     }
-  }catch(error){exChatStatus(error.message+' No automatic retry.','Error');input.value=message;}
+    exChatDiag('exChatComplete');
+  }catch(error){exChatDiag(error instanceof ExChatWatchdogError?'exChatWatchdog':diagnosticStage);exChatStatus(error.message+' No automatic retry.','Error');input.value=message;}
   finally{stopProgress();stopActivity();exChatBusy=false;exChatSync();if(page==='dashboard'&&exChatOpen&&!exChatHistoryOpen&&(document.activeElement===document.body||exChatPanel.contains(document.activeElement)))input.focus();pollExplain()}
 }

@@ -8,6 +8,7 @@ import threading
 import time
 from dataclasses import dataclass
 from .json_codec import decode
+from .chat_diagnostics import StreamError
 
 MAX_FRAME = 256 * 1024
 MAX_STREAM = 4 * 1024 * 1024
@@ -95,7 +96,7 @@ def frames(response, deadline):
         total += len(line)
         size += len(line)
         if total > MAX_STREAM or size > MAX_FRAME:
-            raise ValueError('Gateway stream limit exceeded.')
+            raise StreamError('stream_limit', 'Gateway stream limit exceeded.')
         line = line.rstrip(b'\r\n')
         if not line:
             if data:
@@ -120,7 +121,7 @@ def completion(response, deadline, mode, notify, activity=lambda kind: None):
     for event, raw in frames(response, deadline):
         if event == b'message' and raw == b'[DONE]':
             if not finished:
-                raise ValueError('Missing gateway finish reason.')
+                raise StreamError('missing_finish_reason', 'Missing gateway finish reason.')
             return ''.join(content) if mode == 'dialogue' else None
         if event == b'hermes.tool.progress':
             data = decode(raw)
@@ -128,13 +129,13 @@ def completion(response, deadline, mode, notify, activity=lambda kind: None):
             if isinstance(ident, str) and 0 < len(ident) <= 256:
                 if status == 'running' and ident not in active_tools and ident not in completed_tools:
                     if len(active_tools) >= 256 or len(active_tools) + len(completed_tools) >= MAX_TOOL_IDS:
-                        raise ValueError('Too many tool calls.')
+                        raise StreamError('tool_limit', 'Too many tool calls.')
                     active_tools.add(ident)
                     activity('tool_started')
                     notify('tools')
                 elif status == 'completed' and ident not in completed_tools:
                     if ident not in active_tools and len(active_tools) + len(completed_tools) >= MAX_TOOL_IDS:
-                        raise ValueError('Too many tool calls.')
+                        raise StreamError('tool_limit', 'Too many tool calls.')
                     active_tools.discard(ident)
                     completed_tools.add(ident)
                     activity('tool_completed')
@@ -148,32 +149,32 @@ def completion(response, deadline, mode, notify, activity=lambda kind: None):
             continue
         data = decode(raw)
         if not isinstance(data, dict) or data.get('error'):
-            raise ValueError('Gateway stream failed.')
+            raise StreamError('gateway_stream_error', 'Gateway stream failed.')
         choices = data.get('choices')
         if not isinstance(choices, list):
-            raise ValueError('Invalid gateway chunk.')
+            raise StreamError('invalid_stream_chunk', 'Invalid gateway chunk.')
         if not choices:  # optional usage-only chunk
             continue
         choice = choices[0]
         reason = choice.get('finish_reason')
         if reason is not None:
             if reason != 'stop':
-                raise ValueError('Agent turn did not finish normally.')
+                raise StreamError('nonstop_finish_reason', 'Agent turn did not finish normally.')
             finished = True
         delta = choice.get('delta', {})
         reasoning = delta.get('reasoning_content')
         if reasoning is not None and not isinstance(reasoning, str):
-            raise ValueError('Invalid gateway reasoning delta.')
+            raise StreamError('invalid_reasoning_delta', 'Invalid gateway reasoning delta.')
         if reasoning and reasoning.strip():
             activity('model_delta')
             notify('tools' if active_tools else 'thinking')
         text = delta.get('content')
         if text is not None and not isinstance(text, str):
-            raise ValueError('Invalid gateway content.')
+            raise StreamError('invalid_content_delta', 'Invalid gateway content.')
         if text:
             if text.strip() and not (reasoning and reasoning.strip()):
                 activity('model_delta')
             notify('tools' if active_tools else 'working')
             if mode == 'dialogue':
                 content.append(text)
-    raise ValueError('Gateway stream ended before completion.')
+    raise StreamError('incomplete_stream', 'Gateway stream ended before completion.')

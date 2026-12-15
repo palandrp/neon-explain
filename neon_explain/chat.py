@@ -154,7 +154,9 @@ def reply(payload, *, owner=None, request_id=None, context=None, trace=None):
                            'messages': [{'role': 'system', 'content': chat_instructions(mode)}, *messages]}, ensure_ascii=False).encode()
         # Operator-configured host and fixed path; no redirects or ambient HTTP proxy.
         trace.step('connect')
+        trace.target(host, port)
         conn = http.client.HTTPConnection(host, port, timeout=CONNECT_TIMEOUT)
+        conn._create_connection = trace.connect
         conn.connect()
         idle, total = (IDLE_TIMEOUT, TOTAL_TIMEOUT) if request_id is not None else (TIMEOUT, TIMEOUT)
         # The watchdog, not a per-read timeout, governs the response lifetime.

@@ -1,5 +1,6 @@
 """Metadata-only chat trace. Never retain messages, gateway bodies or credentials."""
 import http.client
+import ipaddress
 import json
 import socket
 import time
@@ -63,6 +64,7 @@ class ChatTrace:
         self.mode = None
         self.activity = {'tool_started': 0, 'tool_completed': 0, 'model_delta': 0}
         self.last_progress = None
+        self.network = None
         self.step('authorize')
 
     def elapsed(self):
@@ -71,6 +73,55 @@ class ChatTrace:
     def step(self, stage):
         self.stage = stage
         self.steps.append({'stage': stage, 'ms': self.elapsed()})
+
+    def target(self, host, port):
+        self.network = {'host': host, 'port': port, 'resolved_ips': [],
+                        'attempts': [], 'peer_ip': None, 'truncated': False}
+
+    def connect(self, address, timeout, source_address=None):
+        """Record the addresses used by HTTPConnection's socket connector."""
+        host, port = address
+        self.target(host, port)
+        network = self.network
+        addresses = socket.getaddrinfo(host, port, 0, socket.SOCK_STREAM)
+        for _, _, _, _, sockaddr in addresses:
+            ip = str(ipaddress.ip_address(sockaddr[0].split('%', 1)[0]))
+            if ip not in network['resolved_ips']:
+                if len(network['resolved_ips']) < 16:
+                    network['resolved_ips'].append(ip)
+                else:
+                    network['truncated'] = True
+        last_error = None
+        for family, kind, proto, _, sockaddr in addresses:
+            ip = str(ipaddress.ip_address(sockaddr[0].split('%', 1)[0]))
+            attempt = {'ip': ip}
+            if len(network['attempts']) < 16:
+                network['attempts'].append(attempt)
+            else:
+                network['truncated'] = True
+            started = time.monotonic()
+            sock = None
+            try:
+                sock = socket.socket(family, kind, proto)
+                sock.settimeout(timeout)
+                if source_address:
+                    sock.bind(source_address)
+                sock.connect(sockaddr)
+                attempt['outcome'] = 'connected'
+                network['peer_ip'] = ip
+                return sock
+            except OSError as exc:
+                last_error = exc
+                attempt['outcome'] = classify(exc)
+                if type(exc.errno) is int:
+                    attempt['errno'] = exc.errno
+                if sock is not None:
+                    sock.close()
+            finally:
+                attempt['duration_ms'] = round((time.monotonic() - started) * 1000, 2)
+        if last_error is not None:
+            raise last_error
+        raise OSError('No gateway addresses available.')
 
     def progress(self, kind):
         if kind in self.activity:
@@ -90,10 +141,12 @@ class ChatTrace:
         if isinstance(root, OSError) and type(root.errno) is int:
             self.failure['errno'] = root.errno
 
-    def summary(self):
+    def summary(self, *, include_network=True):
         result = {'stage': self.stage, 'duration_ms': self.elapsed(), 'steps': self.steps,
                   'activity': dict(self.activity), 'last_progress_ms': self.last_progress,
                   'gateway_status': self.gateway_status, 'transport': self.transport,
                   'reply_mode': self.mode, 'outcome': 'failed' if self.failure else 'completed'}
         if self.failure: result['failure'] = self.failure
+        if include_network and self.network is not None:
+            result['network'] = self.network
         return result

@@ -77,9 +77,11 @@ def handle(handler,path,method):
             item = diag.CURRENT.get()
             if item is not None and item['route'] == '/api/explain/chat':
                 item['agent_gateway'] = summary
+                if trace.failure:
+                    item['diagnostic_error'] = {key: trace.failure[key] for key in ('stage', 'code')}
             # Same server-generated reference as Core's http.request and X-Request-ID.
             diag.event('explain.chat', 'ERROR' if status >= 500 else 'WARNING' if status >= 400 else 'INFO',
-                       request_id=getattr(handler, 'request_id', None), status=status, agent_gateway=summary)
+                       request_id=getattr(handler, 'request_id', None), status=status, agent_gateway=trace.summary(include_network=False))
     if path == '/api/explain/chat-progress' and method == 'GET':
         with db.transaction() as c:
             user = handler.require(c)

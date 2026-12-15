@@ -53,6 +53,22 @@ class ChatDiagnosticsTests(unittest.TestCase):
                 self.assert_private(trace)
                 self.assertTrue(chat.BUSY.acquire(False)); chat.BUSY.release()
 
+    def test_real_refused_socket_and_report_network(self):
+        with socket.socket() as reserved:
+            reserved.bind(('127.0.0.1', 0))
+            port = reserved.getsockname()[1]
+            trace = ChatTrace()
+            with patch.dict(os.environ, environment(port), clear=True):
+                with self.assertRaises(chat.ChatError):
+                    chat.reply(PAYLOAD, request_id=ID, trace=trace)
+            network = trace.summary()['network']
+            self.assertEqual((network['host'], network['port']), ('127.0.0.1', port))
+            self.assertEqual(network['resolved_ips'], ['127.0.0.1'])
+            self.assertEqual(network['attempts'][0]['outcome'], 'connection_refused')
+            self.assertIsNone(network['peer_ip'])
+            self.assertNotIn('network', trace.summary(include_network=False))
+            self.assert_private(trace)
+
     def test_http_and_stream_failures_and_success(self):
         frames = (b'event: hermes.tool.progress\ndata: ' + json.dumps({'toolCallId': SECRET, 'status': 'completed'}).encode() + b'\n\n' +
                   chunk({'choices': [{'delta': {'reasoning_content': SECRET}, 'finish_reason': None}]}))
@@ -87,6 +103,8 @@ class ChatDiagnosticsTests(unittest.TestCase):
                             self.assertEqual(trace.activity['tool_completed'], 1)
                             self.assertEqual(trace.activity['model_delta'], 2)
                         self.assertEqual(trace.gateway_status, case[0]); self.assert_private(trace)
+                        self.assertEqual(trace.network['peer_ip'], '127.0.0.1')
+                        self.assertEqual(trace.network['attempts'][0]['outcome'], 'connected')
         finally:
             server.shutdown(); server.server_close()
 
@@ -129,6 +147,8 @@ class ChatDiagnosticsTests(unittest.TestCase):
                 self.assertEqual(item['response']['message'], 'Agent connection or response failed. Check the shared display before retrying.')
                 self.assertEqual(item['agent_gateway']['failure']['code'], 'dns_failure')
                 self.assertEqual(emitted.call_args.kwargs['request_id'], ID)
+                self.assertEqual(item['diagnostic_error'], {'stage': 'connect', 'code': 'dns_failure'})
+                self.assertNotIn('network', emitted.call_args.kwargs['agent_gateway'])
                 self.assertNotIn(SECRET, json.dumps(item))
                 self.assertNotIn(KEY, json.dumps(item))
                 self.assertNotIn('request', item)

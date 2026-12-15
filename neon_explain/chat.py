@@ -109,7 +109,7 @@ def check_gateway():
         conn.request('GET', '/v1/models', headers={'Authorization': 'Bearer ' + token})
         response = conn.getresponse()
         if response.status != 200:
-            raise ChatError(502, 'Gateway model discovery rejected.')
+            raise ChatError(502, f'Gateway model discovery rejected (HTTP {response.status}).')
         raw = response.read(MAX_RESPONSE + 1)
         deadline.check()
         if len(raw) > MAX_RESPONSE or model not in {item['id'] for item in decode(raw)['data']}:

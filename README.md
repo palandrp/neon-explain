@@ -4,15 +4,15 @@ Local-first catalog and renderer for declarative visual explanations. External a
 
 ## Installation
 
-Linux or WSL2 with Git, Bash, Python 3.13 and Docker Engine/Desktop with Compose v2.24+. The first start requires network access to fetch Core and Visual and build the image.
+Linux or WSL2 with Git, Bash, GNU coreutils, Python 3.13 and Docker Engine/Desktop with Compose v2.24+. The first start requires network access to fetch Core and Visual and build the image.
 
 ```sh
-./scripts/start.sh --agent
+./scripts/start.sh
 ./scripts/import.sh --localizations --show catalog/*.json
 ./scripts/mcp-smoke.sh
 ```
 
-Omit `--agent` to start without MCP. Sample import is optional; the catalog is initially empty.
+Startup includes MCP and checks the configured chat gateway. Use `--no-mcp` to start without the MCP listener. Sample import is optional; the catalog is initially empty.
 
 Create the local administrator:
 
@@ -92,10 +92,15 @@ docker exec -it --user hermes -e HOME=/opt/data -e HERMES_HOME=/opt/data \
   hermes-agent-platform-hermes-1 hermes gateway run
 ```
 
-Keep that process running. In the Explain terminal:
+On the s6 container image, Hermes supervises the gateway. After changing its API
+settings, reload the service with `hermes gateway restart` using the same
+container, user and state directory. Persist the Hermes state mount and private
+network attachment in its Compose configuration.
+
+In the Explain terminal:
 
 ```sh
-./scripts/update.sh --agent
+./scripts/update.sh
 ./scripts/agent.sh hermes-connect chat-check
 ```
 
@@ -109,7 +114,7 @@ the command-only presentation interface instead:
 
 ```sh
 ./scripts/agent.sh hermes-connect chat --reply-mode commands
-./scripts/update.sh --agent
+./scripts/update.sh
 ./scripts/agent.sh hermes-connect chat-check
 ```
 
@@ -276,8 +281,8 @@ Verify both outputs; retain the old image and volume or an independently restora
 
 | Command | Purpose |
 | --- | --- |
-| `./scripts/start.sh [--agent]` | Initialize and start; restart MCP if enabled or previously running |
-| `./scripts/update.sh [--agent]` | Apply local sources to an initialized deployment using the same build and health checks |
+| `./scripts/start.sh [--agent\|--no-mcp]` | Initialize and start app and MCP; check chat gateway readiness |
+| `./scripts/update.sh [--agent\|--no-mcp]` | Rebuild and run the same startup checks |
 | `./scripts/mcp.sh {up,off,status,logs}` | Manage MCP without recreating the app; `up` requires a healthy matching app image |
 | `./scripts/agent.sh hermes-connect mcp [name]` | Configure and test the Hermes MCP client |
 | `./scripts/agent.sh hermes-connect chat [name]` | Configure the optional gateway |
@@ -288,7 +293,12 @@ Verify both outputs; retain the old image and volume or an independently restora
 | `./scripts/publish.sh {init,on,off,status}` | Manage Tailscale publication |
 | `./scripts/configure-oauth.sh` | Configure Google OAuth for public access |
 
-Apply local source changes before running `./scripts/update.sh`. It does not pull Git changes. Running MCP is restarted automatically; `--agent` enables it if stopped. Publication is disabled until explicitly re-enabled.
+Apply local source changes before running `./scripts/update.sh`. The script uses the local checkout and starts MCP by default. `--agent` remains an alias for the default behavior. Use `--no-mcp` to stop or omit MCP; the configured chat gateway is still checked. Publication is disabled until explicitly re-enabled.
+
+Startup checks authenticated `/v1/models` discovery from the app container.
+A failed gateway check prints a warning and leaves the workspace available.
+Public mode skips the chat check. The probe uses model discovery only and
+leaves the external agent process running unchanged.
 
 Serialize lifecycle operations. Build failure leaves running services untouched. If startup fails after MCP and publication have stopped, inspect app logs before restarting them. After restore, verify data and app health before enabling MCP or publication. Rotate MCP credentials with MCP stopped; update both private environments, then restart MCP and reload the agent.
 

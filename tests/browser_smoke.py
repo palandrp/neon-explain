@@ -265,7 +265,11 @@ with sync_playwright() as p:
     assert pg.locator('#ex-export-revision').input_value()=='101'
     pg.locator('#ex-export-revision').select_option('1')
     assert pg.locator('#ex-export-download').get_attribute('href')==f"/api/explain/export?id={ru['id']}&revision=1"
-    pg.evaluate("document.querySelector('#revision-test-modal').close();document.querySelector('#revision-test-modal').remove();api=exportTestApi")
+    pg.evaluate("""()=>{
+      const dialog=document.querySelector('#revision-test-modal');
+      dialog.close();dialog.remove();api=exportTestApi;
+      delete window.exportTestApi;delete window.showModal;
+    }""")
     assert pg.evaluate("""()=>{session.user.role='viewer';try{
       const sheet=document.createElement('div');sheet.innerHTML=explainSheet(explainRecord,explainFollow);
       return !sheet.querySelector('[data-ex-export]');

@@ -284,7 +284,7 @@ Verify both outputs; retain the old image and volume or an independently restora
 | Command | Purpose |
 | --- | --- |
 | `./scripts/start.sh [--agent\|--no-mcp]` | Initialize and start app and MCP; check chat gateway readiness |
-| `./scripts/update.sh [--agent\|--no-mcp]` | Rebuild and run the same startup checks |
+| `./scripts/update.sh [--agent\|--no-mcp]` | Rebuild, run startup checks and restore the previous publication mode |
 | `./scripts/mcp.sh {up,off,status,logs}` | Manage MCP without recreating the app; `up` requires a healthy matching app image |
 | `./scripts/agent.sh hermes-connect mcp [name]` | Configure and test the Hermes MCP client |
 | `./scripts/agent.sh hermes-connect chat [name]` | Configure the optional gateway |
@@ -295,7 +295,7 @@ Verify both outputs; retain the old image and volume or an independently restora
 | `./scripts/publish.sh {init,on,off,status}` | Manage Tailscale publication |
 | `./scripts/configure-oauth.sh` | Configure Google OAuth for public access |
 
-Apply local source changes before running `./scripts/update.sh`. The script uses the local checkout and starts MCP by default. `--agent` remains an alias for the default behavior. Use `--no-mcp` to stop or omit MCP; the configured chat gateway is still checked. Publication is disabled until explicitly re-enabled.
+Apply local source changes before running `./scripts/update.sh`. The script uses the local checkout and starts MCP by default. `--agent` remains an alias for the default behavior. Use `--no-mcp` to stop or omit MCP; the configured chat gateway is still checked. Update restores the previous publication mode after startup succeeds. Direct `start.sh` leaves publication disabled. Unexpected Tailscale routes abort the update before rebuilding.
 
 Startup checks authenticated `/v1/models` discovery from the app container.
 A failed gateway check prints a warning and leaves the workspace available.

@@ -47,7 +47,21 @@ Shortcuts do not intercept typing or modal dialogs.
 
 Authenticated users can read the live catalog. Administrators manage accounts and can assign the manager role; managers can delete explanations but cannot manage accounts or chat. Content authoring uses MCP credentials or host import access. Chat requires a local administrator and a configured gateway.
 
-The first startup after upgrading from v0.1.32 migrates database schema 2 to 3 before serving HTTP. It retains accounts, document revisions and audit, and creates a private pre-migration backup. Restore an older-schema backup using the matching older product release on a stopped deployment before upgrading again.
+The first startup after upgrading from v0.1.32 migrates database schema 2 to 4 before serving HTTP. It retains accounts, document revisions and audit, and creates a private pre-migration backup. Restore an older-schema backup using the matching older product release on a stopped deployment before upgrading again.
+
+### Explanation ownership
+
+Each canonical source and all its localizations have one owner. Author names are displayed in the sheet and catalog (set first and last name under Users). Ownership is installation metadata, not part of the portable JSON or revision digest. Owners may delete their own explanations; administrators and managers retain catalog-wide deletion. Source edits, restores and translations do not change ownership. A new source saved in a correlated Explain chat turn belongs to the authenticated requesting account. For direct MCP and CLI imports, which have no browser identity, the configured service owner is used.
+
+After the ownership upgrade, preview then apply the one-time assignment using your actual Explain account email:
+
+```sh
+docker compose exec app python -m neon_explain.ownership_cli you@example.com
+docker compose exec app python -m neon_explain.ownership_cli you@example.com --apply
+```
+
+This assigns only unowned families (including archived ones) and sets the service owner for future unattributed creation. Repeating it for the same account is safe; existing owners are never replaced. Until configured, unattributed documents remain unassigned. A trusted host import can use `./scripts/import.sh --owner you@example.com FILE.json` to select an explicit owner for newly created sources.
+
 
 ## Agent integration
 

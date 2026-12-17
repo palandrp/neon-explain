@@ -33,10 +33,11 @@ def marker(text):
 
 def require_active(connection, ident):
     row = connection.execute(
-        "SELECT action,after_json FROM audit WHERE entity=? AND entity_id=? "
+        "SELECT action,after_json,actor FROM audit WHERE entity=? AND entity_id=? "
         "AND action IN ('open','close') ORDER BY id DESC LIMIT 1", (ENTITY, ident)).fetchone()
     if row is None or row[0] != 'open' or json.loads(row[1])['expires_at'] <= time.time():
         raise Conflict('Chat turn is closed or expired. Send a new request.')
+    return row[2]
 
 
 def evidence(connection, ident):

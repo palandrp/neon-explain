@@ -4,11 +4,12 @@ show=0
 ndjson=0
 localizations=0
 upgrade=
+owner=()
 while [[ ${1:-} == --* ]]; do
-  case "$1" in --upgrade-from) [[ $# -ge 2 && -r $2 && -f $2 ]] || { echo 'Expected digest file required.' >&2; exit 2; }; upgrade=$(realpath "$2"); localizations=1; shift;; --show) show=1;; --ndjson) ndjson=1;; --localizations) localizations=1;; *) echo 'Usage: scripts/import.sh [--show] [--ndjson|--localizations|--upgrade-from DIGESTS.json] FILE...' >&2; exit 2;; esac
+  case "$1" in --owner) [[ $# -ge 2 && -n $2 ]] || { echo "Owner email required." >&2; exit 2; }; owner=(--owner "$2"); shift;; --upgrade-from) [[ $# -ge 2 && -r $2 && -f $2 ]] || { echo 'Expected digest file required.' >&2; exit 2; }; upgrade=$(realpath "$2"); localizations=1; shift;; --show) show=1;; --ndjson) ndjson=1;; --localizations) localizations=1;; *) echo 'Usage: scripts/import.sh [--owner EMAIL] [--show] [--ndjson|--localizations|--upgrade-from DIGESTS.json] FILE...' >&2; exit 2;; esac
   shift
 done
-[[ $# -gt 0 ]] || { echo 'Usage: scripts/import.sh [--show] [--ndjson|--localizations|--upgrade-from DIGESTS.json] FILE...' >&2; exit 2; }
+[[ $# -gt 0 ]] || { echo 'Usage: scripts/import.sh [--owner EMAIL] [--show] [--ndjson|--localizations|--upgrade-from DIGESTS.json] FILE...' >&2; exit 2; }
 files=()
 for file in "$@"; do
   [[ -f $file && -r $file ]] || { echo 'Input file missing or unreadable.' >&2; exit 2; }
@@ -20,7 +21,7 @@ export NEON_PORT="${NEON_PORT:-8096}"
 source core/scripts/common.sh
 if (( localizations )); then
   if (( ndjson )); then echo 'Choose --ndjson or --localizations.' >&2; exit 2; fi
-  args=(--localizations)
+  args=(--localizations "${owner[@]}")
   if (( show )); then args+=(--show); fi
   if [[ -n $upgrade ]]; then args+=(--upgrade); fi
   python3 -c 'import json,sys; from pathlib import Path
@@ -35,7 +36,7 @@ print("\n".join(rows))' ${upgrade:+"$upgrade"} "${files[@]}" | docker compose ex
   exit
 fi
 for file in "${files[@]}"; do
-  args=()
+  args=("${owner[@]}")
   if (( show )); then args+=(--show); fi
   if (( ndjson )); then args+=(--ndjson); fi
   docker compose exec -T app python -m neon_explain.data_cli "${args[@]}" < "$file"

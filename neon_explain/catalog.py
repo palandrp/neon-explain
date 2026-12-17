@@ -22,11 +22,21 @@ def get(c, ident, revision=None):
         raise ValidationError('Invalid revision.')
     row = c.execute('SELECT r.document,r.rev,r.archived FROM explanation_revisions r JOIN explanations e ON e.id=r.id WHERE r.id=? AND r.rev=coalesce(?,e.rev)', (ident, revision)).fetchone()
     if not row: raise NotFound('Explanation or revision not found.')
-    return {'document': json.loads(row[0]), 'revision': row[1], 'archived': bool(row[2])}
+    return {'document': json.loads(row[0]), 'revision': row[1], 'archived': bool(row[2]), 'owner_id':owner(c,ident)}
 
 
 def source_id(ident):
     return ident.split(LOCALE_SEPARATOR,1)[0]
+
+
+def owner(c, ident):
+    row=c.execute('SELECT owner_id FROM explanation_owners WHERE source_id=?',(source_id(ident),)).fetchone()
+    return row[0] if row else None
+
+
+def default_owner(c):
+    row=c.execute("SELECT owner_id FROM explain_owner_default WHERE id='default'").fetchone()
+    return row[0] if row else None
 
 
 def digest(document):
@@ -56,7 +66,7 @@ def describe(c, ident, revision=None):
 
 def metadata(record):
     d=record['document']
-    return {k:d[k] for k in ('id','title','subtitle','language','tags')} | {'revision':record['revision'],'tile_count':len(d['tiles']),'archived':record['archived'],'source_id':source_id(d['id'])}
+    return {k:d[k] for k in ('id','title','subtitle','language','tags')} | {'revision':record['revision'],'tile_count':len(d['tiles']),'archived':record['archived'],'source_id':source_id(d['id']),'owner_id':record.get('owner_id')}
 
 
 def _text(value):
@@ -78,7 +88,8 @@ def search(c, query='', limit=30, offset=0, include_archived=False, *, grouped=F
     if not isinstance(query,str) or len(query)>200 or any(0xD800<=ord(ch)<=0xDFFF or ord(ch)<32 for ch in query):
         raise ValidationError('Invalid search query.')
     phrase=' '.join(query.casefold().split()); tokens=phrase.split()
-    cols='e.id,e.title,e.subtitle,e.language,e.tags,e.rev,e.tile_count,e.archived'
+    root_expr="CASE WHEN instr(e.id,'--l10n--')>0 THEN substr(e.id,1,instr(e.id,'--l10n--')-1) ELSE e.id END"
+    cols=f'e.id,e.title,e.subtitle,e.language,e.tags,e.rev,e.tile_count,e.archived,(SELECT owner_id FROM explanation_owners WHERE source_id={root_expr})'
     if not tokens:
         filters=['1' if include_archived else 'e.archived=0']
         if grouped: filters.append("instr(e.id,'--l10n--')=0")
@@ -101,11 +112,10 @@ def search(c, query='', limit=30, offset=0, include_archived=False, *, grouped=F
         rank+=')'
         matched='FROM explanation_fts f JOIN explanations e ON e.fts_id=f.rowid WHERE '+ ' AND '.join(filters)
         if grouped:
-            root_expr="CASE WHEN instr(e.id,'--l10n--')>0 THEN substr(e.id,1,instr(e.id,'--l10n--')-1) ELSE e.id END"
             sql=f'WITH matches AS (SELECT {root_expr} AS source_id,{rank} AS score {matched}), ranked AS (SELECT source_id,max(score) AS score FROM matches GROUP BY source_id) SELECT {cols} FROM ranked JOIN explanations e ON e.id=ranked.source_id ORDER BY ranked.score DESC,e.id LIMIT ? OFFSET ?'
         else: sql=f'SELECT {cols}, {rank} AS score {matched} ORDER BY score DESC,e.id LIMIT ? OFFSET ?'
         rows=c.execute(sql,(*scores,*params,limit,offset))
-    result=[{'id':r[0],'title':r[1],'subtitle':r[2],'language':r[3],'tags':json.loads(r[4]),'revision':r[5],'tile_count':r[6],'archived':bool(r[7]),'source_id':source_id(r[0])} for r in rows]
+    result=[{'id':r[0],'title':r[1],'subtitle':r[2],'language':r[3],'tags':json.loads(r[4]),'revision':r[5],'tile_count':r[6],'archived':bool(r[7]),'source_id':source_id(r[0]),'owner_id':r[8]} for r in rows]
     if grouped:
         for entry in result:
             entry['languages']=[r[1] for r in family_rows(c,entry['id']) if not r[3]]
@@ -124,7 +134,7 @@ def active(c):
     return {'display':marker,'explanation':describe(c,marker['id']) if marker['id'] else None}
 
 
-def _write(c, document, old, archived, audit, action):
+def _write(c, document, old, archived, audit, action, *, owner_id=None):
     ident=document['id']; revision=old['revision']+1 if old else 1
     timestamp=now(); encoded=encode(document)
     values=(ident,document['title'],document['subtitle'],document['language'],encode(document['tags']),revision,len(document['tiles']),int(archived),timestamp,document['title'].casefold(),document['subtitle'].casefold(),' '.join(document['tags']).casefold())
@@ -133,12 +143,16 @@ def _write(c, document, old, archived, audit, action):
     rowid=c.execute('SELECT fts_id FROM explanations WHERE id=?',(ident,)).fetchone()[0]
     c.execute('DELETE FROM explanation_fts WHERE rowid=?',(rowid,))
     c.execute('INSERT INTO explanation_fts(rowid,body) VALUES(?,?)',(rowid,' '.join(_text(document)).casefold()))
-    new={'document':document,'revision':revision,'archived':archived}
+    if old is None and ident==source_id(ident):
+        owner_id=owner_id or default_owner(c)
+        if owner_id is not None:
+            c.execute('INSERT INTO explanation_owners(source_id,owner_id) VALUES(?,?)',(ident,owner_id))
+    new={'document':document,'revision':revision,'archived':archived,'owner_id':owner(c,ident)}
     audit('explanations',ident,action,metadata(old) if old else None,metadata(new))
     return new
 
 
-def save(c, document, expected_revision, audit, *, allow_stale=False, agent=False):
+def save(c, document, expected_revision, audit, *, allow_stale=False, agent=False, owner_id=None):
     validate(document)
     if expected_revision is not None and (type(expected_revision) is not int or expected_revision<1): raise ValidationError('Invalid expected revision.')
     try: old=get(c,document['id'])
@@ -169,7 +183,7 @@ def save(c, document, expected_revision, audit, *, allow_stale=False, agent=Fals
             if any(r[0]!=document['id'] and not r[3] for r in family_rows(c,document['id'])):
                 raise Conflict('Cannot change the source language while translations exist.')
     if unchanged: return old
-    return _write(c,document,old,False,audit,'update' if old else 'create')
+    return _write(c,document,old,False,audit,'update' if old else 'create',owner_id=owner_id)
 
 
 def replace_tile(c, ident, tile, expected_revision, audit, *, agent=False):

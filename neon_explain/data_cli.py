@@ -2,6 +2,7 @@
 import argparse
 import sys
 from .catalog_import import import_document, import_localized_bundle
+from .ownership import account_by_email
 from .schema import MAX_BYTES, ValidationError
 from .json_codec import decode as decode_json
 
@@ -14,6 +15,7 @@ def main():
     parser.add_argument('--ndjson',action='store_true',help='Read one document per line.')
     parser.add_argument('--localizations',action='store_true',help='Import a related bundle and promote matching non-English sources.')
     parser.add_argument('--upgrade',action='store_true',help='Read an expected-digest map before the localized NDJSON bundle.')
+    parser.add_argument('--owner',help='Enabled account email for new explanation families.')
     parser.add_argument('--show',action='store_true',help='Select the first imported document.')
     args=parser.parse_args()
     if args.upgrade and not args.localizations: parser.error('--upgrade requires --localizations')
@@ -30,15 +32,16 @@ def main():
         with db.transaction(write=True) as c:
             db.check_schema(c)
             audit=lambda *a:db.audit(c,'cli:catalog',*a)
+            owner=account_by_email(c,args.owner) if args.owner else None
             if args.localizations:
                 stream=iter(documents())
                 expected=next(stream,None) if args.upgrade else None
                 if args.upgrade and not isinstance(expected,dict): raise ValidationError('Expected digest map required.')
-                count=import_localized_bundle(c,stream,audit,args.show,expected_digests=expected)
+                count=import_localized_bundle(c,stream,audit,args.show,expected_digests=expected,owner_id=owner)
             else:
                 count=0
                 for document in documents():
-                    import_document(c,document,audit,args.show and count==0)
+                    import_document(c,document,audit,args.show and count==0,owner_id=owner)
                     count+=1
         print(f'Imported or matched {count} documents.')
     except (ValueError,UnicodeError,RecursionError) as exc:

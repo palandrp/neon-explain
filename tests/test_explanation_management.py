@@ -60,8 +60,12 @@ class ManagementTests(unittest.TestCase):
             c.execute("INSERT INTO users(id,email,role,password) VALUES('a','a@example.test','admin','digest')")
             c.execute("INSERT INTO user_names VALUES('a','First','Last')")
             c.execute("INSERT INTO sessions VALUES('session','a','csrf',123,'local')")
-            audit=lambda *a:db.audit(c,'a',*a)
-            catalog.save(c,self.doc,None,audit);catalog.show(c,'topic',1,audit)
+            doc=catalog.encode(self.doc)
+            c.execute("INSERT INTO explanations VALUES(1,'topic','Topic','','en','[]',1,1,0,'then','topic','','')")
+            c.execute("INSERT INTO explanation_revisions VALUES('topic',1,?,0,'then')",(doc,))
+            c.execute("INSERT INTO explanation_fts(rowid,body) VALUES(1,'topic')")
+            c.execute("INSERT INTO explain_display VALUES('active','topic',1)")
+            db.audit(c,'a','explanations','topic','create',None,{'revision':1})
         migrations.migrate();migrations.migrate();db.init()
         with db.transaction(True) as c:
             db.check_snapshot(c)
@@ -91,3 +95,40 @@ class ManagementTests(unittest.TestCase):
             self.assertTrue(catalog.get(c,self.ru['id'])['archived'])
             self.assertEqual(catalog.get(c,'topic',1)['document'],self.doc)
             self.assertEqual(c.execute("SELECT count(*) FROM audit WHERE actor='manager' AND action='archive'").fetchone()[0],2)
+
+    def test_ownership_attribution_claim_and_delete(self):
+        from neon_explain import ownership,agent_outcome
+        from neon_explain.catalog_service import LocalCatalog
+        self.seed()
+        db=self.db
+        with db.transaction(True) as c:
+            audit=lambda *a:db.audit(c,'cli:ownership',*a)
+            c.execute("INSERT INTO user_names VALUES('viewer','Test','Author')")
+            self.assertEqual(ownership.claim_existing(c,'viewer@example.test',audit),1)
+            self.assertIsNone(catalog.owner(c,'topic'))
+            self.assertEqual(ownership.claim_existing(c,'viewer@example.test',audit,apply=True),1)
+            self.assertEqual(ownership.claim_existing(c,'viewer@example.test',audit,apply=True),0)
+            self.assertEqual(catalog.owner(c,self.ru['id']),'viewer')
+            self.assertEqual(ownership.annotate(c,catalog.get(c,'topic'))['author_name'],'Test Author')
+            self.assertEqual(catalog.get(c,'topic')['document'],self.doc)
+            with self.assertRaises(ValueError):
+                ownership.claim_existing(c,'admin@example.test',audit,apply=True)
+        service=LocalCatalog(db.transaction,lambda c,*a:db.audit(c,agent_outcome.MCP_ACTOR,*a))
+        external=self.doc|{'id':'service-owned'}
+        self.assertEqual(service.save(external,None)['owner_id'],'viewer')
+        journal=agent_outcome.TurnJournal(db.transaction,db.audit,'admin',None)
+        journal.open()
+        token=agent_outcome.TURN_ID.set(journal.id)
+        try:
+            authored=self.doc|{'id':'chat-owned'}
+            self.assertEqual(service.save(authored,None)['owner_id'],'admin')
+            service.save(external|{'title':'New title'},1)
+        finally:
+            agent_outcome.TURN_ID.reset(token);journal.finish()
+        with db.transaction() as c:
+            self.assertEqual(catalog.owner(c,'service-owned'),'viewer')
+            self.assertEqual(catalog.owner(c,'chat-owned'),'admin')
+        self.assertEqual(self.request('viewer',{'id':'topic','expected_revision':1})[0],200)
+        with self.assertRaises(self.Error) as cm:
+            self.request('viewer',{'id':'chat-owned','expected_revision':1})
+        self.assertEqual(cm.exception.status,403)

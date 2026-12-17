@@ -4,7 +4,7 @@ from . import catalog
 from .schema import ValidationError, validate
 
 
-def import_document(c, document, audit, show=False):
+def import_document(c, document, audit, show=False, *, owner_id=None):
     validate(document)
     try: existing=catalog.get(c,document['id'])
     except catalog.NotFound: existing=None
@@ -13,13 +13,13 @@ def import_document(c, document, audit, show=False):
             raise catalog.Conflict('ID already exists with different content or is archived; use revision-aware tools.')
         record=existing
     else:
-        record=catalog.save(c,document,None,audit,allow_stale=True)
+        record=catalog.save(c,document,None,audit,allow_stale=True,owner_id=owner_id)
     if show: catalog.show(c,document['id'],record['revision'],audit)
     return catalog.metadata(record)
 
 
 
-def import_localized_bundle(c, documents, audit, show=False, *, expected_digests=None):
+def import_localized_bundle(c, documents, audit, show=False, *, expected_digests=None, owner_id=None):
     """Import sources and translations atomically; promote only matching legacy content."""
     documents=list(documents)
     if not documents: raise ValidationError('Empty localization bundle.')
@@ -49,7 +49,7 @@ def import_localized_bundle(c, documents, audit, show=False, *, expected_digests
                     raise catalog.Conflict('Translation does not match the source: '+d['id'])
         for d in sorted(documents,key=lambda d: bool(d.get('translation'))):
             old=previous[d['id']]
-            catalog.save(c,d,old['revision'] if old else None,audit)
+            catalog.save(c,d,old['revision'] if old else None,audit,owner_id=owner_id)
         if show:
             first=next((d for d in documents if not d.get('translation')),documents[0])
             catalog.show(c,first['id'],catalog.get(c,first['id'])['revision'],audit)
@@ -70,13 +70,13 @@ def import_localized_bundle(c, documents, audit, show=False, *, expected_digests
             if d['language']!='en' or old['document']['language']=='en' or not matches:
                 raise catalog.Conflict('Source has local edits or differs from bundle: '+d['id'])
             # Preserve the former source including original attribution in its history.
-            catalog.save(c,d,old['revision'],audit)
-        else: import_document(c,d,audit)
+            catalog.save(c,d,old['revision'],audit,owner_id=owner_id)
+        else: import_document(c,d,audit,owner_id=owner_id)
     for d in variants:
         source=catalog.get(c,d['translation']['source_id'])
         if d['translation']['source_digest']!=catalog.digest(source['document']):
             raise catalog.Conflict('Translation does not match the source in bundle: '+d['id'])
-        import_document(c,d,audit)
+        import_document(c,d,audit,owner_id=owner_id)
     if show:
         first=sources[0] if sources else documents[0]
         catalog.show(c,first['id'],catalog.get(c,first['id'])['revision'],audit)

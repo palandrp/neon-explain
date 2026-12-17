@@ -9,7 +9,7 @@ from . import chat, chat_progress, chat_context
 from .chat_diagnostics import ChatTrace
 from .agent_outcome import TurnJournal
 from .catalog_contract import CATALOG_LIMIT, Conflict, NotFound
-from . import catalog
+from . import catalog, ownership
 from .catalog_service import LocalCatalogReader
 from .schema import ValidationError
 from .http_input import BodyError, SocketDeadline, read_json_body
@@ -17,7 +17,9 @@ from .http_input import BodyError, SocketDeadline, read_json_body
 
 def snapshot(c, role):
     documents = LocalCatalogReader(c)
-    return {'catalog':documents.search(limit=CATALOG_LIMIT,grouped=True),'chat_enabled':chat.enabled(role),**documents.active()}
+    active=documents.active()
+    if active['explanation']: active['explanation']=ownership.annotate(c,active['explanation'],{'role':role})
+    return {'catalog':[ownership.annotate(c,r,{'role':role}) for r in documents.search(limit=CATALOG_LIMIT,grouped=True)],'chat_enabled':chat.enabled(role),**active}
 
 
 def handle_chat(handler, trace):
@@ -102,12 +104,13 @@ def handle_revision_export(handler, path):
 def handle_delete(handler):
     with db.transaction(write=True) as c:
         user=handler.require(c,csrf=True)
-        if user['role'] not in ('admin','manager'):
-            raise Error(403,'Administrator or manager access required.')
         payload=handler.payload(4096)
         if set(payload)!={'id','expected_revision'}:
             raise Error(400,'Invalid delete request.')
         try:
+            catalog.check(payload['id'],catalog.DOC_ID,'id')
+            if not ownership.may_delete(c,user,payload['id']):
+                raise Error(403,'Only the owner, administrator or manager may delete this explanation.')
             result=catalog.delete_family(c,payload['id'],payload['expected_revision'],
                                          lambda *args:db.audit(c,user['id'],*args))
         except NotFound as exc: raise Error(404,str(exc)) from exc
@@ -162,23 +165,26 @@ def handle(handler,path,method):
         return True
     if method!='GET' or path not in ('/api/explain/display','/api/explain/document','/api/explain/catalog','/api/explain/active'): return False
     with db.transaction() as c:
-        handler.require(c)
+        user=handler.require(c)
         documents = LocalCatalogReader(c)
         try:
             if path.endswith('/display'): result=documents.display()
-            elif path.endswith('/active'): result=documents.active()
+            elif path.endswith('/active'):
+                result=documents.active()
+                if result['explanation']: result['explanation']=ownership.annotate(c,result['explanation'],user)
             elif path.endswith('/catalog'):
                 params=parse_qs(urlsplit(handler.path).query,keep_blank_values=True,max_num_fields=4)
                 if set(params)-{'query','offset'} or any(len(v)!=1 for v in params.values()):
                     raise ValidationError('Invalid catalog query parameters.')
                 try: offset=int(params.get('offset',['0'])[0])
                 except ValueError as exc: raise ValidationError('Invalid page offset.') from exc
-                result=documents.search(query=params.get('query',[''])[0],limit=CATALOG_LIMIT,offset=offset,grouped=True)
+                result=[ownership.annotate(c,r,user) for r in documents.search(query=params.get('query',[''])[0],limit=CATALOG_LIMIT,offset=offset,grouped=True)]
             else:
                 params=parse_qs(urlsplit(handler.path).query,max_num_fields=4,keep_blank_values=True)
                 if set(params)!={'id'} or len(params['id'])!=1: raise ValidationError('One id parameter required.')
                 result=documents.describe(params['id'][0])
                 if result['archived']: raise NotFound('Explanation not found.')
+                result=ownership.annotate(c,result,user)
         except NotFound as exc: raise Error(404,str(exc)) from exc
         except ValidationError as exc: raise Error(400,str(exc)) from exc
     handler.send(200,result)

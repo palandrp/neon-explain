@@ -3,16 +3,17 @@ import os
 import sqlite3
 from contextlib import closing
 
-from .catalog_schema import DOMAIN_SCHEMA
+from .catalog_schema import BASE_SCHEMA, OWNER_SCHEMA
 
-CURRENT_VERSION = 3
+CURRENT_VERSION = 4
 OLD_ROLES = ('admin', 'viewer')
 NEW_ROLES = ('admin', 'manager', 'viewer')
 
 
 def schema_sql(db, version):
     roles = OLD_ROLES if version == 2 else NEW_ROLES
-    return db.CORE_SCHEMA.replace('{roles}', ','.join(repr(r) for r in roles)) + DOMAIN_SCHEMA + db.NAME_SCHEMA
+    domain = BASE_SCHEMA + (OWNER_SCHEMA if version >= 4 else '')
+    return db.CORE_SCHEMA.replace('{roles}', ','.join(repr(r) for r in roles)) + domain + db.NAME_SCHEMA
 
 
 def check_version(db, connection, version):
@@ -51,14 +52,14 @@ def migrate():
             if version in (0, CURRENT_VERSION):
                 c.rollback()
                 return
-            if version != 2:
+            if version not in (2,3):
                 raise ValueError('Unsupported database migration source.')
             check_version(db, c, version)
             # A second read connection sees the committed pre-migration state
             # while this connection holds the writer reservation.
             folder = db.DATA / 'backups'
             folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-            path = folder / ('pre-v3-' + db.uid() + '.sqlite3')
+            path = folder / (f'pre-v{version+1}-' + db.uid() + '.sqlite3')
             tmp = path.with_suffix('.tmp')
             try:
                 with closing(db.connect()) as source, closing(sqlite3.connect(tmp)) as dest:
@@ -68,8 +69,13 @@ def migrate():
                 tmp.replace(path)
             finally:
                 tmp.unlink(missing_ok=True)
-            migrate_roles(db, c)
-            c.execute('PRAGMA user_version=3')
+            if version==2:
+                migrate_roles(db, c)
+                c.execute('PRAGMA user_version=3')
+                check_version(db,c,3)
+            for statement in OWNER_SCHEMA.split(';'):
+                if statement.strip(): c.execute(statement)
+            c.execute('PRAGMA user_version=4')
             db.check_snapshot(c)
             c.commit()
         except BaseException:

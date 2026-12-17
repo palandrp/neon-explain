@@ -40,7 +40,8 @@ class LocalCatalog:
         with self._transaction(write=True) as connection:
             turn = agent_outcome.TURN_ID.get()
             if turn is not None:
-                agent_outcome.require_active(connection, turn)
+                actor=agent_outcome.require_active(connection, turn)
+                if operation is catalog.save: kwargs['owner_id']=actor
 
             def audit(entity, ident, action, before, after):
                 self._audit(connection, entity, ident, action, before, after)

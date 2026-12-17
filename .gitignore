@@ -9,3 +9,5 @@ __pycache__/
 /visual/
 /.visual-fetch.*/
 /.venv/
+bootstrap-env.sh
+

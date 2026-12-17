@@ -5,6 +5,7 @@ import os
 import sqlite3
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 
 from neon_explain import catalog, migrations
@@ -53,7 +54,7 @@ class ManagementTests(unittest.TestCase):
 
     def test_migration_preserves_database_and_backup(self):
         db=self.db
-        with sqlite3.connect(db.DB) as c:
+        with closing(sqlite3.connect(db.DB)) as c, c:
             c.executescript(migrations.schema_sql(db,2))
             c.execute('PRAGMA user_version=2')
             c.execute("INSERT INTO users(id,email,role,password) VALUES('a','a@example.test','admin','digest')")
@@ -71,7 +72,7 @@ class ManagementTests(unittest.TestCase):
             c.execute("INSERT INTO users(id,email,role) VALUES('m','m@example.test','manager')")
         backups=list((db.DATA/'backups').glob('pre-v3-*.sqlite3'))
         self.assertEqual(len(backups),1)
-        with sqlite3.connect(backups[0]) as backup:
+        with closing(sqlite3.connect(backups[0])) as backup:
             migrations.check_version(db,backup,2)
 
     def test_delete_permissions_conflict_and_atomic_family(self):

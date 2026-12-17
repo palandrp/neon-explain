@@ -309,6 +309,25 @@ with sync_playwright() as p:
     pg.evaluate("""()=>{state.catalog=Array.from({length:8},(_,i)=>({id:'card-'+i,title:'Card '+i,subtitle:'Topic',tags:[],language:'en',revision:1,tile_count:1}));document.activeElement.blur()}""")
     pg.keyboard.press('2')
     pg.wait_for_function("document.activeElement.id==='ex-search' && document.querySelectorAll('.ex-catalog-card').length===8")
+    # Entry from outside the catalog controls follows the visual row geometry.
+    def assert_catalog_edges():
+        edges=pg.evaluate("""()=>{
+            const cards=[...document.querySelectorAll('.ex-catalog-card')];
+            const top=Math.min(...cards.map(c=>c.getBoundingClientRect().top));
+            const bottom=Math.max(...cards.map(c=>c.getBoundingClientRect().top));
+            const row=y=>cards.filter(c=>Math.abs(c.getBoundingClientRect().top-y)<=1)
+                .sort((a,b)=>a.getBoundingClientRect().left-b.getBoundingClientRect().left);
+            return {ArrowRight:row(top)[0].dataset.exOpen,ArrowUp:row(bottom)[0].dataset.exOpen,
+                ArrowLeft:row(bottom).at(-1).dataset.exOpen};
+        }""")
+        for key,ident in edges.items():
+            pg.evaluate('document.activeElement.blur()')
+            pg.keyboard.press(key)
+            assert pg.evaluate('document.activeElement.dataset.exOpen')==ident, (key,ident)
+        pg.evaluate('document.activeElement.blur()')
+        pg.keyboard.press('ArrowDown')
+        assert pg.locator('#ex-search').evaluate('e=>e===document.activeElement')
+    assert_catalog_edges()
     pg.keyboard.press('Tab');assert pg.locator('.ex-catalog-card').first.evaluate('e=>e===document.activeElement')
     pg.keyboard.press('ArrowRight');assert pg.locator('.ex-catalog-card').nth(1).evaluate('e=>e===document.activeElement')
     pg.keyboard.press('ArrowDown')
@@ -322,6 +341,7 @@ with sync_playwright() as p:
     pg.keyboard.press('3');pg.wait_for_function("page==='audit'")
     pg.keyboard.press('2');pg.wait_for_function("document.activeElement.id==='ex-search'")
     pg.set_viewport_size({'width':390,'height':844})
+    assert_catalog_edges()
     pg.keyboard.press('ArrowDown');pg.keyboard.press('ArrowDown')
     assert pg.locator('.ex-catalog-card').nth(1).evaluate('e=>e===document.activeElement')
     pg.keyboard.press('Enter');pg.wait_for_function("page==='dashboard'")

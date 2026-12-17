@@ -151,7 +151,30 @@ async function focusFirstCatalogCard(input,tab){
   if(first)first.focus();
   else if(tab)document.querySelector('.ex-catalog [data-ex-follow]')?.focus();
 }
-function catalogKeydown(e){
+// Enter the catalog grid from its visual edges, including incomplete last rows.
+function catalogEdgeCard(key){
+  const positions=catalogCards().map(card=>({card,rect:card.getBoundingClientRect()}));
+  if(!positions.length)return null;
+  const topRow=key==='ArrowRight';
+  const edge=(topRow?Math.min:Math.max)(...positions.map(item=>item.rect.top));
+  const row=positions.filter(item=>Math.abs(item.rect.top-edge)<=1);
+  const rightmost=key==='ArrowLeft';
+  row.sort((a,b)=>rightmost?b.rect.right-a.rect.right:a.rect.left-b.rect.left);
+  return row[0]?.card;
+}
+async function focusCatalogEdge(input,key,originalFocus){
+  // A click outside search can leave a pending filtered result. Use the
+  // updated page, but never take focus from a subsequent user interaction.
+  let epoch=catalogSearchEpoch;
+  if(catalogSearchTimer!=null||input.value!==catalogQuery){
+    clearTimeout(catalogSearchTimer);catalogSearchTimer=null;
+    epoch=++catalogSearchEpoch;
+    try{await loadCatalogPage(input.value,0,epoch)}catch(error){if(epoch===catalogSearchEpoch)toast(error.message);return}
+  }
+  if(epoch!==catalogSearchEpoch||page!=='catalog'||document.activeElement!==originalFocus||document.querySelector('dialog[open]'))return;
+  catalogEdgeCard(key)?.focus();
+}
+function catalogKeydown(e,editable){
   const input=document.getElementById('ex-search'), target=e.target;
   if(target===input&&(e.key==='Tab'||e.key==='ArrowDown')){
     if(!catalogCards().length&&input.value===catalogQuery&&!catalogSearchTimer)return false;
@@ -160,7 +183,15 @@ function catalogKeydown(e){
     return true;
   }
   const cards=catalogCards(),index=cards.indexOf(target);
-  if(index<0||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return false;
+  if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return false;
+  if(index<0){
+    if(editable||!input)return false;
+    if(e.key==='ArrowDown'){e.preventDefault();input.focus();return true}
+    if(!cards.length&&catalogSearchTimer==null&&input.value===catalogQuery)return false;
+    e.preventDefault();
+    if(!e.repeat)focusCatalogEdge(input,e.key,document.activeElement);
+    return true;
+  }
   e.preventDefault();
   if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
     cards[index+(e.key==='ArrowLeft'?-1:1)]?.focus();
@@ -330,10 +361,10 @@ Object.assign(NEON_UI,{
 setInterval(pollExplain,2000);
 document.addEventListener('keydown',e=>{
   if(e.defaultPrevented||e.isComposing||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey||!session?.user||document.querySelector('dialog[open]'))return;
-  if(page==='catalog'&&catalogKeydown(e))return;
-  if(e.repeat)return;
   const editable=[e.target,document.activeElement].some(el=>el instanceof Element&&
     (el.matches('input,textarea,select')||el.isContentEditable||el.closest('[role="textbox"]')));
+  if(page==='catalog'&&catalogKeydown(e,editable))return;
+  if(e.repeat)return;
   if(e.key==='Escape'&&document.body.classList.contains('ex-focus')&&!editable){
     e.preventDefault();document.body.classList.remove('ex-focus');if(page==='dashboard')renderView();return;
   }

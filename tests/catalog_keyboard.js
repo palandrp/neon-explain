@@ -5,7 +5,7 @@ class Element {
   focus(){document.activeElement=this}
   matches(selector){return selector.split(',').includes(this.name)}
   closest(){return null}
-  getBoundingClientRect(){return this.box}
+  getBoundingClientRect(){return {...this.box,right:this.box.left+this.box.width}}
   addEventListener(name,fn){this.listeners[name]=fn}
   click(){if(this.dataset.nav)navClicks.push(this.dataset.nav)}
 }
@@ -35,6 +35,36 @@ function key(k,opts={}){
   assert.equal(document.activeElement,input);
   assert.equal(key('/'),false); // Keep slash available for normal search input.
   body.focus();assert.equal(key('/'),true);assert.equal(document.activeElement,input);
+  // Directional entry when nothing in the catalog has focus.
+  for(const [direction,expected] of [['ArrowDown',input],['ArrowUp',cards[3]],
+      ['ArrowRight',cards[0]],['ArrowLeft',cards[5]]]){
+    body.focus();assert.equal(key(direction),true);assert.equal(document.activeElement,expected);
+  }
+  // A partial last row uses its actual left/right edges, not the full grid width.
+  visible=cards.slice(0,5);
+  body.focus();assert.equal(key('ArrowUp'),true);assert.equal(document.activeElement,cards[3]);
+  body.focus();assert.equal(key('ArrowLeft'),true);assert.equal(document.activeElement,cards[4]);
+  follow.focus();assert.equal(key('ArrowRight'),true);assert.equal(document.activeElement,cards[0]);
+  // Geometry, not array order, determines the visual entry points.
+  visible=[cards[4],cards[2],cards[3],cards[0],cards[1]];
+  body.focus();assert.equal(key('ArrowRight'),true);assert.equal(document.activeElement,cards[0]);
+  body.focus();assert.equal(key('ArrowLeft'),true);assert.equal(document.activeElement,cards[4]);
+  // A single-column mobile layout and one-result page.
+  const originalBoxes=cards.map(card=>card.box);
+  cards.forEach((card,i)=>card.box={left:0,top:i*100,width:100});
+  visible=cards;
+  for(const [direction,expected] of [['ArrowUp',cards[5]],['ArrowLeft',cards[5]],['ArrowRight',cards[0]]]){
+    body.focus();assert.equal(key(direction),true);assert.equal(document.activeElement,expected);
+  }
+  visible=[cards[2]];
+  for(const direction of ['ArrowUp','ArrowLeft','ArrowRight']){
+    body.focus();assert.equal(key(direction),true);assert.equal(document.activeElement,cards[2]);
+  }
+  cards.forEach((card,i)=>card.box=originalBoxes[i]);visible=cards;
+  input.focus();
+  for(const direction of ['ArrowLeft','ArrowRight','ArrowUp']){
+    assert.equal(key(direction),false);assert.equal(document.activeElement,input);
+  }
   assert.equal(key('1'),false);assert.deepEqual(navClicks,[]);
   assert.equal(key('Tab'),true);assert.equal(document.activeElement,cards[0]);
   assert.equal(key('ArrowRight'),true);assert.equal(document.activeElement,cards[1]);
@@ -46,18 +76,42 @@ function key(k,opts={}){
   assert.equal(key('6'),true);assert.deepEqual(navClicks,['audit','help']);
   assert.equal(key('9'),false);
   assert.equal(key('1',{ctrlKey:true}),false);
-  dialog=true;assert.equal(key('2'),false);dialog=false;
+  dialog=true;body.focus();assert.equal(key('2'),false);assert.equal(key('ArrowRight'),false);dialog=false;
   const editor=new Element('div');editor.isContentEditable=true;editor.focus();
-  assert.equal(key('2'),false);
+  assert.equal(key('2'),false);assert.equal(key('ArrowLeft'),false);assert.equal(document.activeElement,editor);
+  const select=new Element('select');select.focus();assert.equal(key('ArrowDown'),false);assert.equal(document.activeElement,select);
   // Role-specific menu order comes from rendered buttons.
   navs.splice(2,3);
   body.focus();assert.equal(key('3'),true);assert.equal(navClicks.at(-1),'help');
   visible=[];input.focus();assert.equal(key('Tab'),false);assert.equal(key('ArrowDown'),false);
+  body.focus();assert.equal(key('ArrowUp'),false);assert.equal(key('ArrowLeft'),false);assert.equal(key('ArrowRight'),false);
+  assert.equal(key('ArrowDown'),true);assert.equal(document.activeElement,input);
   visible=cards;
   // A pending query is loaded immediately; don't focus a stale card.
   input.value='new';input.listeners.input({target:input});
   assert.equal(key('Tab'),true);await new Promise(resolve=>setImmediate(resolve));
   assert.equal(document.activeElement,cards[0]);
   assert.equal(vm.runInContext('catalogQuery',context),'new');
+  // When focus leaves search before its debounce fires, wait for the new
+  // results rather than entering a stale grid.
+  input.focus();input.value='filtered';input.listeners.input({target:input});
+  body.focus();visible=cards.slice(0,4);
+  assert.equal(key('ArrowLeft'),true);assert.equal(document.activeElement,body);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(document.activeElement,cards[3]);assert.equal(vm.runInContext('catalogQuery',context),'filtered');
+  // Do not steal focus if the user has moved while an edge search is pending.
+  input.focus();input.value='second';input.listeners.input({target:input});body.focus();
+  assert.equal(key('ArrowRight'),true);input.focus();
+  await new Promise(resolve=>setImmediate(resolve));assert.equal(document.activeElement,input);
+  // A newer directional entry supersedes an older in-flight search.
+  const originalApi=context.api, resolvers=[];
+  context.api=()=>new Promise(resolve=>resolvers.push(resolve));
+  input.value='third';input.listeners.input({target:input});body.focus();
+  assert.equal(key('ArrowUp'),true);assert.equal(key('ArrowRight'),true);
+  assert.equal(resolvers.length,2);
+  resolvers[0]([]);await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(document.activeElement,body);
+  resolvers[1](await originalApi());await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(document.activeElement,cards[0]);context.api=originalApi;
   console.log('Catalog keyboard contracts passed');
 })().catch(error=>{console.error(error);process.exitCode=1});

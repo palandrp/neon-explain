@@ -31,6 +31,7 @@ Sign in at `http://localhost:8096` (default) with the configured password (14–
 - **Focus view** hides the Core shell; Escape exits. Typography scales with available viewport height. Dense sheets scroll; diagrams and tables may scroll within their tiles.
 - **Locale** selects a saved translation as a local preview without changing the shared display. Translations whose source changed are marked stale.
 - **Export JSON** (administrator) opens the revision history for the displayed document and language. Select a saved revision to download its JSON as `<document-id>-r<revision>.json`. The download leaves the catalog and display unchanged.
+- **Delete** (administrator or manager) removes the open explanation and all its language variants from the live catalog and clears the shared display if affected. Confirm the action; saved revisions are retained for recovery through MCP.
 - **Agent chat** opens the optional overlay. Enter sends a message; ≡ opens history; × closes it. Sending resumes shared-display mode. The draft and transcript survive sheet changes but not refresh or sign-out.
 
 | Key | Action |
@@ -44,7 +45,9 @@ Sign in at `http://localhost:8096` (default) with the configured password (14–
 
 Shortcuts do not intercept typing or modal dialogs.
 
-Authenticated users can read the catalog. Writes require MCP credentials or host import access. Chat requires a local administrator and a configured gateway.
+Authenticated users can read the live catalog. Administrators manage accounts and can assign the manager role; managers can delete explanations but cannot manage accounts or chat. Content authoring uses MCP credentials or host import access. Chat requires a local administrator and a configured gateway.
+
+The first startup after upgrading from v0.1.32 migrates database schema 2 to 3 before serving HTTP. It retains accounts, document revisions and audit, and creates a private pre-migration backup. Restore an older-schema backup using the matching older product release on a stopped deployment before upgrading again.
 
 ## Agent integration
 

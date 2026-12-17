@@ -72,10 +72,35 @@ async function openRevisionExport(record){
   await load(0);
 }
 
+
+function canDeleteExplanation(record){
+  return record&&!record.archived&&['admin','manager'].includes(session?.user?.role);
+}
+function deleteExplanationControl(record){
+  return canDeleteExplanation(record)?'<button data-ex-delete="1">Delete</button>':'';
+}
+function confirmExplanationDelete(record){
+  if(!canDeleteExplanation(record))return;
+  const id=record.document.id,revision=record.revision;
+  showModal(`<section><div class="row"><h2>Delete explanation?</h2><button data-close>Cancel</button></div><p>Remove <strong>${explainEsc(record.document.title)}</strong> and all its language variants from the catalog? Saved revisions are retained.</p><form id="ex-delete-form"><p class="error"></p><button type="submit">Delete explanation</button></form></section>`);
+  const form=document.getElementById('ex-delete-form');
+  form?.addEventListener('submit',async e=>{
+    e.preventDefault();
+    if(saving)return;
+    saving=true;const button=form.querySelector('button');button.disabled=true;
+    try{
+      await api('/api/explain/delete',{id,expected_revision:revision});
+      form.closest('dialog')?.close();
+      explainEpoch++;explainRecord=null;explainFollow=true;
+      await enterPage('catalog');toast('Explanation deleted');
+    }catch(error){form.querySelector('.error').textContent=error.message}
+    finally{saving=false;button.disabled=false}
+  });
+}
 function explainSheet(record,following=true) {
   if(!record)return `<div id="explain-sheet"><header class="ex-heading"><div><div class="ex-kicker">NEON // EXPLAIN</div><h1>No explanation selected</h1></div><div class="ex-controls"><button data-ex-follow="1" aria-pressed="${following}">${following?'● Following agent':'○ Local preview'}</button><button data-ex-focus="1" aria-keyshortcuts="F" title="Toggle focus (F)">${document.body.classList.contains('ex-focus')?'Exit focus':'Focus view'}</button>${session?.user?.role==='admin'?`<button data-ex-chat="1" aria-keyshortcuts="A" title="Toggle agent chat (A)" aria-controls="ex-chat-panel" aria-expanded="${exChatOpen}">Agent chat</button>`:''}<button data-nav="catalog" aria-keyshortcuts="C" title="Open catalog (C)">Catalog ↗</button></div></header><div class="empty">Open an explanation from the catalog or ask the agent to show one.</div><footer class="ex-footer"><span id="ex-connection">${following?'Following shared display':'Local preview'}</span></footer></div>`;
   const d=record.document;
-  return `<div id="explain-sheet" lang="${explainEsc(d.language)}"><header class="ex-heading"><div><div class="ex-kicker">NEON // EXPLAIN <span> / ${explainEsc(d.id)} · r${record.revision}</span></div><h1>${explainEsc(d.title)}</h1><p>${explainEsc(d.subtitle)}</p></div><div class="ex-controls">${localeControl(record)}${revisionExportControl()}<button data-ex-follow="1" aria-pressed="${following}">${following?'● Following agent':'○ Local preview'}</button><button data-ex-focus="1" aria-keyshortcuts="F" title="Toggle focus (F)">${document.body.classList.contains('ex-focus')?'Exit focus':'Focus view'}</button>${session?.user?.role==='admin'?`<button data-ex-chat="1" aria-keyshortcuts="A" title="Toggle agent chat (A)" aria-controls="ex-chat-panel" aria-expanded="${exChatOpen}">Agent chat</button>`:''}<button data-nav="catalog" aria-keyshortcuts="C" title="Open catalog (C)">Catalog ↗</button></div></header><div class="ex-grid">${d.tiles.map(NEONVisual.renderTile).join('')}</div><footer class="ex-footer"><span>${d.tiles.length} tiles · Schema v${d.schema_version} · <span id="ex-connection">${explainPollFailed?'Display sync unavailable':following?'Following shared display':'Local preview'}</span></span><details><summary>Sources (${d.sources.length})</summary><ul>${d.sources.map(x=>`<li>${explainEsc(x)}</li>`).join('')}</ul></details></footer></div>`;
+  return `<div id="explain-sheet" lang="${explainEsc(d.language)}"><header class="ex-heading"><div><div class="ex-kicker">NEON // EXPLAIN <span> / ${explainEsc(d.id)} · r${record.revision}</span></div><h1>${explainEsc(d.title)}</h1><p>${explainEsc(d.subtitle)}</p></div><div class="ex-controls">${localeControl(record)}${revisionExportControl()}${deleteExplanationControl(record)}<button data-ex-follow="1" aria-pressed="${following}">${following?'● Following agent':'○ Local preview'}</button><button data-ex-focus="1" aria-keyshortcuts="F" title="Toggle focus (F)">${document.body.classList.contains('ex-focus')?'Exit focus':'Focus view'}</button>${session?.user?.role==='admin'?`<button data-ex-chat="1" aria-keyshortcuts="A" title="Toggle agent chat (A)" aria-controls="ex-chat-panel" aria-expanded="${exChatOpen}">Agent chat</button>`:''}<button data-nav="catalog" aria-keyshortcuts="C" title="Open catalog (C)">Catalog ↗</button></div></header><div class="ex-grid">${d.tiles.map(NEONVisual.renderTile).join('')}</div><footer class="ex-footer"><span>${d.tiles.length} tiles · Schema v${d.schema_version} · <span id="ex-connection">${explainPollFailed?'Display sync unavailable':following?'Following shared display':'Local preview'}</span></span><details><summary>Sources (${d.sources.length})</summary><ul>${d.sources.map(x=>`<li>${explainEsc(x)}</li>`).join('')}</ul></details></footer></div>`;
 }
 function catalogRows(list){return list.length?list.map(m=>`<button class="ex-catalog-card" data-ex-open="${explainEsc(m.id)}"><span class="ex-kicker">${explainEsc(m.id)} · r${m.revision}</span><strong>${explainEsc(m.title)}</strong><span>${explainEsc(m.subtitle)}</span><small>${m.tile_count} tiles · ${explainEsc((m.languages||[m.language]).map(l=>l.toUpperCase()).join(' / '))} · ${explainEsc(m.tags.join(' / '))}</small></button>`).join(''):'<div class="empty">No matching explanations.</div>'}
 function catalogPagination(list){return `<div class="tools"><button data-ex-page="prev" ${catalogOffset===0?'disabled':''}>Previous</button><span>${list.length?`${catalogOffset+1}–${catalogOffset+list.length}`:'No results on this page'}</span><button data-ex-page="next" ${list.length<catalogPageSize?'disabled':''}>Next</button></div>`}
@@ -267,6 +292,7 @@ Object.assign(NEON_UI,{
     }
   },
   async action(d){
+    if(d.exDelete){await confirmExplanationDelete(explainRecord);return}
     if(d.exExport){await openRevisionExport(explainRecord);return}
     if(d.exChat){exChatToggle(!exChatOpen);return}
     if(Object.hasOwn(d,'exChatHistory')){exChatHistoryToggle(!exChatHistoryOpen);return}

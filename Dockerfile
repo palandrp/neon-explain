@@ -15,4 +15,4 @@ ENV PYTHONPATH=/app/core:/app:/app/visual NEON_PRODUCT_STATIC=/app/static
 COPY static /app/static
 USER 10001:10001
 EXPOSE 8080
-CMD ["python","-m","neon_core.web"]
+CMD ["python","-m","neon_explain.runtime"]

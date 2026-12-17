@@ -232,3 +232,20 @@ def archive(c,ident,expected_revision,audit):
         raise Conflict('Archive translations before archiving their source.')
     if display(c)['id']==ident: clear(c,audit)
     return _write(c,old['document'],old,True,audit,'archive')
+
+
+def delete_family(c, ident, expected_revision, audit):
+    """Remove an explanation and every localization from the live catalog.
+
+    Archive variants first, within the same writer transaction. Revisions
+    remain immutable and recoverable via the trusted MCP restore operation.
+    """
+    root=source_id(ident)
+    record=get(c,ident)
+    if type(expected_revision) is not int or expected_revision!=record['revision'] or record['archived']:
+        raise Conflict('Explanation changed. Reopen it before deleting.')
+    rows=family_rows(c,root)
+    for row in sorted(rows,key=lambda r:r[0]==root):
+        if not row[3]:
+            archive(c,row[0],row[2],audit)
+    return {'id':root,'deleted':True}

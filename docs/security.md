@@ -6,13 +6,14 @@
 | --- | --- | --- |
 | Unauthenticated browser | Login and public static resources | Core session, Host and Origin checks |
 | Authenticated viewer | Read current catalog and explanations | Core authorization |
-| Local administrator | Viewer operations and configured agent chat | Core role, session and CSRF checks |
+| Manager | Viewer operations and delete explanation families | Core role, session and CSRF checks |
+| Local administrator | Viewer operations, deletion and configured agent chat | Core role, session and CSRF checks |
 | Published administrator | Core administration; no agent chat | OAuth-only public mode |
 | MCP bearer holder | Catalog reads, validation and, in full mode, writes and shared display changes | Private listener, Host allowlist and bearer authentication |
 | Deployment operator | Configuration, import, backup, restore, Docker control | Host permissions |
 
 The catalog is installation-wide. Archive retains history and is not a
-confidentiality mechanism; a known archived ID can be read. There is no
+confidentiality mechanism for trusted MCP and administrator revision exports; the normal browser document endpoint excludes archived explanations. There is no
 per-user document access control. The bearer token is not a browser session.
 Read-only MCP mode denies mutation tools at dispatch, not only in discovery.
 Set `NEON_EXPLAIN_MCP_MODE=read-only` in `private/mcp.env` and recreate MCP

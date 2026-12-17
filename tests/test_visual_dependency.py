@@ -80,5 +80,11 @@ class VisualDependencyTests(unittest.TestCase):
         core=ROOT/'core/deploy/Dockerfile'
         if core.is_file():
             for line in core.read_text().splitlines():
-                if line and not line.startswith('#') and not line.startswith('ENV PYTHONPATH='):
+                if line.startswith('CMD '):
+                    # Explain migrates the database before delegating to pinned Core.
+                    self.assertIn('CMD ["python","-m","neon_explain.runtime"]',recipe)
+                    runtime=(ROOT/'neon_explain/runtime.py').read_text()
+                    self.assertIn('from neon_core.web import main as serve',runtime)
+                    self.assertLess(runtime.index('    migrate()'),runtime.index('    serve()'))
+                elif line and not line.startswith('#') and not line.startswith('ENV PYTHONPATH='):
                     self.assertIn(line,recipe, f'Core runtime recipe changed: {line}')

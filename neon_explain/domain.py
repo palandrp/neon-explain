@@ -8,7 +8,8 @@ from neon_core.errors import Error
 from . import chat, chat_progress, chat_context
 from .chat_diagnostics import ChatTrace
 from .agent_outcome import TurnJournal
-from .catalog_contract import CATALOG_LIMIT, NotFound
+from .catalog_contract import CATALOG_LIMIT, Conflict, NotFound
+from . import catalog
 from .catalog_service import LocalCatalogReader
 from .schema import ValidationError
 from .http_input import BodyError, SocketDeadline, read_json_body
@@ -98,7 +99,27 @@ def handle_revision_export(handler, path):
     return True
 
 
+def handle_delete(handler):
+    with db.transaction(write=True) as c:
+        user=handler.require(c,csrf=True)
+        if user['role'] not in ('admin','manager'):
+            raise Error(403,'Administrator or manager access required.')
+        payload=handler.payload(4096)
+        if set(payload)!={'id','expected_revision'}:
+            raise Error(400,'Invalid delete request.')
+        try:
+            result=catalog.delete_family(c,payload['id'],payload['expected_revision'],
+                                         lambda *args:db.audit(c,user['id'],*args))
+        except NotFound as exc: raise Error(404,str(exc)) from exc
+        except Conflict as exc: raise Error(409,str(exc)) from exc
+        except ValidationError as exc: raise Error(400,str(exc)) from exc
+    handler.send(200,result)
+    return True
+
+
 def handle(handler,path,method):
+    if path=='/api/explain/delete' and method=='POST':
+        return handle_delete(handler)
     if method == 'GET' and path in ('/api/explain/revisions', '/api/explain/export'):
         return handle_revision_export(handler, path)
     if path == '/api/explain/chat' and method == 'POST':
@@ -157,6 +178,7 @@ def handle(handler,path,method):
                 params=parse_qs(urlsplit(handler.path).query,max_num_fields=4,keep_blank_values=True)
                 if set(params)!={'id'} or len(params['id'])!=1: raise ValidationError('One id parameter required.')
                 result=documents.describe(params['id'][0])
+                if result['archived']: raise NotFound('Explanation not found.')
         except NotFound as exc: raise Error(404,str(exc)) from exc
         except ValidationError as exc: raise Error(400,str(exc)) from exc
     handler.send(200,result)

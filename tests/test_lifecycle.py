@@ -103,7 +103,7 @@ esac
         self.assertEqual(r.returncode,0,r.stderr)
         calls=self.calls().splitlines()
         expected=['bootstrap','preflight','docker compose --profile agent config --format json',
-                  'docker compose build app','publish off','docker compose --profile agent stop mcp',
+                  'docker compose build app','publish off --prepare','docker compose --profile agent stop mcp',
                   'docker compose up -d --no-build --wait --wait-timeout 120 app',
                   'docker compose --profile agent up -d --no-deps --no-build --wait --wait-timeout 120 mcp',
                   'docker compose exec -T app python -m neon_explain.chat_readiness']

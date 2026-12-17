@@ -295,7 +295,7 @@ Verify both outputs; retain the old image and volume or an independently restora
 | `./scripts/publish.sh {init,on,off,status}` | Manage Tailscale publication |
 | `./scripts/configure-oauth.sh` | Configure Google OAuth for public access |
 
-Apply local source changes before running `./scripts/update.sh`. The script uses the local checkout and starts MCP by default. `--agent` remains an alias for the default behavior. Use `--no-mcp` to stop or omit MCP; the configured chat gateway is still checked. Update restores the previous publication mode after startup succeeds. Direct `start.sh` leaves publication disabled. Unexpected Tailscale routes abort the update before rebuilding.
+Apply local source changes before running `./scripts/update.sh`. The script uses the local checkout and starts MCP by default. `--agent` remains an alias for the default behavior. Use `--no-mcp` to stop or omit MCP; the configured chat gateway is still checked. Update restores the previous publication mode after startup succeeds. Direct `start.sh` starts in local mode. Unexpected Tailscale routes abort the update before rebuilding.
 
 Startup checks authenticated `/v1/models` discovery from the app container.
 A failed gateway check prints a warning and leaves the workspace available.
@@ -318,7 +318,7 @@ Configure the tag, Funnel policy and tagged auth key in `private/tailscale.env` 
 ./scripts/publish.sh status
 ```
 
-Funnel forwards to Core's OAuth-only listener. Public mode disables local password login and agent chat. Stop publication with `./scripts/publish.sh off`.
+Funnel forwards to Core's OAuth-only listener. Public mode disables local password login and agent chat. Stop publication with `./scripts/publish.sh off`. It removes the public route before restoring local password access and configured agent chat, and prints the verified local URL. OAuth credentials and Tailscale identity are retained; `./scripts/publish.sh on` switches back without re-entering credentials. Switching authentication mode recreates the app and invalidates existing sessions. A local password must already be provisioned.
 
 ### Security
 

@@ -4,12 +4,16 @@ services:
     extends:
       file: core/deploy/compose.yaml
       service: app
-    image: neon-explain:0.1.31
+    image: neon-explain:0.1.32
     build:
       context: .
       dockerfile: Dockerfile
       args:
         PRODUCT_PACKAGE: neon_explain
+    # A host-managed override suppresses PUBLIC_URL without editing OAuth credentials.
+    env_file:
+      - path: ${NEON_ROOT:-${PWD}}/private/local-mode.env
+        required: false
     environment:
       NEON_PRODUCT: neon_explain.product
     networks: [default, chat]
@@ -20,7 +24,7 @@ services:
       file: core/deploy/compose.yaml
       service: tailscale
   mcp:
-    image: neon-explain:0.1.31
+    image: neon-explain:0.1.32
     pull_policy: never
     profiles: [agent]
     command: [python, -m, neon_explain.mcp_server]

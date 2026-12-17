@@ -17,7 +17,7 @@ was_agent=$(docker compose --profile agent ps -q --status running mcp)
 # Build before stopping running services; a failed build leaves them untouched.
 docker compose build app
 # The publication sidecar shares the app network namespace.
-./scripts/publish.sh off
+./scripts/publish.sh off --prepare
 if [[ -n $was_agent ]]; then docker compose --profile agent stop mcp; fi
 docker compose up -d --no-build --wait --wait-timeout 120 app
 if [[ ${1:-} != --no-mcp ]]; then

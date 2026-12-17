@@ -19,6 +19,7 @@
 .ex-footer ul{text-align:left;max-width:65ch;margin:6px 0}
 .ex-catalog-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px}
 .ex-catalog-card{text-align:left;display:grid;gap:10px;padding:17px;background:var(--panel);border-top:2px solid var(--cyan)}
+.ex-catalog-card:focus-visible{outline:2px solid var(--cyan);outline-offset:2px;background:var(--panel2)}
 .ex-catalog-card strong{font-size:19px}
 .ex-catalog-card span:not(.ex-kicker){color:var(--text)}
 body.ex-focus .shell{display:block}

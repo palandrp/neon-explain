@@ -3,7 +3,7 @@ const explainEsc = value => esc(String(value??''));
 // All document values are validated on the server and escaped here. No executable content in sheets.
 let explainRecord = null, explainDisplay = null, explainCatalog = [], explainFollow = true;
 let explainPollBusy = false, explainPollFailed = false, explainEpoch = 0;
-let catalogSearchTimer, catalogSearchEpoch = 0, catalogOffset=0, catalogQuery="";
+let catalogSearchTimer, catalogSearchEpoch = 0, catalogOffset=0, catalogQuery="", catalogFocusOnBind=false;
 const catalogPageSize=100;
 function localeControl(record){
   const d=record.document, locales=record.localizations?.length?record.localizations:[{id:d.id,language:d.language}];
@@ -84,14 +84,60 @@ async function loadCatalogPage(q,offset,epoch){
   if(epoch!==catalogSearchEpoch||page!=='catalog')return;
   explainCatalog=list;catalogQuery=q;catalogOffset=offset;
   const results=document.getElementById('ex-catalog-results'), pages=document.getElementById('ex-catalog-pages');
+  // A delayed search must not drop keyboard focus when it replaces the cards.
+  const focused=results?.contains(document.activeElement)?document.activeElement.dataset.exOpen:null;
   if(results)results.innerHTML=catalogRows(list);if(pages)pages.innerHTML=catalogPagination(list);
+  if(focused){
+    const cards=catalogCards();
+    (cards.find(card=>card.dataset.exOpen===focused)||cards[0]||document.getElementById('ex-search'))?.focus();
+  }
 }
 function searchCatalog(input){
   clearTimeout(catalogSearchTimer);
   const epoch=++catalogSearchEpoch,q=input.value;
   catalogSearchTimer=setTimeout(async()=>{
+    catalogSearchTimer=null;
     try{await loadCatalogPage(q,0,epoch)}catch(e){if(epoch===catalogSearchEpoch&&document.getElementById('ex-search')===input)toast(e.message)}
   },250);
+}
+function catalogCards(){return Array.from(document.querySelectorAll('#ex-catalog-results .ex-catalog-card'))}
+async function focusFirstCatalogCard(input,tab){
+  // Flush a pending search, rather than selecting a card from the previous query.
+  if(catalogSearchTimer!=null||input.value!==catalogQuery){
+    clearTimeout(catalogSearchTimer);catalogSearchTimer=null;
+    try{await loadCatalogPage(input.value,0,++catalogSearchEpoch)}catch(error){toast(error.message);return}
+  }
+  if(page!=='catalog'||document.activeElement!==input)return;
+  const first=catalogCards()[0];
+  if(first)first.focus();
+  else if(tab)document.querySelector('.ex-catalog [data-ex-follow]')?.focus();
+}
+function catalogKeydown(e){
+  const input=document.getElementById('ex-search'), target=e.target;
+  if(target===input&&(e.key==='Tab'||e.key==='ArrowDown')){
+    if(!catalogCards().length&&input.value===catalogQuery&&!catalogSearchTimer)return false;
+    e.preventDefault();
+    if(!e.repeat)focusFirstCatalogCard(input,e.key==='Tab');
+    return true;
+  }
+  const cards=catalogCards(),index=cards.indexOf(target);
+  if(index<0||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return false;
+  e.preventDefault();
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+    cards[index+(e.key==='ArrowLeft'?-1:1)]?.focus();
+    return true;
+  }
+  // Use real card positions so Up/Down follows the responsive grid, not a
+  // fixed desktop column count. At the first row, Up returns to search.
+  const rect=target.getBoundingClientRect(),center=rect.left+rect.width/2;
+  const direction=e.key==='ArrowUp'?-1:1;
+  const candidates=cards.map(card=>({card,rect:card.getBoundingClientRect()}))
+    .filter(item=>direction*(item.rect.top-rect.top)>1);
+  if(!candidates.length){if(direction<0)input?.focus();return true}
+  const row=Math.min(...candidates.map(item=>Math.abs(item.rect.top-rect.top)));
+  candidates.filter(item=>Math.abs(Math.abs(item.rect.top-rect.top)-row)<=1)
+    .sort((a,b)=>Math.abs(a.rect.left+a.rect.width/2-center)-Math.abs(b.rect.left+b.rect.width/2-center))[0]?.card.focus();
+  return true;
 }
 async function followDisplay(){const epoch=++explainEpoch;const active=await api('/api/explain/active');if(epoch!==explainEpoch)return;explainFollow=true;explainRecord=active.explanation;explainDisplay=active.display;explainPollFailed=false;await enterPage('dashboard')}
 // The available sheet budget includes its heading/footer, not the entire monitor.
@@ -195,13 +241,21 @@ Object.assign(NEON_UI,{
   views:()=>{stopExplainLayout();return {dashboard:()=>explainSheet(explainRecord,explainFollow),catalog:catalogView}},
   breadcrumb: p=>p==='dashboard'?'VISUAL REFERENCE':p==='catalog'?'KNOWLEDGE CATALOG':'SYSTEM',
   async enter(p){
-    const epoch=++catalogSearchEpoch;clearTimeout(catalogSearchTimer);explainEpoch++;
+    const epoch=++catalogSearchEpoch;clearTimeout(catalogSearchTimer);catalogSearchTimer=null;explainEpoch++;
+    catalogFocusOnBind=p==='catalog';
     if(p!=='dashboard')document.body.classList.remove('ex-focus');
     if(p==='catalog'){
       await loadCatalogPage('',0,epoch);
     }
   },
-  bind(p){if(p==='dashboard'){fitExplainSheet();bindLocale();exChatMount();}if(p==='catalog')document.getElementById('ex-search')?.addEventListener('input',e=>searchCatalog(e.target))},
+  bind(p){
+    if(p==='dashboard'){fitExplainSheet();bindLocale();exChatMount();}
+    if(p==='catalog'){
+      const input=document.getElementById('ex-search');
+      input?.addEventListener('input',e=>searchCatalog(e.target));
+      if(catalogFocusOnBind){catalogFocusOnBind=false;input?.focus()}
+    }
+  },
   async action(d){
     if(d.exExport){await openRevisionExport(explainRecord);return}
     if(d.exChat){exChatToggle(!exChatOpen);return}
@@ -209,7 +263,7 @@ Object.assign(NEON_UI,{
     if(Object.hasOwn(d,'exChatHistoryClose')){exChatCloseHistory();return}
     if(Object.hasOwn(d,'exChatClose')){exChatToggle(false);return}
     if(Object.hasOwn(d,'exChatClear')){exChatClear();return}
-    if(d.exPage){clearTimeout(catalogSearchTimer);const epoch=++catalogSearchEpoch;const q=document.getElementById('ex-search')?.value??catalogQuery;const offset=q===catalogQuery?Math.max(0,catalogOffset+(d.exPage==='next'?catalogPageSize:-catalogPageSize)):0;await loadCatalogPage(q,offset,epoch);return}
+    if(d.exPage){clearTimeout(catalogSearchTimer);catalogSearchTimer=null;const epoch=++catalogSearchEpoch;const q=document.getElementById('ex-search')?.value??catalogQuery;const offset=q===catalogQuery?Math.max(0,catalogOffset+(d.exPage==='next'?catalogPageSize:-catalogPageSize)):0;await loadCatalogPage(q,offset,epoch);return}
     if(d.exOpen){const epoch=++explainEpoch;const record=await api('/api/explain/document?id='+encodeURIComponent(d.exOpen));if(epoch!==explainEpoch)return;explainRecord=record;explainFollow=false;await enterPage('dashboard')}
     if(d.exFollow){if(page==='dashboard'&&explainFollow){explainEpoch++;explainFollow=false;renderView()}else await followDisplay()}
     if(d.exFocus){document.body.classList.toggle('ex-focus');renderView()}
@@ -217,18 +271,26 @@ Object.assign(NEON_UI,{
 });
 setInterval(pollExplain,2000);
 document.addEventListener('keydown',e=>{
-  if(e.defaultPrevented||e.isComposing||e.repeat||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey||!session?.user||document.querySelector('dialog[open]'))return;
-  const editable=e.target instanceof Element&&(e.target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"])')||e.target.isContentEditable);
+  if(e.defaultPrevented||e.isComposing||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey||!session?.user||document.querySelector('dialog[open]'))return;
+  if(page==='catalog'&&catalogKeydown(e))return;
+  if(e.repeat)return;
+  const editable=[e.target,document.activeElement].some(el=>el instanceof Element&&
+    (el.matches('input,textarea,select')||el.isContentEditable||el.closest('[role="textbox"]')));
   if(e.key==='Escape'&&document.body.classList.contains('ex-focus')&&!editable){
     e.preventDefault();document.body.classList.remove('ex-focus');if(page==='dashboard')renderView();return;
   }
   if(editable)return;
   const key=e.key.toLowerCase();
+  if(/^[1-9]$/.test(key)){
+    const button=document.querySelectorAll('.side .nav button[data-nav]')[Number(key)-1];
+    if(button){e.preventDefault();button.click()}
+    return;
+  }
   if(page==='dashboard'&&key==='f'){e.preventDefault();NEON_UI.action({exFocus:'1'})}
   else if(page==='dashboard'&&key==='a'&&session.user.role==='admin'){e.preventDefault();exChatToggle(!exChatOpen)}
   else if(page==='dashboard'&&key==='l'){e.preventDefault();document.getElementById('ex-locale')?.focus()}
   else if((page==='dashboard'||page==='catalog')&&(key==='c'||key==='/')){
     e.preventDefault();if(page==='catalog')document.getElementById('ex-search')?.focus();
-    else enterPage('catalog').then(()=>{if(key==='/')document.getElementById('ex-search')?.focus()}).catch(e=>toast(e.message));
+    else enterPage('catalog').catch(e=>toast(e.message));
   }
 });

@@ -89,3 +89,8 @@ body .side,body .top,.ex-controls,.guide-start,.guide-page{display:none!importan
 .ex-locale{display:inline-flex;align-items:center;gap:5px;font-size:calc(11px * var(--ex-scale,1));color:var(--muted)}
 .ex-locale select{font:inherit;max-width:120px;padding:5px 7px;border-radius:7px;background:var(--panel2);border:1px solid var(--line);color:var(--text)}
 .ex-locale select:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+
+/* Opt-in scroll diagnostics: fixed controls do not participate in sheet layout. */
+.ex-scroll-trace-panel{position:fixed;z-index:9;top:max(8px,env(safe-area-inset-top));right:8px;max-width:calc(100vw - 16px);display:flex;align-items:center;flex-wrap:wrap;gap:5px;padding:6px;background:var(--panel);border:1px solid var(--cyan);border-radius:8px;font-size:12px}
+.ex-scroll-trace-panel button{padding:5px 8px}
+@media print{.ex-scroll-trace-panel{display:none!important}}

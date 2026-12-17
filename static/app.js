@@ -21,6 +21,7 @@ async function selectLocale(select){
 }
 function bindLocale(){document.getElementById('ex-locale')?.addEventListener('change',e=>selectLocale(e.target))}
 
+function scrollTraceNote(kind){if(typeof EXPLAIN_SCROLL_TRACE!=='undefined')EXPLAIN_SCROLL_TRACE.note(kind)}
 function revisionExportControl(){
   return session?.user?.role==='admin'?'<button data-ex-export="1" title="Download a saved document revision">Export JSON</button>':'';
 }
@@ -156,6 +157,7 @@ function explainChatContext(){
 // Explain owns the mount lifecycle; Visual owns all adaptive geometry.
 let explainLayoutStop=null, explainLayoutWatch=null, explainResizeTimer=null;
 function stopExplainLayout(){
+  scrollTraceNote("layout-stop");
   clearTimeout(explainResizeTimer);explainResizeTimer=null;
   explainLayoutWatch?.disconnect();explainLayoutWatch=null;
   const stop=explainLayoutStop;explainLayoutStop=null;stop?.();
@@ -175,10 +177,11 @@ function mountExplainLayout(){
   }catch(error){stopExplainLayout();console.warn('Adaptive Visual layout unavailable.',error)}
 }
 function fitExplainSheet(){
+  scrollTraceNote("layout-fit-start");
   // Measure the legacy grid once for typography, then let Visual compose at that scale.
   // Never run the typography search against stale adaptive placement or resize probes.
   stopExplainLayout();
-  try{fitExplainTypography()}finally{mountExplainLayout()}
+  try{fitExplainTypography()}finally{mountExplainLayout();scrollTraceNote("layout-fit-end")}
 }
 // Use spare viewport height for typography; never shrink below the normal layout.
 function fitExplainTypography(){
@@ -210,6 +213,7 @@ window.addEventListener('beforeprint',()=>{
 window.addEventListener('afterprint',fitExplainSheet);
 document.fonts?.ready.then(fitExplainSheet);
 function renderUpdatedSheet(){
+  scrollTraceNote("sheet-replace");
   stopExplainLayout();
   const active=document.activeElement;
   const key=active?.matches('.ex-controls button')?Object.keys(active.dataset)[0]:null;
@@ -249,7 +253,7 @@ Object.assign(NEON_UI,{
     }
   },
   bind(p){
-    if(p==='dashboard'){fitExplainSheet();bindLocale();exChatMount();}
+    if(p==='dashboard'){fitExplainSheet();bindLocale();exChatMount();if(session?.user?.role==='admin'&&typeof EXPLAIN_SCROLL_TRACE!=='undefined')EXPLAIN_SCROLL_TRACE.arm();}
     if(p==='catalog'){
       const input=document.getElementById('ex-search');
       input?.addEventListener('input',e=>searchCatalog(e.target));

@@ -8,7 +8,7 @@ from neon_explain.schema import validate
 # Browser harness mimics the documented Core extension globals. Not an integration test of Core.
 base='''<style>:root{color-scheme:dark;--bg:#090c14;--panel:#101622;--panel2:#151d2a;--line:#273447;--text:#e6edf8;--muted:#90a2b9;--cyan:#43f2db;--pink:#ff63bf;--red:#ff7790;--amber:#ffcb77;--blue:#83adff;font-family:Inter,ui-sans-serif,system-ui,sans-serif;font-size:14px}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 75% 0,#162034 0,transparent 46%),var(--bg);color:var(--text)}button{cursor:pointer;border:1px solid var(--line);border-radius:7px;background:var(--panel2);padding:8px 12px;color:var(--text);font:inherit}h1,h2,h3,p{margin:0}.shell{display:grid;grid-template-columns:214px minmax(0,1fr);min-height:100vh}.side{position:sticky;top:0;height:100vh;background:#0a0f19;border-right:1px solid var(--line);padding:22px 15px;display:flex;flex-direction:column;gap:22px}.main{padding:25px 40px;min-width:0}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:22px}.brand{font-size:17px;font-weight:800;letter-spacing:1px}.brand span{color:var(--pink)}.eyebrow{font-size:11px;letter-spacing:2px;color:var(--cyan)}.nav{display:grid;gap:4px}.nav button{border:0;text-align:left;background:none;color:var(--muted);padding:11px 12px}.nav button.active{color:var(--cyan);background:#14312f;border-left:2px solid var(--cyan)}.sidefoot{margin-top:auto;display:grid;gap:8px}@media(max-width:760px){.shell{display:block}.side{position:relative;height:auto}}</style>'''
 core='''const NEON_UI={guide:{pages:{}}};const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const attr=esc;let session={user:{role:'admin'}},page='dashboard',state={display:{id:'devops-approach',revision:1,display_revision:1},catalog:[],explanation:RECORD};let api=async path=>{if(path.includes('/active'))return {display:state.display,explanation:state.explanation};if(path.includes('display'))return state.display;if(path.includes('document'))return state.explanation;if(path.includes('catalog')){window.lastCatalogQuery=path;return state.catalog}};function toast(message){throw Error(message)}function renderView(){document.querySelector('#view').innerHTML='<div class=guide-context>Core guide</div>'+(NEON_UI.views()[page]||(()=>'<div>System page</div>'))();NEON_UI.bind(page)}async function enterPage(p){page=p;await NEON_UI.enter(p);renderView()}document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.nav)await enterPage(b.dataset.nav);else await NEON_UI.action(b.dataset,b)});'''.replace('RECORD',json.dumps({'document':SEED,'revision':1},ensure_ascii=False))
-html='<!doctype html><meta charset=utf-8>'+base+'<style>'+ (root/'visual/static/visual-assets.css').read_text()+(root/'visual/static/tiles.css').read_text()+(root/'static/explain.css').read_text()+(root/'visual/static/diagrams.css').read_text()+(root/'visual/static/charts.css').read_text()+'</style><body><div class=shell><aside class=side><div class=brand>NEON <span>//</span> EXPLAIN</div><div class=eyebrow>EXPLANATIONS</div><nav class=nav><button class=active data-nav=dashboard>01 Explain</button><button data-nav=catalog>02 Catalog</button><button data-nav=audit>03 Audit trail</button><button data-nav=users>04 Access control</button></nav><div class=sidefoot><small>Local account · admin</small><button>Sign out</button><small>Product / Core</small></div></aside><main class=main><header class=top><div><div class=eyebrow>VISUAL REFERENCE</div><h1>Explain</h1></div><button>↻ Refresh</button></header><div id=view></div></main></div><script>'+core+'\n'+(root/'static/ui-config.js').read_text()+'\n'+(root/'visual/static/visual-assets.js').read_text()+'\n'+(root/'visual/static/diagrams.js').read_text()+'\n'+(root/'visual/static/charts.js').read_text()+'\n'+(root/'visual/static/renderer.js').read_text()+'\n'+(root/'static/chat.js').read_text()+'\n'+(root/'static/app.js').read_text()+'\nNEON_UI.onLoad();renderView();</script>'
+html='<!doctype html><meta charset=utf-8>'+base+'<style>'+ (root/'visual/static/visual-assets.css').read_text()+(root/'visual/static/tiles.css').read_text()+(root/'static/explain.css').read_text()+(root/'visual/static/diagrams.css').read_text()+(root/'visual/static/charts.css').read_text()+'</style><body><div class=shell><aside class=side><div class=brand>NEON <span>//</span> EXPLAIN</div><div class=eyebrow>EXPLANATIONS</div><nav class=nav><button class=active data-nav=dashboard>01 Explain</button><button data-nav=catalog>02 Catalog</button><button data-nav=audit>03 Audit trail</button><button data-nav=users>04 Access control</button></nav><div class=sidefoot><small>Local account · admin</small><button>Sign out</button><small>Product / Core</small></div></aside><main class=main><header class=top><div><div class=eyebrow>VISUAL REFERENCE</div><h1>Explain</h1></div><button>↻ Refresh</button></header><div id=view></div></main></div><script>'+core+'\n'+(root/'static/ui-config.js').read_text()+'\n'+(root/'visual/static/visual-assets.js').read_text()+'\n'+(root/'visual/static/diagrams.js').read_text()+'\n'+(root/'visual/static/charts.js').read_text()+'\n'+(root/'visual/static/renderer.js').read_text()+'\n'+(root/'static/chat.js').read_text()+'\n'+(root/'static/scroll-diagnostics.js').read_text()+'\n'+(root/'static/app.js').read_text()+'\nNEON_UI.onLoad();renderView();</script>'
 # Exercise the same renderer with an unrelated, deliberately narrow document.
 item = dict(label='Queue', body='x'*120, tone='cyan', icon='lucide:package')
 base_tile = dict(title='Generic component', span=2, tone='cyan', icon='lucide:network')
@@ -401,6 +401,33 @@ with sync_playwright() as p:
               Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)<=1));
         }'''),doc['id']
     adaptive_check(SEED)
+    # Opt-in geometry trace: no launcher on an ordinary page; recorded resize
+    # and scroll events are local and the user explicitly downloads the trace.
+    assert adaptive.locator('.ex-scroll-trace-panel').count()==0
+    # The fixture is about:blank; use a real URL in the harness via intercepted navigation.
+    trace=b.new_page(viewport={'width':390,'height':640},accept_downloads=True)
+    trace.route('http://127.0.0.1:9999/**',lambda route:route.fulfill(status=200,content_type='text/html',body=adaptive_html))
+    trace.goto('http://127.0.0.1:9999/?scroll-trace=1')
+    trace.wait_for_selector('.ex-grid.ex-sheet-active')
+    trace.get_by_role('button',name='Record scroll').click()
+    trace.evaluate('window.scrollTo(0,500)')
+    trace.wait_for_timeout(150)
+    trace.set_viewport_size({'width':390,'height':700})
+    trace.wait_for_timeout(300)
+    with trace.expect_download() as downloaded:
+        trace.get_by_role('button',name='Stop & download').click()
+    report=json.loads(Path(downloaded.value.path()).read_text())
+    assert report['kind']=='explain-scroll-trace'
+    assert any(event['event']=='window-resize' for event in report['events']),report
+    assert any(event['event']=='layout-fit-start' for event in report['events']),report
+    assert any(event['event']=='sample' and event['scroll_y']>0 for event in report['events']),report
+    assert SEED['title'] not in json.dumps(report)
+    assert 'http://127.0.0.1' not in json.dumps(report)
+    trace.get_by_role('button',name='Record scroll').click()
+    trace.get_by_role('button',name='Discard').click()
+    assert trace.get_by_role('button',name='Record scroll').is_visible()
+    trace.close()
+    print('Opt-in scroll trace and local JSON download passed')
     adaptive.evaluate("window.oldGrid=document.querySelector('.ex-grid');window.oldTiles=JSON.stringify(explainRecord.document.tiles)")
     adaptive.get_by_role('button',name='Focus view').click()
     adaptive_check(SEED)

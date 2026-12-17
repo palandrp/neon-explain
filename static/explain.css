@@ -94,3 +94,9 @@ body .side,body .top,.ex-controls,.guide-start,.guide-page{display:none!importan
 .ex-scroll-trace-panel{position:fixed;z-index:9;top:max(8px,env(safe-area-inset-top));right:8px;max-width:calc(100vw - 16px);display:flex;align-items:center;flex-wrap:wrap;gap:5px;padding:6px;background:var(--panel);border:1px solid var(--cyan);border-radius:8px;font-size:12px}
 .ex-scroll-trace-panel button{padding:5px 8px}
 @media print{.ex-scroll-trace-panel{display:none!important}}
+
+#ex-delete-form{display:grid;gap:12px;margin-top:14px}
+#ex-delete-form .ex-delete-option{display:flex;gap:8px;align-items:flex-start;color:var(--red)}
+#ex-delete-form .ex-delete-option input{margin:2px 0 0}
+#ex-delete-form button:disabled{opacity:.5;cursor:not-allowed}
+#ex-catalog-archive[aria-pressed=true]{border-color:var(--cyan);color:var(--cyan)}

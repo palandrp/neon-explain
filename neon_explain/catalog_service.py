@@ -10,6 +10,9 @@ class LocalCatalogReader:
     def search(self, query='', limit=30, offset=0, include_archived=False, *, grouped=False):
         return catalog.search(self._connection, query, limit, offset, include_archived, grouped=grouped)
 
+    def search_archived(self, query='', limit=30, offset=0, *, grouped=False):
+        return catalog.search(self._connection, query, limit, offset, grouped=grouped, archived_only=True)
+
     def describe(self, ident, revision=None):
         return catalog.describe(self._connection, ident, revision)
 
@@ -53,6 +56,13 @@ class LocalCatalog:
 
     def search(self, query='', limit=30, offset=0, include_archived=False, *, grouped=False):
         return self._read(catalog.search, query, limit, offset, include_archived, grouped=grouped)
+
+    def search_archived(self, query='', limit=30, offset=0):
+        # The bearer is a service credential, not an authenticated user.
+        # Read the current account role in the same snapshot as the results.
+        with self._transaction() as connection:
+            agent_outcome.require_archive_reader(connection)
+            return catalog.search(connection, query, limit, offset, archived_only=True)
 
     def describe(self, ident, revision=None):
         return self._read(catalog.describe, ident, revision)

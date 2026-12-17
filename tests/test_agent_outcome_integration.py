@@ -24,6 +24,8 @@ class TurnIntegrationTests(unittest.TestCase):
         self.path = Path(folder.name) / 'catalog.sqlite3'
         with closing(sqlite3.connect(self.path)) as c:
             c.executescript(DOMAIN_SCHEMA + '''
+                CREATE TABLE users(id TEXT PRIMARY KEY, role TEXT, enabled INTEGER);
+                INSERT INTO users VALUES('admin','admin',1);
                 CREATE TABLE audit(id INTEGER PRIMARY KEY, actor TEXT, entity TEXT,
                     entity_id TEXT, action TEXT, before_json TEXT, after_json TEXT);
                 CREATE INDEX audit_entity ON audit(entity,entity_id,id);
@@ -60,7 +62,7 @@ class TurnIntegrationTests(unittest.TestCase):
     def journal(self):
         return agent_outcome.TurnJournal(self.transaction, self.audit, 'admin', None)
 
-    def run_gateway(self, execute, *, stream=True):
+    def run_gateway(self, execute, *, stream=True, mode='commands'):
         journal = self.journal()
         trace = ChatTrace()
         errors = []
@@ -88,7 +90,7 @@ class TurnIntegrationTests(unittest.TestCase):
         threading.Thread(target=server.serve_forever, daemon=True).start()
         env = {'NEON_EXPLAIN_AGENT_KEY': 'k'*48, 'NEON_EXPLAIN_AGENT_HOST': '127.0.0.1',
                'NEON_EXPLAIN_AGENT_PORT': str(server.server_port), 'NEON_EXPLAIN_AGENT_MODEL': 'agent',
-               'NEON_EXPLAIN_AGENT_REPLY_MODE': 'commands'}
+               'NEON_EXPLAIN_AGENT_REPLY_MODE': mode}
         try:
             with patch.dict(os.environ, env, clear=True):
                 result = chat.reply({'messages': [{'role': 'user', 'content': 'Test command'}]},
@@ -99,7 +101,7 @@ class TurnIntegrationTests(unittest.TestCase):
             if errors:
                 raise errors[0]
         self.assertFalse(journal.active)
-        return result, trace.summary()['task_result'], journal.id
+        return result, trace.summary().get('task_result'), journal.id
 
     def test_false_completion_and_unavailable_tools(self):
         for marker, expected in (('TURN_COMPLETE', 'unverified'), ('TOOLS_UNAVAILABLE', 'tools_unavailable')):
@@ -142,3 +144,17 @@ class TurnIntegrationTests(unittest.TestCase):
         self.assertEqual(result['outcome'], 'unverified')
         self.assertTrue(proof['probe']); self.assertEqual(proof['mutation_count'], 0)
         self.assertEqual(self.tools.get_explanation('outcome-test')['revision'], 1)
+
+    def test_dialogue_archive_search_has_authenticated_turn_and_closes_cleanly(self):
+        self.tools.save_explanation(self.document,None)
+        self.tools.archive_explanation('outcome-test',1)
+        def discover(turn):
+            result=self.call('search_archived_explanations',{'chat_turn':turn})
+            self.assertFalse(result['isError'])
+            self.assertEqual(json.loads(result['content'][0]['text'])[0]['id'],'outcome-test')
+            return 'Archived explanation found.'
+        for stream in (True,False):
+            result,proof,closed=self.run_gateway(discover,stream=stream,mode='dialogue')
+            self.assertEqual(result['reply'],'Archived explanation found.')
+            self.assertIsNone(proof)
+            self.assertTrue(self.call('search_archived_explanations',{'chat_turn':closed})['isError'])

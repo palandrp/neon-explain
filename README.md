@@ -51,7 +51,7 @@ The first startup after upgrading from v0.1.32 migrates database schema 2 to 4 b
 
 ### Explanation ownership
 
-Each canonical source and all its localizations have one owner. Author names are displayed in the sheet and catalog (set first and last name under Users). Ownership is installation metadata, not part of the portable JSON or revision digest. Owners may delete their own explanations; administrators and managers retain catalog-wide deletion. Source edits, restores and translations do not change ownership. A new source saved in a correlated Explain chat turn belongs to the authenticated requesting account. For direct MCP and CLI imports, which have no browser identity, the configured service owner is used.
+Each canonical source and all its localizations have one owner. Author names are displayed in the sheet and catalog (set first and last name under Users). Ownership is installation metadata, not part of the portable JSON or revision digest. Owners may delete their own explanations; administrators and managers retain catalog-wide deletion. Source edits, restores and translations do not change ownership. Deletion archives the whole explanation family by default. Administrators alone can select permanent deletion in the confirmation dialog, which removes all language variants, revisions, search entries and ownership metadata, freeing their IDs for a fresh import. Use **Show archive** in the administrator catalog to permanently delete a previously archived family. Existing backups and audit metadata are retained. A new source saved in a correlated Explain chat turn belongs to the authenticated requesting account. For direct MCP and CLI imports, which have no browser identity, the configured service owner is used.
 
 After the ownership upgrade, preview then apply the one-time assignment using your actual Explain account email:
 
@@ -270,7 +270,7 @@ umask 077
 ./scripts/import.sh --ndjson private/catalog.ndjson
 ```
 
-Import creates revision 1. Identical content is a no-op; conflicting or archived IDs require revision-aware MCP operations. Each file is atomic; `--show` selects the first imported document. No rebuild or restart is required. Archive excludes documents from normal search, not historical reads. Restore copies historical content into a new revision.
+Import creates revision 1. Identical content is a no-op; conflicting or archived IDs require revision-aware MCP operations. Each file is atomic; `--show` selects the first imported document. No rebuild or restart is required. Archive excludes documents from normal search, not historical reads. Restore copies historical content into a new revision. The MCP tool `search_explanations` returns active documents only. The separate `search_archived_explanations` tool returns archived documents only and requires a current authenticated administrator or manager chat turn. Direct MCP bearer credentials alone do not establish a user role. Permanent deletion is not an MCP operation.
 
 Use `--localizations` for a bundle of related JSON files. It imports sources before translations in one transaction and promotes a matching legacy non-English source to the supplied English source while retaining its previous revision. A differing or locally edited source rejects the bundle; import or edit it separately through revision-aware operations. Repeating the same import is a no-op.
 

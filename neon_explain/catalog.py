@@ -82,23 +82,25 @@ def _page(limit, offset):
         raise ValidationError('Invalid page limit or offset.')
 
 
-def search(c, query='', limit=30, offset=0, include_archived=False, *, grouped=False):
+def search(c, query='', limit=30, offset=0, include_archived=False, *, grouped=False, archived_only=False):
     _page(limit, offset)
-    if type(include_archived) is not bool: raise ValidationError('Invalid archive filter.')
+    if type(include_archived) is not bool or type(archived_only) is not bool or (include_archived and archived_only):
+        raise ValidationError('Invalid archive filter.')
+    status_filter='e.archived=1' if archived_only else '1' if include_archived else 'e.archived=0'
     if not isinstance(query,str) or len(query)>200 or any(0xD800<=ord(ch)<=0xDFFF or ord(ch)<32 for ch in query):
         raise ValidationError('Invalid search query.')
     phrase=' '.join(query.casefold().split()); tokens=phrase.split()
     root_expr="CASE WHEN instr(e.id,'--l10n--')>0 THEN substr(e.id,1,instr(e.id,'--l10n--')-1) ELSE e.id END"
     cols=f'e.id,e.title,e.subtitle,e.language,e.tags,e.rev,e.tile_count,e.archived,(SELECT owner_id FROM explanation_owners WHERE source_id={root_expr})'
     if not tokens:
-        filters=['1' if include_archived else 'e.archived=0']
+        filters=[status_filter]
         if grouped: filters.append("instr(e.id,'--l10n--')=0")
         rows=c.execute(f'SELECT {cols} FROM explanations e WHERE '+ ' AND '.join(filters)+' ORDER BY e.id LIMIT ? OFFSET ?', (limit,offset))
     else:
         # FTS5 trigram filters substrings of three or more Unicode characters.
         # Short terms use a bounded per-row text predicate, never parse JSON.
         long=[t for t in tokens if len(t)>=3]; short=[t for t in tokens if len(t)<3]
-        filters=['1' if include_archived else 'e.archived=0']; params=[]
+        filters=[status_filter]; params=[]
         if long:
             filters.append('explanation_fts MATCH ?')
             params.append(' AND '.join('"'+t.replace('"','""')+'"' for t in long))
@@ -112,13 +114,14 @@ def search(c, query='', limit=30, offset=0, include_archived=False, *, grouped=F
         rank+=')'
         matched='FROM explanation_fts f JOIN explanations e ON e.fts_id=f.rowid WHERE '+ ' AND '.join(filters)
         if grouped:
-            sql=f'WITH matches AS (SELECT {root_expr} AS source_id,{rank} AS score {matched}), ranked AS (SELECT source_id,max(score) AS score FROM matches GROUP BY source_id) SELECT {cols} FROM ranked JOIN explanations e ON e.id=ranked.source_id ORDER BY ranked.score DESC,e.id LIMIT ? OFFSET ?'
+            root_filter=' WHERE e.archived=1' if archived_only else ''
+            sql=f'WITH matches AS (SELECT {root_expr} AS source_id,{rank} AS score {matched}), ranked AS (SELECT source_id,max(score) AS score FROM matches GROUP BY source_id) SELECT {cols} FROM ranked JOIN explanations e ON e.id=ranked.source_id{root_filter} ORDER BY ranked.score DESC,e.id LIMIT ? OFFSET ?'
         else: sql=f'SELECT {cols}, {rank} AS score {matched} ORDER BY score DESC,e.id LIMIT ? OFFSET ?'
         rows=c.execute(sql,(*scores,*params,limit,offset))
     result=[{'id':r[0],'title':r[1],'subtitle':r[2],'language':r[3],'tags':json.loads(r[4]),'revision':r[5],'tile_count':r[6],'archived':bool(r[7]),'source_id':source_id(r[0]),'owner_id':r[8]} for r in rows]
     if grouped:
         for entry in result:
-            entry['languages']=[r[1] for r in family_rows(c,entry['id']) if not r[3]]
+            entry['languages']=[r[1] for r in family_rows(c,entry['id']) if bool(r[3])==archived_only]
     return result
 
 
@@ -248,17 +251,32 @@ def archive(c,ident,expected_revision,audit):
     return _write(c,old['document'],old,True,audit,'archive')
 
 
-def delete_family(c, ident, expected_revision, audit):
+def delete_family(c, ident, expected_revision, audit, *, permanent=False):
     """Remove an explanation and every localization from the live catalog.
 
     Archive variants first, within the same writer transaction. Revisions
     remain immutable and recoverable via the trusted MCP restore operation.
+    Permanent deletion is reserved for an administrator-authorized browser request.
     """
     root=source_id(ident)
     record=get(c,ident)
-    if type(expected_revision) is not int or expected_revision!=record['revision'] or record['archived']:
+    if type(permanent) is not bool: raise ValidationError('Invalid permanent deletion flag.')
+    if type(expected_revision) is not int or expected_revision!=record['revision'] or (record['archived'] and not permanent):
         raise Conflict('Explanation changed. Reopen it before deleting.')
     rows=family_rows(c,root)
+    if permanent:
+        # The writer transaction covers selection, all variants, history,
+        # index and ownership. Keep only the normal audit metadata.
+        if display(c)['id'] in {row[0] for row in rows}:
+            clear(c,audit)
+        before_rows=[(row[0],metadata(get(c,row[0]))) for row in rows]
+        c.execute('DELETE FROM explanation_owners WHERE source_id=?',(root,))
+        for member,before in before_rows:
+            c.execute('DELETE FROM explanation_fts WHERE rowid=(SELECT fts_id FROM explanations WHERE id=?)',(member,))
+            c.execute('DELETE FROM explanation_revisions WHERE id=?',(member,))
+            c.execute('DELETE FROM explanations WHERE id=?',(member,))
+            audit('explanations',member,'purge',before,None)
+        return {'id':root,'deleted':True,'permanent':True}
     for row in sorted(rows,key=lambda r:r[0]==root):
         if not row[3]:
             archive(c,row[0],row[2],audit)

@@ -153,8 +153,9 @@ def reply(payload, *, owner=None, request_id=None, context=None, trace=None, jou
         if mode == 'commands':
             # Never feed client-supplied assistant prose back in command mode.
             messages = [m if m['role'] == 'user' else {'role': 'assistant', 'content': COMMAND_RECEIPT} for m in messages]
-            if journal is not None:
-                journal.open()
+        # Both reply modes carry an authenticated turn for privileged archive discovery.
+        if journal is not None:
+            journal.open()
         messages = gateway_messages(messages, context, journal.id if journal is not None and journal.active else None)
         body = json.dumps({'model': model, 'stream': request_id is not None,
                            'messages': [{'role': 'system', 'content': chat_instructions(mode)}, *messages]}, ensure_ascii=False).encode()
@@ -213,6 +214,8 @@ def reply(payload, *, owner=None, request_id=None, context=None, trace=None, jou
         encoded = content.encode('utf-8')
         if len(encoded) > MAX_REPLY:
             content = encoded[:MAX_REPLY - 32].decode('utf-8', errors='ignore') + '\n[Reply truncated]'
+        if journal is not None and journal.active:
+            journal.finish()
         return {'reply': content}
     except ChatError as exc:
         if trace.gateway_status is not None and trace.gateway_status != 200:

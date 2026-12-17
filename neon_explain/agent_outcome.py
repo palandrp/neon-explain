@@ -13,7 +13,7 @@ LEASE_SECONDS = 1200
 TURN_ID = ContextVar('explain_chat_turn', default=None)
 TAGGED_TOOLS = frozenset(('get_display', 'save_explanation', 'replace_tile',
                           'archive_explanation', 'restore_revision', 'clear_display',
-                          'show_explanation'))
+                          'show_explanation', 'search_archived_explanations'))
 MARKERS = frozenset(('TURN_COMPLETE', 'TOOLS_UNAVAILABLE', 'TURN_FAILED',
                      'CLARIFICATION_REQUIRED', 'NO_CHANGES'))
 MAX_MARKER_CHARS = 64
@@ -38,6 +38,17 @@ def require_active(connection, ident):
     if row is None or row[0] != 'open' or json.loads(row[1])['expires_at'] <= time.time():
         raise Conflict('Chat turn is closed or expired. Send a new request.')
     return row[2]
+
+
+def require_archive_reader(connection):
+    turn=TURN_ID.get()
+    if turn is None:
+        raise Conflict('Archive search requires an authenticated administrator or manager chat turn.')
+    actor=require_active(connection,turn)
+    row=connection.execute('SELECT role,enabled FROM users WHERE id=?',(actor,)).fetchone()
+    if row is None or row[0] not in ('admin','manager') or row[1]!=1:
+        raise Conflict('Archive search requires an authenticated administrator or manager chat turn.')
+    return actor
 
 
 def evidence(connection, ident):

@@ -3,7 +3,7 @@ const explainEsc = value => esc(String(value??''));
 // All document values are validated on the server and escaped here. No executable content in sheets.
 let explainRecord = null, explainDisplay = null, explainCatalog = [], explainFollow = true;
 let explainPollBusy = false, explainPollFailed = false, explainEpoch = 0;
-let catalogSearchTimer, catalogSearchEpoch = 0, catalogOffset=0, catalogQuery="", catalogFocusOnBind=false;
+let catalogSearchTimer, catalogSearchEpoch = 0, catalogOffset=0, catalogQuery="", catalogFocusOnBind=false, catalogArchived=false;
 const catalogPageSize=100;
 function localeControl(record){
   const d=record.document, locales=record.localizations?.length?record.localizations:[{id:d.id,language:d.language}];
@@ -81,21 +81,31 @@ function deleteExplanationControl(record){
   return canDeleteExplanation(record)?'<button data-ex-delete="1">Delete</button>':'';
 }
 function confirmExplanationDelete(record){
-  if(!canDeleteExplanation(record))return;
-  const id=record.document.id,revision=record.revision;
-  showModal(`<section><div class="row"><h2>Delete explanation?</h2><button data-close>Cancel</button></div><p>Remove <strong>${explainEsc(record.document.title)}</strong> and all its language variants from the catalog? Saved revisions are retained.</p><form id="ex-delete-form"><p class="error"></p><button type="submit">Delete explanation</button></form></section>`);
+  const admin=session?.user?.role==='admin', archived=Boolean(record?.archived);
+  if(!canDeleteExplanation(record)&&!(admin&&archived))return;
+  const doc=record.document||record,id=doc.id,revision=record.revision;
+  const option=admin?`<label class="ex-delete-option"><input id="ex-delete-permanent" type="checkbox"> Permanently delete all revisions and language variants (cannot be undone)</label><p class="muted">Existing backups and audit records are retained.</p>`:'';
+  showModal(`<section><div class="row"><h2>Delete explanation?</h2><button data-close>Cancel</button></div><p>${archived?'Permanently remove the archived family':'Remove'} <strong>${explainEsc(doc.title)}</strong> and all its language variants from the catalog? ${archived?'':'Without permanent deletion, saved revisions are retained.'}</p><form id="ex-delete-form">${option}<p class="error"></p><button type="submit" ${archived?'disabled':''}>Delete explanation</button></form></section>`);
   const form=document.getElementById('ex-delete-form');
+  const permanent=form?.querySelector('#ex-delete-permanent'), button=form?.querySelector('button');
+  permanent?.addEventListener('change',()=>{button.textContent=permanent.checked?'Permanently delete':'Delete explanation';button.disabled=archived&&!permanent.checked});
   form?.addEventListener('submit',async e=>{
     e.preventDefault();
-    if(saving)return;
-    saving=true;const button=form.querySelector('button');button.disabled=true;
+    if(saving||archived&&!permanent?.checked)return;
+    saving=true;button.disabled=true;
+    const hard=admin&&Boolean(permanent?.checked);
     try{
-      await api('/api/explain/delete',{id,expected_revision:revision});
+      await api('/api/explain/delete',{id,expected_revision:revision,permanent:hard});
       form.closest('dialog')?.close();
       explainEpoch++;explainRecord=null;explainFollow=true;
-      await enterPage('catalog');toast('Explanation deleted');
+      const message=hard?'Explanation permanently deleted':'Explanation deleted';
+      try{
+        if(page==='catalog'&&catalogArchived)await loadCatalogPage(catalogQuery,0,++catalogSearchEpoch);
+        else await enterPage('catalog');
+        toast(message);
+      }catch(error){toast(message+'. Refresh to reload the catalog.')}
     }catch(error){form.querySelector('.error').textContent=error.message}
-    finally{saving=false;button.disabled=false}
+    finally{saving=false;button.disabled=archived&&!permanent?.checked}
   });
 }
 function explainSheet(record,following=true) {
@@ -105,11 +115,13 @@ function explainSheet(record,following=true) {
 }
 function catalogRows(list){return list.length?list.map(m=>`<button class="ex-catalog-card" data-ex-open="${explainEsc(m.id)}"><span class="ex-kicker">${explainEsc(m.id)} · r${m.revision}</span><strong>${explainEsc(m.title)}</strong><span>${explainEsc(m.subtitle)}</span><small>${m.tile_count} tiles · ${explainEsc((m.languages||[m.language]).map(l=>l.toUpperCase()).join(' / '))} · ${explainEsc(m.tags.join(' / '))}${authorLabel(m)}</small></button>`).join(''):'<div class="empty">No matching explanations.</div>'}
 function catalogPagination(list){return `<div class="tools"><button data-ex-page="prev" ${catalogOffset===0?'disabled':''}>Previous</button><span>${list.length?`${catalogOffset+1}–${catalogOffset+list.length}`:'No results on this page'}</span><button data-ex-page="next" ${list.length<catalogPageSize?'disabled':''}>Next</button></div>`}
-function catalogView(){return `<div class="ex-catalog"><div class="tools"><input id="ex-search" type="search" maxlength="200" value="${explainEsc(catalogQuery)}" placeholder="Search document text, titles, tags…" aria-label="Search explanations"><button data-ex-follow="1">Follow agent display</button></div><div class="ex-catalog-grid" id="ex-catalog-results">${catalogRows(explainCatalog)}</div><div id="ex-catalog-pages">${catalogPagination(explainCatalog)}</div></div>`}
-async function loadCatalogPage(q,offset,epoch){
-  const list=await api('/api/explain/catalog?query='+encodeURIComponent(q)+'&offset='+offset);
+function catalogView(){return `<div class="ex-catalog"><div class="tools"><input id="ex-search" type="search" maxlength="200" value="${explainEsc(catalogQuery)}" placeholder="Search document text, titles, tags…" aria-label="Search explanations">${session?.user?.role==='admin'?`<button id="ex-catalog-archive" data-ex-archive="1" aria-pressed="${catalogArchived}">${catalogArchived?'Archived families':'Show archive'}</button>`:''}<button data-ex-follow="1">Follow agent display</button></div><div class="ex-catalog-grid" id="ex-catalog-results">${catalogRows(explainCatalog)}</div><div id="ex-catalog-pages">${catalogPagination(explainCatalog)}</div></div>`}
+async function loadCatalogPage(q,offset,epoch,archived=catalogArchived){
+  const list=await api('/api/explain/catalog?query='+encodeURIComponent(q)+'&offset='+offset+(archived?'&archived=1':''));
   if(epoch!==catalogSearchEpoch||page!=='catalog')return;
-  explainCatalog=list;catalogQuery=q;catalogOffset=offset;
+  explainCatalog=list;catalogQuery=q;catalogOffset=offset;catalogArchived=archived;
+  const archiveButton=document.getElementById('ex-catalog-archive');
+  if(archiveButton){archiveButton.setAttribute('aria-pressed',String(archived));archiveButton.textContent=archived?'Archived families':'Show archive'}
   const results=document.getElementById('ex-catalog-results'), pages=document.getElementById('ex-catalog-pages');
   // A delayed search must not drop keyboard focus when it replaces the cards.
   const focused=results?.contains(document.activeElement)?document.activeElement.dataset.exOpen:null;
@@ -281,7 +293,7 @@ Object.assign(NEON_UI,{
     catalogFocusOnBind=p==='catalog';
     if(p!=='dashboard')document.body.classList.remove('ex-focus');
     if(p==='catalog'){
-      await loadCatalogPage('',0,epoch);
+      await loadCatalogPage('',0,epoch,false);
     }
   },
   bind(p){
@@ -300,7 +312,16 @@ Object.assign(NEON_UI,{
     if(Object.hasOwn(d,'exChatHistoryClose')){exChatCloseHistory();return}
     if(Object.hasOwn(d,'exChatClose')){exChatToggle(false);return}
     if(Object.hasOwn(d,'exChatClear')){exChatClear();return}
+    if(d.exArchive&&session?.user?.role==='admin'){
+      clearTimeout(catalogSearchTimer);catalogSearchTimer=null;
+      const q=document.getElementById('ex-search')?.value??catalogQuery;
+      await loadCatalogPage(q,0,++catalogSearchEpoch,!catalogArchived);return
+    }
     if(d.exPage){clearTimeout(catalogSearchTimer);catalogSearchTimer=null;const epoch=++catalogSearchEpoch;const q=document.getElementById('ex-search')?.value??catalogQuery;const offset=q===catalogQuery?Math.max(0,catalogOffset+(d.exPage==='next'?catalogPageSize:-catalogPageSize)):0;await loadCatalogPage(q,offset,epoch);return}
+    if(d.exOpen&&catalogArchived&&page==='catalog'){
+      const record=explainCatalog.find(r=>r.id===d.exOpen);
+      if(record)confirmExplanationDelete(record);return
+    }
     if(d.exOpen){const epoch=++explainEpoch;const record=await api('/api/explain/document?id='+encodeURIComponent(d.exOpen));if(epoch!==explainEpoch)return;explainRecord=record;explainFollow=false;await enterPage('dashboard')}
     if(d.exFollow){if(page==='dashboard'&&explainFollow){explainEpoch++;explainFollow=false;renderView()}else await followDisplay()}
     if(d.exFocus){document.body.classList.toggle('ex-focus');renderView()}

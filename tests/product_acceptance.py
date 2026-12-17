@@ -134,7 +134,7 @@ def main():
         from neon_explain import catalog, __version__
         db.init()
         with db.transaction(True) as conn:
-            for role in ('admin', 'viewer'):
+            for role in ('admin', 'viewer','manager'):
                 conn.execute('INSERT INTO users(id,email,role,password) VALUES(?,?,?,?)',
                              (db.uid(), role+'@example.invalid', role, db.password_hash(PASSWORD)))
         source = {'schema_version': 1, 'id': IDENT, 'title': 'Acceptance fixture',
@@ -161,6 +161,7 @@ def main():
                 http(path, status=401)
             admin, admin_csrf = login('admin')
             viewer, viewer_csrf = login('viewer')
+            manager, manager_csrf = login('manager')
             http('/api/users', admin)
             http('/api/users', viewer, status=403)
             http('/api/audit', viewer, status=403)
@@ -197,6 +198,44 @@ def main():
             assert http('/api/explain/active', viewer)[0]['explanation']['document']==source
             assert http('/api/audit', admin)[0]
             print('MCP mutation, revision conflict, stale locale, archive and restore: PASS')
+            # Use a second disposable family to exercise full deletion without changing
+            # the fixture whose history is needed by the later backup/restore checks.
+            purge_source=source|{'id':'purge-fixture'}
+            purge_ru=ru|{'id':'purge-fixture--l10n--ru','translation':{
+                'source_id':'purge-fixture','source_digest':catalog.digest(purge_source)}}
+            for doc in (purge_source,purge_ru):
+                assert call('save_explanation',{'document':doc,'expected_revision':None})['revision']==1
+            payload={'id':purge_source['id'],'expected_revision':1,'permanent':True}
+            for cookie,csrf in ((viewer,viewer_csrf),(manager,manager_csrf)):
+                http('/api/explain/delete',cookie,body=payload,csrf=csrf,status=403)
+                http('/api/explain/catalog?archived=1',cookie,status=403)
+            http('/api/explain/delete',admin,body=payload,status=403)
+            http('/api/explain/delete',manager,body=payload|{'permanent':False},csrf=manager_csrf)
+            assert call('search_explanations',{'query':'purge-fixture'})==[]
+            call('search_explanations',{'include_archived':True},error=True)
+            call('search_archived_explanations',error=True)
+            from neon_explain.agent_outcome import TurnJournal
+            for role in ('admin','manager','viewer'):
+                with db.transaction() as conn:
+                    owner=conn.execute('SELECT id FROM users WHERE role=?',(role,)).fetchone()[0]
+                journal=TurnJournal(db.transaction,db.audit,owner,None)
+                journal.open()
+                try:
+                    found=call('search_archived_explanations',{'chat_turn':journal.id,'query':'purge-fixture'},error=role=='viewer')
+                    if role!='viewer':
+                        assert {row['id'] for row in found}=={purge_source['id'],purge_ru['id']}
+                finally:
+                    journal.finish()
+                call('search_archived_explanations',{'chat_turn':journal.id},error=True)
+            archived=http('/api/explain/catalog?archived=1&query=purge-fixture',admin)[0]
+            assert len(archived)==1 and archived[0]['id']==purge_source['id']
+            http('/api/explain/delete',admin,body=payload|{'expected_revision':2},csrf=admin_csrf)
+            for doc in (purge_source,purge_ru):
+                call('get_explanation',{'id':doc['id']},error=True)
+                assert call('save_explanation',{'document':doc,'expected_revision':None})['revision']==1
+            http('/api/explain/delete',admin,body=payload,csrf=admin_csrf)
+            assert not http('/api/explain/catalog?archived=1&query=purge-fixture',admin)[0]
+            print('Archive-only discovery, privileged purge and ID reuse: PASS')
             backup = db.backup()
             assert backup.is_file()
             call('clear_display')

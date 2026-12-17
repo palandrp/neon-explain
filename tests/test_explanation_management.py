@@ -132,3 +132,125 @@ class ManagementTests(unittest.TestCase):
         with self.assertRaises(self.Error) as cm:
             self.request('viewer',{'id':'chat-owned','expected_revision':1})
         self.assertEqual(cm.exception.status,403)
+
+    def test_permanent_deletion_requires_admin_and_releases_family_ids(self):
+        from neon_explain.data_cli import import_document
+        self.seed()
+        db=self.db
+        with db.transaction(True) as c:
+            audit=lambda *a:db.audit(c,'seed',*a)
+            c.execute("INSERT INTO explanation_owners VALUES('topic','viewer')")
+            catalog.save(c,self.doc|{'title':'Obsolete unique marker'},1,audit)
+            catalog.save(c,self.doc|{'id':'unrelated'},None,audit)
+        payload={'id':self.ru['id'],'expected_revision':1,'permanent':True}
+        for role,status in (('manager',403),('viewer',403),(None,401)):
+            with self.assertRaises(self.Error) as cm: self.request(role,payload)
+            self.assertEqual(cm.exception.status,status)
+        for body,status in ((payload|{'permanent':'true'},400),(payload|{'expected_revision':2},409)):
+            with self.assertRaises(self.Error) as cm: self.request('admin',body)
+            self.assertEqual(cm.exception.status,status)
+        with self.assertRaises(self.Error) as cm: self.request('admin',payload,csrf=False)
+        self.assertEqual(cm.exception.status,403)
+        self.assertEqual(self.request('admin',payload)[1],{'id':'topic','deleted':True,'permanent':True})
+        with db.transaction(True) as c:
+            self.assertEqual(catalog.display(c)['id'],None)
+            self.assertEqual([r['id'] for r in catalog.search(c)],['unrelated'])
+            self.assertEqual(catalog.search(c,'Obsolete unique marker',archived_only=True),[])
+            for ident in ('topic',self.ru['id']):
+                with self.assertRaises(catalog.NotFound): catalog.get(c,ident)
+                with self.assertRaises(catalog.NotFound): catalog.revisions(c,ident)
+            self.assertEqual(c.execute("SELECT count(*) FROM explanation_revisions").fetchone()[0],1)
+            self.assertEqual(c.execute("SELECT count(*) FROM explanation_fts").fetchone()[0],1)
+            self.assertEqual(c.execute("SELECT count(*) FROM explanation_owners").fetchone()[0],0)
+            self.assertEqual(c.execute("SELECT count(*) FROM audit WHERE actor='admin' AND action='purge'").fetchone()[0],2)
+            self.assertEqual(c.execute('PRAGMA foreign_key_check').fetchall(),[])
+            db.check_snapshot(c)
+            audit=lambda *a:db.audit(c,'import',*a)
+            self.assertEqual(import_document(c,self.doc,audit)['revision'],1)
+            self.assertEqual(import_document(c,self.ru,audit)['revision'],1)
+            self.assertEqual(len(catalog.revisions(c,'topic')),1)
+            self.assertEqual(catalog.search(c,'Obsolete unique marker'),[])
+
+    def test_archived_family_catalog_and_permanent_delete(self):
+        self.seed()
+        db=self.db
+        self.request('manager',{'id':'topic','expected_revision':1})
+        with db.transaction(True) as c:
+            catalog.save(c,self.doc|{'id':'live-topic'},None,lambda *a:db.audit(c,'seed',*a))
+        def request(role,query):
+            class Handler:
+                path='/api/explain/catalog?'+query
+                def require(self,c): return {'id':role,'role':role}
+                def send(self,status,data): self.result=data
+            h=Handler()
+            self.domain.handle(h,'/api/explain/catalog','GET')
+            return h.result
+        for role in ('manager','viewer'):
+            with self.assertRaises(self.Error) as cm: request(role,'archived=1')
+            self.assertEqual(cm.exception.status,403)
+        self.assertEqual([r['id'] for r in request('admin','query=topic')],['live-topic'])
+        archived=request('admin','query=topic&archived=1')
+        self.assertEqual([r['id'] for r in archived],['topic'])
+        self.assertEqual(sorted(archived[0]['languages']),['en','ru'])
+        with self.assertRaises(self.Error) as cm:
+            self.request('admin',{'id':'topic','expected_revision':2})
+        self.assertEqual(cm.exception.status,409)
+        self.request('admin',{'id':'topic','expected_revision':2,'permanent':True})
+        self.assertEqual(request('admin','archived=1'),[])
+
+    def test_archive_discovery_requires_current_privileged_chat_turn(self):
+        from neon_explain import agent_outcome
+        from neon_explain.catalog_service import LocalCatalog
+        from neon_explain.mcp_server import Tools, rpc, tool_list
+        self.seed()
+        self.request('manager',{'id':'topic','expected_revision':1})
+        db=self.db
+        with db.transaction(True) as c:
+            catalog.save(c,self.doc|{'id':'live-topic'},None,lambda *a:db.audit(c,'seed',*a))
+        tools=Tools(LocalCatalog(db.transaction,lambda c,*a:db.audit(c,agent_outcome.MCP_ACTOR,*a)))
+        specs={tool['name']:tool['inputSchema'] for tool in tool_list()}
+        self.assertNotIn('include_archived',specs['search_explanations']['properties'])
+        self.assertIn('chat_turn',specs['search_archived_explanations']['required'])
+        def call(name,args):
+            status,result=rpc({'jsonrpc':'2.0','id':1,'method':'tools/call','params':{'name':name,'arguments':args}},tools)
+            self.assertEqual(status,200)
+            return result['result']
+        name='search_archived_explanations'
+        self.assertTrue(call(name,{})['isError'])
+        self.assertTrue(call(name,{'chat_turn':'f'*32,'query':'topic'})['isError'])
+        self.assertTrue(call('search_explanations',{'include_archived':True})['isError'])
+        for role in ('admin','manager','viewer'):
+            journal=agent_outcome.TurnJournal(db.transaction,db.audit,role,None)
+            journal.open()
+            try:
+                for query in ('','topic','to'):
+                    reply=call(name,{'chat_turn':journal.id,'query':query})
+                    self.assertEqual(reply['isError'],role=='viewer')
+                    if role!='viewer':
+                        items=json.loads(reply['content'][0]['text'])
+                        self.assertEqual({r['id'] for r in items},{'topic',self.ru['id']})
+                        self.assertTrue(all(r['archived'] for r in items))
+                self.assertEqual([r['id'] for r in tools.search_explanations('topic')],['live-topic'])
+                self.assertTrue(call(name,{'chat_turn':journal.id,'role':'admin'})['isError'])
+                if role=='manager':
+                    with db.transaction(True) as c:
+                        c.execute("UPDATE users SET enabled=0 WHERE id='manager'")
+                    self.assertTrue(call(name,{'chat_turn':journal.id})['isError'])
+            finally:
+                journal.finish()
+            self.assertTrue(call(name,{'chat_turn':journal.id})['isError'])
+
+    def test_permanent_deletion_rolls_back_if_audit_fails(self):
+        self.seed()
+        db=self.db
+        def fail_audit(entity,ident,action,before,after):
+            if action=='purge' and ident==self.ru['id']:
+                raise RuntimeError('Injected failure')
+        with self.assertRaises(RuntimeError):
+            with db.transaction(True) as c:
+                catalog.delete_family(c,'topic',1,fail_audit,permanent=True)
+        with db.transaction() as c:
+            self.assertEqual(catalog.display(c)['id'],self.ru['id'])
+            self.assertEqual(len(catalog.search(c)),2)
+            self.assertEqual(len(catalog.revisions(c,'topic')),1)
+            db.check_snapshot(c)

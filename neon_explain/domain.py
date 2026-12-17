@@ -105,14 +105,18 @@ def handle_delete(handler):
     with db.transaction(write=True) as c:
         user=handler.require(c,csrf=True)
         payload=handler.payload(4096)
-        if set(payload)!={'id','expected_revision'}:
+        if (not isinstance(payload,dict) or not {'id','expected_revision'}<=set(payload) or
+                set(payload)-{'id','expected_revision','permanent'} or type(payload.get('permanent',False)) is not bool):
             raise Error(400,'Invalid delete request.')
+        permanent=payload.get('permanent',False)
+        if permanent and user['role']!='admin':
+            raise Error(403,'Administrator access required for permanent deletion.')
         try:
             catalog.check(payload['id'],catalog.DOC_ID,'id')
             if not ownership.may_delete(c,user,payload['id']):
                 raise Error(403,'Only the owner, administrator or manager may delete this explanation.')
             result=catalog.delete_family(c,payload['id'],payload['expected_revision'],
-                                         lambda *args:db.audit(c,user['id'],*args))
+                                         lambda *args:db.audit(c,user['id'],*args),permanent=permanent)
         except NotFound as exc: raise Error(404,str(exc)) from exc
         except Conflict as exc: raise Error(409,str(exc)) from exc
         except ValidationError as exc: raise Error(400,str(exc)) from exc
@@ -174,11 +178,15 @@ def handle(handler,path,method):
                 if result['explanation']: result['explanation']=ownership.annotate(c,result['explanation'],user)
             elif path.endswith('/catalog'):
                 params=parse_qs(urlsplit(handler.path).query,keep_blank_values=True,max_num_fields=4)
-                if set(params)-{'query','offset'} or any(len(v)!=1 for v in params.values()):
+                if set(params)-{'query','offset','archived'} or any(len(v)!=1 for v in params.values()):
                     raise ValidationError('Invalid catalog query parameters.')
                 try: offset=int(params.get('offset',['0'])[0])
                 except ValueError as exc: raise ValidationError('Invalid page offset.') from exc
-                result=[ownership.annotate(c,r,user) for r in documents.search(query=params.get('query',[''])[0],limit=CATALOG_LIMIT,offset=offset,grouped=True)]
+                archived=params.get('archived',['0'])[0]
+                if archived not in ('0','1'): raise ValidationError('Invalid archive filter.')
+                if archived=='1' and user['role']!='admin': raise Error(403,'Administrator access required.')
+                search=documents.search_archived if archived=='1' else documents.search
+                result=[ownership.annotate(c,r,user) for r in search(query=params.get('query',[''])[0],limit=CATALOG_LIMIT,offset=offset,grouped=True)]
             else:
                 params=parse_qs(urlsplit(handler.path).query,max_num_fields=4,keep_blank_values=True)
                 if set(params)!={'id'} or len(params['id'])!=1: raise ValidationError('One id parameter required.')

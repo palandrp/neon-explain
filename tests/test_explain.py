@@ -86,7 +86,10 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(self.tools.archive_explanation(d['id'],2)['revision'],3)
         self.assertIsNone(self.tools.get_display()['id'])
         self.assertEqual(self.tools.search_explanations(d['id']),[])
-        self.assertTrue(self.tools.search_explanations(d['id'],include_archived=True)[0]['archived'])
+        with self.transaction() as c:
+            self.assertTrue(catalog.search(c,d['id'],archived_only=True)[0]['archived'])
+        with self.assertRaises(ValidationError):
+            self.tools.call('search_explanations',{'include_archived':True})
         with self.assertRaises(catalog.Conflict):self.tools.show_explanation(d['id'],3)
         with self.assertRaises(catalog.Conflict):self.tools.save_explanation(d,3)
         with self.assertRaises(catalog.Conflict):self.tools.restore_revision(d['id'],1,2)

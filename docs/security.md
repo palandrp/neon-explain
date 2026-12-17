@@ -7,14 +7,14 @@
 | Unauthenticated browser | Login and public static resources | Core session, Host and Origin checks |
 | Authenticated viewer | Read current catalog and explanations | Core authorization |
 | Manager | Viewer operations and delete explanation families | Core role, session and CSRF checks |
-| Local administrator | Viewer operations, deletion and configured agent chat | Core role, session and CSRF checks |
+| Local administrator | Viewer operations, deletion (including permanent deletion) and configured agent chat | Core role, session and CSRF checks |
 | Published administrator | Core administration; no agent chat | OAuth-only public mode |
 | MCP bearer holder | Catalog reads, validation and, in full mode, writes and shared display changes | Private listener, Host allowlist and bearer authentication |
 | Deployment operator | Configuration, import, backup, restore, Docker control | Host permissions |
 
 The catalog is installation-wide. Archive retains history and is not a
 confidentiality mechanism for trusted MCP and administrator revision exports; the normal browser document endpoint excludes archived explanations. There is no
-per-user document access control. The bearer token is not a browser session.
+per-user document access control. The bearer token is not a browser session. Archive discovery through MCP requires a current server-issued chat turn and a still-enabled administrator or manager account; roles claimed in request text are not accepted. Ordinary MCP search cannot request archived documents. Known-ID historical reads remain available to trusted MCP credentials. Permanent deletion is an administrator-only CSRF-protected browser action; it removes the live catalog family and revision history, but does not erase prior backups or audit metadata.
 Read-only MCP mode denies mutation tools at dispatch, not only in discovery.
 Set `NEON_EXPLAIN_MCP_MODE=read-only` in `private/mcp.env` and recreate MCP
 (`./scripts/mcp.sh up`) for a reader or draft validator. The default `full`

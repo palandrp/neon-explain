@@ -293,9 +293,17 @@ with sync_playwright() as p:
     pg.locator('#ex-chat-input').press_sequentially('facl');assert pg.locator('#ex-chat-input').input_value()=='facl'
     assert not pg.locator('body').evaluate("e=>e.classList.contains('ex-focus')")
     pg.keyboard.press('Escape');assert not pg.locator('.ex-chat-panel').is_visible()
-    pg.keyboard.press('c');pg.locator('#ex-search').wait_for()
-    pg.keyboard.press('/');assert pg.locator('#ex-search').evaluate('e=>e===document.activeElement')
-    pg.locator('#ex-search').press_sequentially('facl');assert pg.locator('#ex-search').input_value()=='facl'
+    # Catalog now focuses search on entry. Test the slash shortcut only
+    # outside an editable field; inside search it must remain literal text.
+    pg.keyboard.press('c')
+    pg.wait_for_function("document.activeElement.id==='ex-search'")
+    assert pg.locator('#ex-search').input_value()==''
+    pg.locator('#ex-search').blur()
+    pg.keyboard.press('/')
+    assert pg.locator('#ex-search').evaluate('e=>e===document.activeElement')
+    assert pg.locator('#ex-search').input_value()==''
+    pg.locator('#ex-search').press_sequentially('facl/')
+    assert pg.locator('#ex-search').input_value()=='facl/'
     # Catalog focus, responsive directional navigation, native activation,
     # and numeric shortcuts follow the actual role-specific menu.
     pg.evaluate("""()=>{state.catalog=Array.from({length:8},(_,i)=>({id:'card-'+i,title:'Card '+i,subtitle:'Topic',tags:[],language:'en',revision:1,tile_count:1}));document.activeElement.blur()}""")

@@ -33,6 +33,8 @@ function key(k,opts={}){
   // Bind focuses search only on entry.
   await context.NEON_UI.enter('catalog');context.NEON_UI.bind('catalog');
   assert.equal(document.activeElement,input);
+  assert.equal(key('/'),false); // Keep slash available for normal search input.
+  body.focus();assert.equal(key('/'),true);assert.equal(document.activeElement,input);
   assert.equal(key('1'),false);assert.deepEqual(navClicks,[]);
   assert.equal(key('Tab'),true);assert.equal(document.activeElement,cards[0]);
   assert.equal(key('ArrowRight'),true);assert.equal(document.activeElement,cards[1]);

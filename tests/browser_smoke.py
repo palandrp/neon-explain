@@ -409,17 +409,25 @@ with sync_playwright() as p:
     trace.route('http://127.0.0.1:9999/**',lambda route:route.fulfill(status=200,content_type='text/html',body=adaptive_html))
     trace.goto('http://127.0.0.1:9999/?scroll-trace=1')
     trace.wait_for_selector('.ex-grid.ex-sheet-active')
+    trace.evaluate('async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))}')
     trace.get_by_role('button',name='Record scroll').click()
     trace.evaluate('window.scrollTo(0,500)')
     trace.wait_for_timeout(150)
-    trace.set_viewport_size({'width':390,'height':700})
-    trace.wait_for_timeout(300)
+    for height in (700,640,700):
+        trace.set_viewport_size({'width':390,'height':height})
+        trace.wait_for_timeout(350)
+    trace.set_viewport_size({'width':420,'height':700})
+    trace.wait_for_timeout(350)
     with trace.expect_download() as downloaded:
         trace.get_by_role('button',name='Stop & download').click()
     report=json.loads(Path(downloaded.value.path()).read_text())
     assert report['kind']=='explain-scroll-trace'
-    assert any(event['event']=='window-resize' for event in report['events']),report
-    assert any(event['event']=='layout-fit-start' for event in report['events']),report
+    resizes=[event for event in report['events'] if event['event']=='window-resize']
+    assert [event['height'] for event in resizes if event['width']==390]==[700,640,700],resizes
+    width_resize=next(event for event in resizes if event['width']==420)
+    fits=[event for event in report['events'] if event['event']=='layout-fit-start']
+    assert not any(resizes[0]['ms']<=event['ms']<width_resize['ms'] for event in fits),fits
+    assert any(event['ms']>=width_resize['ms'] for event in fits),fits
     assert any(event['event']=='sample' and event['scroll_y']>0 for event in report['events']),report
     assert SEED['title'] not in json.dumps(report)
     assert 'http://127.0.0.1' not in json.dumps(report)

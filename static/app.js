@@ -202,7 +202,13 @@ function fitExplainTypography(){
   }
   set(low);
 }
+let explainViewportWidth=window.innerWidth;
 window.addEventListener('resize',()=>{
+  const width=window.innerWidth, widthChanged=width!==explainViewportWidth;
+  explainViewportWidth=width;
+  // Narrow sheets have no viewport-height typography budget. Mobile browser
+  // chrome can change the height during scrolling without changing their layout.
+  if(!widthChanged&&width<=1200)return;
   if(!explainLayoutStop){fitExplainSheet();return}
   // Visual handles live resizing; only recompute the host font budget after it settles.
   clearTimeout(explainResizeTimer);explainResizeTimer=setTimeout(fitExplainSheet,150);

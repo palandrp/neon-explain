@@ -516,9 +516,9 @@ def connect(root, interface, container=None, state='/opt/data', reply_mode=None)
         print('Hermes Chat Gateway configured.')
         if network_result['code'] == 'PASS':
             print('Hermes listener: ready; existing gateway configuration left unchanged.')
-            print('Readiness: PENDING app check. Apply Explain settings if changed and run hermes-connect chat-check.')
+            print('Readiness: PENDING app check. Run hermes-connect chat-apply to apply saved Explain settings and check readiness.')
         else:
-            print('Readiness: PENDING. Hermes settings saved; check the probe above, start/reload the gateway if needed, then run hermes-connect chat-check.')
+            print('Readiness: PENDING. Hermes settings saved; check the probe above, start/reload the gateway if needed, then run hermes-connect chat-apply.')
             print(gateway_hint(network_result['code']))
     print(f'Keep {network} in the Hermes Compose configuration for container recreation.')
 
@@ -584,7 +584,7 @@ def remote_check_chat(expected):
         signal.signal(signal.SIGALRM, previous)
 
 
-def check_chat(root):
+def saved_chat_settings(root):
     path = root / 'private/settings.env'
     if not path.is_file() or path.is_symlink():
         raise ValueError('Configure Chat Gateway first.')
@@ -597,11 +597,15 @@ def check_chat(root):
             not re.fullmatch(r'[0-9]{1,5}', values['PORT']) or not 1 <= int(values['PORT']) <= 65535 or
             not re.fullmatch(MODEL, values['MODEL']) or values['REPLY_MODE'] not in ('commands', 'dialogue')):
         raise ValueError('Invalid saved Chat Gateway configuration. Run hermes-connect chat.')
+    return values
+
+
+def app_chat_request(values, command):
     app = find_container('neon-explain', 'app')
     print(f'Chat Gateway target: {values["HOST"]}:{values["PORT"]} ({values["REPLY_MODE"]}) from running Explain.')
     try:
         result = json.loads(docker('exec', '-i', app, 'python', '-c', Path(__file__).read_text(),
-                                   '--check-chat-in-container', payload=json.dumps(values)))
+                                   command, payload=json.dumps(values)))
     except ValueError as exc:
         # docker() exposes only fixed messages, never subprocess output.
         if type(exc) is json.JSONDecodeError:
@@ -609,6 +613,12 @@ def check_chat(root):
         raise ValueError(f'Chat Gateway check could not run in Explain: {exc}') from None
     if not isinstance(result, dict):
         raise ValueError('Invalid Chat Gateway diagnostic response from Explain.')
+    return result
+
+
+def check_chat(root):
+    values = saved_chat_settings(root)
+    result = app_chat_request(values, '--check-chat-in-container')
     status = result.get('status')
     if status == 'PUBLIC_MODE':
         raise ValueError('Chat Gateway: disabled (public access mode).')
@@ -640,11 +650,71 @@ def check_chat(root):
     print('Agent behaviour still requires a live chat request.')
 
 
+def remote_prepare_chat(expected):
+    """Compare saved settings even in public mode, without enabling public chat."""
+    from neon_explain import chat
+    public = bool(os.getenv('PUBLIC_URL', '').strip())
+    config = chat.gateway()
+    wanted = (expected['HOST'], int(expected['PORT']), expected['MODEL'], expected['KEY'], expected['REPLY_MODE'])
+    if config is None or chat.reply_mode() is None:
+        fields = list(CONFIG_FIELDS)
+    else:
+        fields = [field for field, actual, desired in zip(CONFIG_FIELDS, (*config, chat.reply_mode()), wanted)
+                  if actual != desired]
+    result = {'status': 'MISMATCH' if fields else 'MATCH', 'fields': fields, 'public': public}
+    if fields and not public:
+        result['preflight'] = probe_gateway(expected['HOST'], expected['PORT'], expected['KEY'],
+                                           expected['MODEL'], strict=True)
+    return result
+
+
+def prepare_chat(values):
+    result = app_chat_request(values, '--prepare-chat-in-container')
+    fields = result.get('fields')
+    status = result.get('status')
+    if (status not in ('MATCH', 'MISMATCH') or type(result.get('public')) is not bool or
+            not isinstance(fields, list) or any(field not in CONFIG_FIELDS for field in fields) or
+            bool(fields) != (status == 'MISMATCH')):
+        raise ValueError('Invalid Explain settings comparison result.')
+    return result
+
+
+def apply_chat(root):
+    """Apply only when the saved gateway configuration differs from the live app."""
+    values = saved_chat_settings(root)
+    before = prepare_chat(values)
+    if before['status'] == 'MATCH':
+        print('Chat Gateway settings already applied; no container recreation needed.')
+    else:
+        print('Chat Gateway settings differ: ' + ', '.join(before['fields']) + '.')
+        if not before['public']:
+            probe = before.get('preflight')
+            print('Saved endpoint probe from running Explain: ' + gateway_probe_text(probe))
+            if probe['code'] != 'PASS':
+                raise ValueError('Saved endpoint is not ready. Application was not recreated. ' + gateway_hint(probe['code']))
+        # This lifecycle path preserves the live publication mode and leaves the
+        # independent MCP container alone. It does not build or restart Hermes.
+        print('Applying saved settings without rebuilding Explain...', flush=True)
+        result = subprocess.run(['bash', str(root / 'scripts/update.sh'), '--settings-only'], cwd=root)
+        if result.returncode:
+            raise ValueError('Explain settings apply failed. Check the lifecycle diagnostics above.')
+        if saved_chat_settings(root) != values:
+            raise ValueError('Saved Chat Gateway settings changed during apply; reconcile and retry.')
+        after = prepare_chat(values)
+        if after['status'] != 'MATCH' or after['public'] != before['public']:
+            raise ValueError('Running Explain settings or access mode do not match the expected configuration.')
+        print('Chat Gateway settings applied.')
+    if before['public']:
+        print('Chat Gateway: disabled (public access mode preserved).')
+        return
+    check_chat(root)
+
 
 def main():
-    if sys.argv[1:] == ['--check-chat-in-container']:
+    if sys.argv[1:] in (['--check-chat-in-container'], ['--prepare-chat-in-container']):
         try:
-            result = remote_check_chat(json.load(sys.stdin))
+            helper = remote_prepare_chat if sys.argv[1] == '--prepare-chat-in-container' else remote_check_chat
+            result = helper(json.load(sys.stdin))
         except Exception:
             result = {'status': 'CHECK_HELPER_FAILURE'}
         print(json.dumps(result))
@@ -658,7 +728,7 @@ def main():
         print(json.dumps(result))
         return
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('interface', choices=('mcp', 'chat', 'chat-check'))
+    parser.add_argument('interface', choices=('mcp', 'chat', 'chat-check', 'chat-apply'))
     parser.add_argument('container', nargs='?', help='Exact running Hermes container name; auto-discovered by default.')
     parser.add_argument('--state', default='/opt/data')
     parser.add_argument('--reply-mode', choices=('dialogue', 'commands'))
@@ -666,10 +736,13 @@ def main():
     root = Path(__file__).resolve().parents[2]
     if args.interface != 'chat' and args.reply_mode:
         parser.error('--reply-mode is for chat only.')
-    if args.interface == 'chat-check':
+    if args.interface in ('chat-check', 'chat-apply'):
         if args.container or args.state != '/opt/data':
-            parser.error('chat-check probes the running Explain app; no Hermes container argument needed.')
-        check_chat(root)
+            parser.error(f'{args.interface} uses the running Explain app; no Hermes container argument needed.')
+        if args.interface == 'chat-apply':
+            apply_chat(root)
+        else:
+            check_chat(root)
     else:
         connect(root, args.interface, args.container, args.state, args.reply_mode)
 

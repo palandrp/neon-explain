@@ -118,12 +118,22 @@ network attachment in its Compose configuration.
 In the Explain terminal:
 
 ```sh
-./scripts/update.sh
-./scripts/agent.sh hermes-connect chat-check
+./scripts/agent.sh hermes-connect chat-apply
 ```
 
-The check verifies the applied app configuration and authenticated gateway
-model discovery from the running app. It does not invoke the model. Sign in as
+This applies saved gateway settings without building a new image. If the running
+app already has the saved gateway settings, it is not recreated. In local mode
+the saved endpoint must respond before the app is recreated. The existing MCP
+container is left unchanged; a running publication sidecar is withdrawn and
+restored as needed, so app and public access may be briefly interrupted. In
+public mode the settings are applied but agent chat remains disabled. Compose
+recreation also reads other saved app environment settings. Changes to the
+local port, public origin or running image require the corresponding deployment
+or publication lifecycle instead.
+
+Run `./scripts/agent.sh hermes-connect chat-check` for a read-only check. The
+check verifies the applied app configuration and authenticated gateway model
+discovery from the running app. It does not invoke the model. Sign in as
 a local administrator and use Agent chat to request an existing explanation.
 The selected sheet should change; chat should only report the result briefly.
 
@@ -132,8 +142,7 @@ the command-only presentation interface instead:
 
 ```sh
 ./scripts/agent.sh hermes-connect chat --reply-mode commands
-./scripts/update.sh
-./scripts/agent.sh hermes-connect chat-check
+./scripts/agent.sh hermes-connect chat-apply
 ```
 
 In `commands` mode Explain accepts fixed outcome markers and displays an
@@ -142,9 +151,9 @@ and committed catalog or display changes with the chat request. Review the
 selected document to confirm the requested result. Ambiguous requests
 should not change it. To restore dialogue, use `--reply-mode dialogue`.
 
-Both connection commands are repeatable and do not restart containers or start
-agent processes. They preserve other MCP server entries and environment keys;
-YAML formatting may change. If containers are recreated, rerun the relevant
+The `mcp` and `chat` configuration commands are repeatable and do not restart
+containers or start agent processes. They preserve other MCP server entries
+and environment keys; YAML formatting may change. If containers are recreated, rerun the relevant
 adapter unless the networks are already retained by their Compose deployment.
 The default Hermes state mount is `/opt/data`; use `--state` for a different
 mounted state directory. Connection failures return a nonzero exit status;
@@ -305,7 +314,8 @@ Verify both outputs; retain the old image and volume or an independently restora
 | `./scripts/mcp.sh {up,off,status,logs}` | Manage MCP without recreating the app; `up` requires a healthy matching app image |
 | `./scripts/agent.sh hermes-connect mcp [name]` | Configure and test the Hermes MCP client |
 | `./scripts/agent.sh hermes-connect chat [name]` | Configure the optional gateway |
-| `./scripts/agent.sh hermes-connect chat-check` | Check the running gateway from Explain |
+| `./scripts/agent.sh hermes-connect chat-check` | Read-only gateway check from running Explain |
+| `./scripts/agent.sh hermes-connect chat-apply` | Apply saved gateway settings without rebuilding; preserve publication and MCP |
 | `./scripts/mcp-smoke.sh` | Read-only MCP wire check |
 | `./scripts/backup.sh` | Online SQLite backup to `private/backups/` |
 | `./scripts/restore.sh BACKUP` | Confirm and restore a compatible database; stop publication and MCP |

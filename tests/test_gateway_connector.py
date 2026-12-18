@@ -12,7 +12,7 @@ import sys
 import tempfile
 import threading
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 PATH = Path(__file__).resolve().parents[1] / 'scripts/agent_adapters/hermes.py'
 spec = importlib.util.spec_from_file_location('hermes_gateway_connector', PATH)
@@ -189,3 +189,88 @@ class GatewayConnectorTests(unittest.TestCase):
                         hermes.check_chat(root)
                     self.assertNotIn(SECRET, str(caught.exception) + output.getvalue())
                     self.assertNotIn(KEY, str(caught.exception) + output.getvalue())
+
+    def test_apply_prepare_local_only_probes_when_settings_differ(self):
+        with patch.dict(os.environ, self.env, clear=True):
+            self.assertEqual(hermes.remote_prepare_chat(self.expected),
+                             {'status': 'MATCH', 'fields': [], 'public': False})
+        self.assertFalse(self.server.requests)
+        with patch.dict(os.environ, dict(self.env, NEON_EXPLAIN_AGENT_KEY='x'*48), clear=True):
+            result = hermes.remote_prepare_chat(self.expected)
+        self.assertEqual(result['status'], 'MISMATCH')
+        self.assertEqual(result['fields'], ['KEY'])
+        self.assertEqual(result['preflight']['code'], 'PASS')
+        self.assertEqual(self.server.requests, [('/v1/models', 'Bearer ' + KEY)])
+        self.assertNotIn(KEY, json.dumps(result))
+
+    def test_apply_prepare_public_mode_never_probes_gateway(self):
+        with patch.dict(os.environ, dict(self.env, PUBLIC_URL='https://example.test',
+                                        NEON_EXPLAIN_AGENT_KEY='x'*48), clear=True):
+            result = hermes.remote_prepare_chat(self.expected)
+        self.assertEqual(result, {'status': 'MISMATCH', 'fields': ['KEY'], 'public': True})
+        self.assertFalse(self.server.requests)
+
+    def apply_fixture(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name)
+        (root / 'private').mkdir()
+        settings = root / 'private/settings.env'
+        settings.write_text(''.join(f'{key}={value}\n' for key, value in self.env.items()))
+        return root
+
+    def test_apply_local_mismatch_applies_and_checks_then_noops(self):
+        root = self.apply_fixture()
+        mismatch = {'status': 'MISMATCH', 'fields': ['KEY'], 'public': False,
+                    'preflight': {'code': 'PASS', 'stage': 'reading model discovery response'}}
+        match = {'status': 'MATCH', 'fields': [], 'public': False}
+        with patch.object(hermes, 'prepare_chat', side_effect=[mismatch, match, match]), \
+             patch.object(hermes.subprocess, 'run', return_value=Mock(returncode=0)) as run, \
+             patch.object(hermes, 'check_chat') as check, redirect_stdout(io.StringIO()) as out:
+            hermes.apply_chat(root)
+            hermes.apply_chat(root)
+        run.assert_called_once_with(['bash', str(root / 'scripts/update.sh'), '--settings-only'], cwd=root)
+        self.assertEqual(check.call_count, 2)
+        self.assertIn('settings already applied', out.getvalue())
+        self.assertNotIn(KEY, out.getvalue())
+
+    def test_apply_public_keeps_chat_disabled(self):
+        root = self.apply_fixture()
+        mismatch = {'status': 'MISMATCH', 'fields': ['KEY'], 'public': True}
+        match = {'status': 'MATCH', 'fields': [], 'public': True}
+        with patch.object(hermes, 'prepare_chat', side_effect=[mismatch, match, match]), \
+             patch.object(hermes.subprocess, 'run', return_value=Mock(returncode=0)) as run, \
+             patch.object(hermes, 'check_chat') as check, redirect_stdout(io.StringIO()) as out:
+            hermes.apply_chat(root)
+            hermes.apply_chat(root)
+        run.assert_called_once()
+        check.assert_not_called()
+        self.assertIn('public access mode preserved', out.getvalue())
+        self.assertNotIn('Chat Gateway: PASS', out.getvalue())
+
+    def test_apply_refuses_unavailable_saved_endpoint_before_recreation(self):
+        root = self.apply_fixture()
+        mismatch = {'status': 'MISMATCH', 'fields': ['KEY'], 'public': False,
+                    'preflight': {'code': 'HTTP_401', 'stage': 'waiting for response headers'}}
+        with patch.object(hermes, 'prepare_chat', return_value=mismatch), \
+             patch.object(hermes.subprocess, 'run') as run, \
+             patch.object(hermes, 'check_chat') as check, redirect_stdout(io.StringIO()) as out:
+            with self.assertRaisesRegex(ValueError, 'Application was not recreated'):
+                hermes.apply_chat(root)
+        run.assert_not_called()
+        check.assert_not_called()
+        self.assertIn('HTTP_401', out.getvalue())
+
+    def test_apply_verifies_result_and_does_not_claim_success_on_failure(self):
+        root = self.apply_fixture()
+        mismatch = {'status': 'MISMATCH', 'fields': ['KEY'], 'public': True}
+        for code, after in ((1, mismatch), (0, mismatch),
+                            (0, {'status': 'MATCH', 'fields': [], 'public': False})):
+            with self.subTest(code=code, after=after), \
+                 patch.object(hermes, 'prepare_chat', side_effect=[mismatch, after]), \
+                 patch.object(hermes.subprocess, 'run', return_value=Mock(returncode=code)), \
+                 patch.object(hermes, 'check_chat') as check, redirect_stdout(io.StringIO()) as out:
+                with self.assertRaises(ValueError):
+                    hermes.apply_chat(root)
+                self.assertNotIn('Chat Gateway settings applied.', out.getvalue())
+                check.assert_not_called()

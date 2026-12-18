@@ -36,7 +36,11 @@ class UpdatePublicationTests(unittest.TestCase):
                     'CALL_LOG': str(self.log), 'PYTHON': sys.executable, 'SIDECAR': '',
                     'ROUTE': json.dumps(PUBLIC_ROUTE), 'ORIGIN': ORIGIN, 'PS_EXIT': '0',
                     'ROUTE_EXIT': '0', 'ORIGIN_EXIT': '0', 'PREFLIGHT_EXIT': '0',
-                    'START_EXIT': '0', 'RESTORE_EXIT': '0'}
+                    'START_EXIT': '0', 'RESTORE_EXIT': '0',
+                    'APP': 'app-id', 'LIVE_PUBLIC': '', 'SAVED_PUBLIC': '',
+                    'LIVE_IMAGE': 'sha256:original', 'SAVED_IMAGE': 'sha256:original',
+                    'BINDING': '127.0.0.1:8096', 'APPLY_EXIT': '0',
+                    'REMOVE_EXIT': '0'}
         self.script('core/scripts/common.sh', '''validate_compose() {
   echo "preflight $*" >> "$CALL_LOG"
   return "$PREFLIGHT_EXIT"
@@ -54,6 +58,14 @@ if [[ $1 == origin ]]; then
 fi
 exit "$RESTORE_EXIT"
 ''')
+        self.script('core/scripts/publish.sh', '''#!/bin/bash
+echo "core publish $*" >> "$CALL_LOG"
+case "$1" in
+  off) exit "$REMOVE_EXIT";;
+  on|init) exit "$RESTORE_EXIT";;
+  *) exit 99;;
+esac
+''')
         self.script('bin/docker', '''#!/bin/bash
 case "$*" in
   'compose --profile publication ps --status running -q tailscale')
@@ -64,6 +76,27 @@ case "$*" in
     echo route >> "$CALL_LOG"
     printf '%s' "$ROUTE"
     exit "$ROUTE_EXIT" ;;
+  'compose ps --status running -q app')
+    echo app-inspect >> "$CALL_LOG"
+    printf '%s' "$APP";;
+  'compose port app 8080')
+    echo binding >> "$CALL_LOG"
+    echo "$BINDING";;
+  'compose exec -T app python -c import os; print('*)
+    echo live-public >> "$CALL_LOG"
+    printf '%s' "$LIVE_PUBLIC";;
+  'compose --profile publication config --format json')
+    echo desired-config >> "$CALL_LOG"
+    "$PYTHON" -c 'import json,os; print(json.dumps({"services":{"app":{"image":"neon-explain:0.1.33","environment":{"PUBLIC_URL":os.environ["SAVED_PUBLIC"]}}}}))';;
+  'inspect --format {{.Image}} app-id')
+    echo live-image >> "$CALL_LOG"
+    echo "$LIVE_IMAGE";;
+  'image inspect --format {{.Id}} neon-explain:0.1.33')
+    echo saved-image >> "$CALL_LOG"
+    echo "$SAVED_IMAGE";;
+  'compose up -d --no-build --pull never --no-deps --force-recreate --wait --wait-timeout 120 app')
+    echo apply >> "$CALL_LOG"
+    exit "$APPLY_EXIT";;
   'compose exec -T app python -c '*)
     echo verify >> "$CALL_LOG"
     shift 6
@@ -147,3 +180,48 @@ esac
         result, calls = self.update('--unknown')
         self.assertEqual(result.returncode, 2)
         self.assertEqual(calls, [])
+
+    def test_settings_only_recreates_app_without_building_or_touching_mcp(self):
+        for sidecar, route, public, restore in (
+                ('', '{}', '', []),
+                ('sidecar-id', '{}', '', ['core publish init']),
+                ('sidecar-id', json.dumps(PUBLIC_ROUTE), ORIGIN, ['core publish on'])):
+            with self.subTest(restore=restore):
+                result, calls = self.update('--settings-only', SIDECAR=sidecar, ROUTE=route,
+                                            LIVE_PUBLIC=public, SAVED_PUBLIC=public)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                expected = ['inspect']
+                if sidecar:
+                    expected += ['publish origin', 'route', 'verify']
+                if public:
+                    expected += ['preflight --oauth --origin ' + ORIGIN]
+                expected += ['app-inspect', 'preflight ', 'binding', 'live-public', 'desired-config',
+                             'live-image', 'saved-image']
+                if sidecar:
+                    expected += ['core publish off']
+                self.assertEqual(calls, expected + ['apply'] + restore)
+                self.assertIn('MCP left unchanged', result.stdout)
+
+    def test_settings_only_refuses_deployment_changes_before_teardown(self):
+        for overrides in ({'APP': ''}, {'BINDING': '127.0.0.1:9999'},
+                          {'SAVED_PUBLIC': ORIGIN}, {'SAVED_IMAGE': 'sha256:other'},
+                          {'PREFLIGHT_EXIT': '1'}):
+            with self.subTest(overrides=overrides):
+                result, calls = self.update('--settings-only', **overrides)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertNotIn('apply', calls)
+                self.assertNotIn('core publish off', calls)
+
+    def test_settings_only_failure_does_not_publish_unhealthy_app(self):
+        for fault in ('REMOVE_EXIT', 'APPLY_EXIT', 'RESTORE_EXIT'):
+            with self.subTest(fault=fault):
+                result, calls = self.update('--settings-only', SIDECAR='sidecar-id',
+                                            LIVE_PUBLIC=ORIGIN, SAVED_PUBLIC=ORIGIN, **{fault: '1'})
+                self.assertNotEqual(result.returncode, 0)
+                self.assertNotIn('Settings applied without rebuilding', result.stdout)
+                if fault != 'RESTORE_EXIT':
+                    self.assertNotIn('core publish on', calls)
+                if fault == 'REMOVE_EXIT':
+                    self.assertNotIn('apply', calls)
+                if fault == 'RESTORE_EXIT':
+                    self.assertIn('publication restoration failed', result.stderr)

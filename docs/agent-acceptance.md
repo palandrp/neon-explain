@@ -10,6 +10,7 @@ Connect the optional gateway separately:
 
 ```sh
 ./scripts/agent.sh hermes-connect chat
+./scripts/agent.sh hermes-connect chat-apply
 ./scripts/agent.sh hermes-connect chat-check
 ```
 
@@ -25,12 +26,15 @@ Container environment overrides that prevent configuration are reported explicit
 settings and probes authenticated `/v1/models` from Explain. When the settings
 differ, it lists only the names of the mismatched fields and makes a read-only
 preflight using the saved endpoint. Preflight success is **not** running-app
-readiness. Apply settings and retry in local access mode. No model is invoked,
+readiness. Apply settings with `chat-apply` and retry in local access mode. It
+checks the saved endpoint before recreating the app, skips recreation when the gateway
+settings already match, and preserves the publication and MCP state. Public
+mode permits applying the settings but does not enable chat. No model is invoked,
 and neither command prints keys, HTTP response bodies or raw Docker output.
 
 | Diagnostic | Check |
 | --- | --- |
-| Configuration mismatch / invalid runtime configuration | Apply Explain settings with `./scripts/update.sh`, then retry. |
+| Configuration mismatch / invalid runtime configuration | Apply Explain settings with `hermes-connect chat-apply`, then retry. |
 | Public access mode | Agent chat is disabled; return to local mode when appropriate. |
 | DNS_FAILURE | Verify both containers are attached to `neon-explain-chat` and the saved container name resolves from Explain. |
 | CONNECTION_REFUSED | Check the API listener, its port and bind address. Compare the private-interface and loopback probes. |

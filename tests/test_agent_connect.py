@@ -44,14 +44,15 @@ class AgentConnectTests(unittest.TestCase):
             return '[{"Internal":true}]'
         if args[:2] == ('network', 'connect'):
             self.assertEqual(args[-1], NAME)
-            self.info['NetworkSettings']['Networks'][args[-2]] = {}
+            self.info['NetworkSettings']['Networks'][args[-2]] = {'IPAddress': '172.20.0.2'}
             return ''
         if args[0] == 'exec':
             self.assertNotIn('a'*48, ' '.join(args))
             self.assertNotIn('b'*48, ' '.join(args))
             if 'neon-explain-app-1' in args:
                 self.assertEqual(json.loads(payload)['KEY'], 'b'*48)
-                return 'PASS'
+                self.assertEqual(args[-1], '--check-chat-in-container')
+                return json.dumps({'status': 'PROBE', 'stage': 'reading model discovery response', 'code': 'PASS'})
             self.assertIn(NAME, args)
             self.assertIn('1000:1000', args)
             self.assertIn('HERMES_HOME=/opt/data', args)
@@ -63,8 +64,10 @@ class AgentConnectTests(unittest.TestCase):
                 self.assertEqual(json.loads(payload), {'token': 'a'*48})
                 return json.dumps({'tools': 15})
             self.assertEqual(args[-2], 'chat')
-            self.assertEqual(json.loads(payload), {})
-            return json.dumps({'key': 'b'*48, 'port': '8643'})
+            self.assertEqual(json.loads(payload)['host'], '172.20.0.2')
+            return json.dumps({'key': 'b'*48, 'port': '8643', 'model': 'hermes-agent',
+                               'network': {'stage': 'reading model discovery response',
+                                           'code': 'PASS', 'model': 'hermes-agent'}})
         self.fail(f'Unexpected Docker command: {args[0]}')
 
     def test_mcp_connect_idempotent_does_not_configure_chat(self):
@@ -141,7 +144,7 @@ class AgentConnectTests(unittest.TestCase):
             self.assertEqual(first, (config.read_bytes(), env.read_bytes()))
             self.assertNotIn('API_SERVER_ENABLED', env.read_text())
             result = hermes.remote_config(self.root, 'chat')
-            self.assertEqual(result, {'key': 'k'*48, 'port': '8650'})
+            self.assertEqual(result, {'key': 'k'*48, 'port': '8650', 'model': 'hermes-agent', 'configured': True})
             self.assertEqual(first[0], config.read_bytes())
         self.assertIn('# operator comment', config.read_text())
         self.assertIn('model: "example"', config.read_text())

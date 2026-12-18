@@ -6,12 +6,44 @@ Hermes client discovery. No model call is made. A failed client check can leave
 configuration saved; rerun the connector after correcting the problem. Existing
 Hermes sessions must reload their tool registry or be replaced with new ones.
 
-Connect the optional gateway separately. After starting/reloading Hermes and
-applying Explain settings, `hermes-connect chat-check` must succeed. This probes
-`/v1/models` using the configured credential from the running app; it does not
-prove that the external gateway passes system instructions to the model or that
-the model follows them. The chat bridge sends the scoped instructions on every
-request. The live agent tests below exercise this path.
+Connect the optional gateway separately:
+
+```sh
+./scripts/agent.sh hermes-connect chat
+./scripts/agent.sh hermes-connect chat-check
+```
+
+The connector probes the actual Hermes address on the private chat network,
+then loopback if the first probe fails. It reuses a working listener and its
+advertised model alias without rewriting its configuration or restarting it.
+For a listener that is not ready, it prepares the settings and reports pending
+readiness. A loopback-only success indicates that the configured port responds
+locally but not on the private address; check binding before restarting Hermes.
+Container environment overrides that prevent configuration are reported explicitly.
+
+`chat-check` validates the running Explain configuration against the saved
+settings and probes authenticated `/v1/models` from Explain. When the settings
+differ, it lists only the names of the mismatched fields and makes a read-only
+preflight using the saved endpoint. Preflight success is **not** running-app
+readiness. Apply settings and retry in local access mode. No model is invoked,
+and neither command prints keys, HTTP response bodies or raw Docker output.
+
+| Diagnostic | Check |
+| --- | --- |
+| Configuration mismatch / invalid runtime configuration | Apply Explain settings with `./scripts/update.sh`, then retry. |
+| Public access mode | Agent chat is disabled; return to local mode when appropriate. |
+| DNS_FAILURE | Verify both containers are attached to `neon-explain-chat` and the saved container name resolves from Explain. |
+| CONNECTION_REFUSED | Check the API listener, its port and bind address. Compare the private-interface and loopback probes. |
+| TIMEOUT | Check Docker connectivity and gateway response latency. |
+| HTTP_401 / HTTP_403 | Check the effective gateway credential; reload Hermes if credentials changed. |
+| MODEL_UNAVAILABLE / MODEL_AMBIGUOUS | Check the model alias advertised by the Gateway, then reconnect. |
+| Other HTTP or response error | Check the Gateway's API and service logs locally. |
+
+After starting/reloading Hermes if necessary and applying Explain settings,
+`chat-check` must report PASS. This does not prove that the external gateway
+passes system instructions to the model or that the model follows them. The
+chat bridge sends the scoped instructions on every request. The live agent
+tests below exercise this path.
 
 ## Dialogue mode
 

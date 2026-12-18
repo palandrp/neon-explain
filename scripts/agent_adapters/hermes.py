@@ -1,11 +1,14 @@
 """Configure network and API access for a running Hermes container."""
 import argparse
+import http.client
+import ipaddress
 from io import StringIO
 import json
 import os
 from pathlib import Path
 import re
 import secrets
+import signal
 import socket
 import subprocess
 import sys
@@ -14,6 +17,16 @@ import urllib.error
 import urllib.request
 
 TOKEN = r'[A-Za-z0-9._~-]{32,256}'
+MODEL = r'[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,199}'
+HOST = r'[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*'
+GATEWAY_STAGES = {'DNS/TCP connection', 'sending model discovery request',
+                  'waiting for response headers', 'reading model discovery response'}
+GATEWAY_CODES = {'DNS_FAILURE', 'CONNECTION_REFUSED', 'NETWORK_FAILURE', 'TIMEOUT',
+                 'INVALID_JSON', 'INVALID_RESPONSE_SHAPE', 'RESPONSE_TOO_LARGE',
+                 'MODEL_UNAVAILABLE', 'MODEL_AMBIGUOUS', 'REMOTE_DISCONNECTED',
+                 'CONNECTION_RESET', 'INVALID_HTTP_RESPONSE', 'UNEXPECTED_FAILURE',
+                 'IO_FAILURE', 'PASS'}
+CONFIG_FIELDS = ('HOST', 'PORT', 'MODEL', 'KEY', 'REPLY_MODE')
 ASSIGNMENT = re.compile(r'^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$')
 NETWORKS = {'mcp': 'neon-explain-agent', 'chat': 'neon-explain-chat'}
 MCP_URL = 'http://neon-explain-mcp:8090/mcp'
@@ -95,6 +108,7 @@ FAILURE_REASONS = {
     'Invalid MCP configuration.': 'MCP_CONFIGURATION_INVALID',
     'Existing API_SERVER_KEY does not meet Explain gateway requirements.': 'GATEWAY_KEY_INVALID',
     'Invalid API_SERVER_PORT.': 'GATEWAY_PORT_INVALID',
+    'Invalid API_SERVER_MODEL_NAME.': 'GATEWAY_MODEL_INVALID',
     'MCP response exceeds limit.': 'RESPONSE_TOO_LARGE',
     'MCP notification rejected.': 'NOTIFICATION_REJECTED',
     'MCP protocol response invalid.': 'RPC_INVALID',
@@ -106,7 +120,7 @@ FAILURE_REASONS = {
 FAILURE_CODES = frozenset(FAILURE_REASONS.values()) | {
     'DNS_FAILURE', 'CONNECTION_REFUSED', 'NETWORK_FAILURE', 'TIMEOUT',
     'PERMISSION_DENIED', 'FILE_NOT_FOUND', 'IO_FAILURE', 'DEPENDENCY_MISSING',
-    'HERMES_YAML_MISSING',
+    'HERMES_YAML_MISSING', 'REMOTE_DISCONNECTED', 'CONNECTION_RESET', 'INVALID_HTTP_RESPONSE',
     'INVALID_JSON', 'INVALID_YAML', 'INVALID_RESPONSE_SHAPE', 'ENV_OVERRIDE',
     'ENV_DUPLICATE', 'ENV_INVALID', 'SYMLINK_REFUSED', 'UNEXPECTED_FAILURE',
 }
@@ -126,6 +140,12 @@ def failure_code(exc):
         return failure_code(reason) if isinstance(reason, OSError) else 'NETWORK_FAILURE'
     if isinstance(exc, socket.gaierror):
         return 'DNS_FAILURE'
+    if isinstance(exc, http.client.RemoteDisconnected):
+        return 'REMOTE_DISCONNECTED'
+    if isinstance(exc, ConnectionResetError):
+        return 'CONNECTION_RESET'
+    if isinstance(exc, http.client.HTTPException):
+        return 'INVALID_HTTP_RESPONSE'
     if isinstance(exc, ConnectionRefusedError):
         return 'CONNECTION_REFUSED'
     if isinstance(exc, TimeoutError):
@@ -219,24 +239,129 @@ def probe_mcp(token):
     return len(names)
 
 
-def remote_config(state, interface, token=None):
+def gateway_result(stage, code, **extra):
+    return {'stage': stage, 'code': code, **extra}
+
+
+def gateway_deadline(*_args):
+    raise TimeoutError('Gateway probe deadline exceeded.')
+
+
+def probe_gateway(host, port, key, preferred_model, *, strict=False):
+    """Model discovery from this network namespace. Never emit response bodies."""
+    stage = 'DNS/TCP connection'
+    conn = http.client.HTTPConnection(host, int(port), timeout=5)
+    previous = signal.signal(signal.SIGALRM, gateway_deadline)
+    signal.setitimer(signal.ITIMER_REAL, 8)
+    try:
+        conn.connect()
+        stage = 'sending model discovery request'
+        conn.request('GET', '/v1/models', headers={'Authorization': 'Bearer ' + key})
+        stage = 'waiting for response headers'
+        response = conn.getresponse()
+        if response.status != 200:
+            return gateway_result(stage, f'HTTP_{response.status}')
+        stage = 'reading model discovery response'
+        raw = response.read(256 * 1024 + 1)
+        if len(raw) > 256 * 1024:
+            return gateway_result(stage, 'RESPONSE_TOO_LARGE')
+        data = json.loads(raw)['data']
+        if not isinstance(data, list) or not all(isinstance(item, dict) and
+                isinstance(item.get('id'), str) and re.fullmatch(MODEL, item['id']) for item in data):
+            return gateway_result(stage, 'INVALID_RESPONSE_SHAPE')
+        models = {item['id'] for item in data}
+        primary = {item['id'] for item in data if 'parent' in item and item['parent'] is None}
+        # Prefer the configured alias, otherwise use the advertised primary model
+        # (Hermes may advertise a profile-specific name). Never guess a route.
+        if preferred_model in models:
+            model = preferred_model
+        elif strict:
+            return gateway_result(stage, 'MODEL_UNAVAILABLE')
+        elif len(primary) == 1:
+            model = next(iter(primary))
+        elif len(models) == 1:
+            model = next(iter(models))
+        else:
+            return gateway_result(stage, 'MODEL_AMBIGUOUS' if models else 'MODEL_UNAVAILABLE')
+        return gateway_result(stage, 'PASS', model=model)
+    except Exception as exc:
+        return gateway_result(stage, failure_code(exc))
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, previous)
+        conn.close()
+
+
+def gateway_probe_text(result):
+    """Validate the diagnostic envelope before printing anything from Docker."""
+    if not isinstance(result, dict):
+        raise ValueError('Invalid gateway probe result.')
+    stage, code = result.get('stage'), result.get('code')
+    if not isinstance(stage, str) or stage not in GATEWAY_STAGES or not isinstance(code, str) or (
+            code not in GATEWAY_CODES | FAILURE_CODES and not re.fullmatch(r'HTTP_[1-5][0-9]{2}', code)):
+        raise ValueError('Invalid gateway probe result.')
+    return f'{code} ({stage})'
+
+
+def gateway_model(result):
+    if result['code'] != 'PASS':
+        return None
+    model = result.get('model')
+    if not isinstance(model, str) or not re.fullmatch(MODEL, model):
+        raise ValueError('Invalid gateway model returned by agent.')
+    return model
+
+
+def configure_chat(envfile, old_env, host=None, preferred_model=None):
+    # A container-level credential/port is authoritative over the state file.
+    # Reuse it instead of generating a conflicting credential.
+    def setting(name, default=''):
+        return os.environ[name] if name in os.environ else literal(old_env, name, default)
+
+    key = setting('API_SERVER_KEY') or secrets.token_urlsafe(48)
+    port = setting('API_SERVER_PORT', '8642')
+    model = preferred_model or setting('API_SERVER_MODEL_NAME') or 'hermes-agent'
+    if not re.fullmatch(TOKEN, key):
+        raise ValueError('Existing API_SERVER_KEY does not meet Explain gateway requirements.')
+    if not re.fullmatch(r'[0-9]{1,5}', port) or not 1 <= int(port) <= 65535:
+        raise ValueError('Invalid API_SERVER_PORT.')
+    if not re.fullmatch(MODEL, model):
+        raise ValueError('Invalid API_SERVER_MODEL_NAME.')
+    result = {'key': key, 'port': port, 'model': model}
+    if host:
+        network = probe_gateway(host, port, key, model)
+        result['network'] = network
+        if network['code'] == 'PASS':
+            # Already accessible with the existing credential; no Hermes writes
+            # or restart are necessary to attach Explain to the running gateway.
+            result['model'] = gateway_model(network)
+            result['configured'] = False
+            return result
+        loopback = probe_gateway('127.0.0.1', port, key, model)
+        result['loopback'] = loopback
+        if loopback['code'] == 'PASS':
+            result['model'] = gateway_model(loopback)
+    enabled = os.environ.get('API_SERVER_ENABLED', 'true')
+    if enabled.lower() not in ('true', '1', 'yes', 'on'):
+        return dict(result, configuration_error='GATEWAY_DISABLED_OVERRIDE')
+    if os.environ.get('API_SERVER_HOST', '0.0.0.0') != '0.0.0.0':
+        return dict(result, configuration_error='GATEWAY_BIND_OVERRIDE')
+    values = dict(API_SERVER_ENABLED=enabled, API_SERVER_HOST='0.0.0.0',
+                  API_SERVER_PORT=port, API_SERVER_KEY=key)
+    verify_environment(values)
+    private_write(envfile, update_env(old_env, values))
+    result['configured'] = True
+    return result
+
+
+def remote_config(state, interface, token=None, host=None, preferred_model=None):
     # Execute as the Hermes runtime user, in its own Python environment.
     envfile = state / '.env'
     if envfile.is_symlink() or (envfile.exists() and not envfile.is_file()):
         raise ValueError('Expected regular Hermes .env file.')
     old_env = envfile.read_text() if envfile.exists() else ''
     if interface == 'chat':
-        key = literal(old_env, 'API_SERVER_KEY') or secrets.token_urlsafe(48)
-        port = literal(old_env, 'API_SERVER_PORT', '8642')
-        if not re.fullmatch(TOKEN, key):
-            raise ValueError('Existing API_SERVER_KEY does not meet Explain gateway requirements.')
-        if not re.fullmatch(r'[0-9]{1,5}', port) or not 1 <= int(port) <= 65535:
-            raise ValueError('Invalid API_SERVER_PORT.')
-        values = dict(API_SERVER_ENABLED='true', API_SERVER_HOST='0.0.0.0',
-                      API_SERVER_PORT=port, API_SERVER_KEY=key)
-        verify_environment(values)
-        private_write(envfile, update_env(old_env, values))
-        return {'key': key, 'port': port}
+        return configure_chat(envfile, old_env, host, preferred_model)
     if interface != 'mcp' or not isinstance(token, str) or not re.fullmatch(TOKEN, token):
         raise ValueError('Invalid MCP configuration.')
     config = state / 'config.yaml'
@@ -337,6 +462,16 @@ def connect(root, interface, container=None, state='/opt/data', reply_mode=None)
     uid, gid = env.get('HERMES_UID', ''), env.get('HERMES_GID', '')
     user = ['--user', f'{uid}:{gid}'] if uid.isdecimal() and gid.isdecimal() else ['--user', 'hermes']
     runtime = ['exec', '-i', *user, '-w', '/opt/hermes', '-e', f'HOME={state}', '-e', f'HERMES_HOME={state}', host]
+    if interface == 'chat':
+        # Probe the private interface itself, not a hostname that may resolve to
+        # a different interface via /etc/hosts or another attached network.
+        attached = json.loads(docker('inspect', '--type', 'container', host))[0]
+        endpoint = attached['NetworkSettings']['Networks'].get(network, {})
+        try:
+            address = str(ipaddress.ip_address(endpoint.get('IPAddress') or endpoint.get('GlobalIPv6Address')))
+        except ValueError:
+            raise ValueError('Hermes has no assigned address on neon-explain-chat.') from None
+        payload = {'host': address, 'preferred_model': literal(old_settings, prefix + 'MODEL') or None}
     source = Path(__file__).read_text()
     result = json.loads(docker(*runtime, '/opt/hermes/.venv/bin/python', '-c', source,
                                '--configure-in-container', interface, state, payload=json.dumps(payload)))
@@ -357,14 +492,96 @@ def connect(root, interface, container=None, state='/opt/data', reply_mode=None)
             raise ValueError('Hermes MCP client probe did not discover all required tools; configuration saved.')
         print(f'Hermes MCP client: PASS ({host}; required tools discovered). Open a new agent session.')
     else:
-        if not re.fullmatch(TOKEN, result['key']) or not 1 <= int(result['port']) <= 65535:
+        if (not re.fullmatch(TOKEN, result['key']) or not 1 <= int(result['port']) <= 65535 or
+                not re.fullmatch(MODEL, result['model'])):
             raise ValueError('Invalid gateway configuration returned by agent.')
-        values = {prefix+'HOST': host, prefix+'PORT': str(result['port']), prefix+'MODEL': 'hermes-agent',
+        values = {prefix+'HOST': host, prefix+'PORT': str(result['port']), prefix+'MODEL': result['model'],
                   prefix+'KEY': result['key'], prefix+'REPLY_MODE': mode}
+        network_result = result['network']
+        network_text = gateway_probe_text(network_result)
+        loopback = result.get('loopback')
+        loopback_text = gateway_probe_text(loopback) if loopback is not None else None
+        print(f'Hermes Chat Gateway target: {host}:{result["port"]} ({mode}).')
+        print('Hermes private-interface probe: ' + network_text)
+        if loopback_text is not None:
+            print('Hermes loopback probe: ' + loopback_text)
+            if loopback['code'] == 'PASS':
+                print('The gateway answers on loopback but not on its private Docker address. Check listener binding.')
+        if result.get('configuration_error'):
+            messages = {'GATEWAY_DISABLED_OVERRIDE': 'Container environment prevents enabling the API server.',
+                        'GATEWAY_BIND_OVERRIDE': 'Container environment prevents binding the API server to all interfaces.'}
+            raise ValueError(messages.get(result['configuration_error'], 'Invalid gateway configuration result.') +
+                             ' Reconcile the Hermes Compose environment first; Explain settings were not changed.')
         private_write(settings, update_env(old_settings, values))
-        print(f'Hermes Chat Gateway configured: {host} ({mode}).')
-        print('Readiness: PENDING. Start/reload the Hermes gateway, apply Explain settings, then run hermes-connect chat-check.')
+        print('Hermes Chat Gateway configured.')
+        if network_result['code'] == 'PASS':
+            print('Hermes listener: ready; existing gateway configuration left unchanged.')
+            print('Readiness: PENDING app check. Apply Explain settings if changed and run hermes-connect chat-check.')
+        else:
+            print('Readiness: PENDING. Hermes settings saved; check the probe above, start/reload the gateway if needed, then run hermes-connect chat-check.')
+            print(gateway_hint(network_result['code']))
     print(f'Keep {network} in the Hermes Compose configuration for container recreation.')
+
+
+def gateway_hint(code):
+    if code in ('HTTP_401', 'HTTP_403'):
+        return 'Gateway rejected authentication. Check the effective API_SERVER_KEY and reload the gateway if credentials changed.'
+    if code == 'DNS_FAILURE':
+        return 'Check Docker DNS and attachment of both containers to neon-explain-chat.'
+    if code == 'CONNECTION_REFUSED':
+        return 'Check that the API server listens on the configured port and is bound to a non-loopback address.'
+    if code == 'TIMEOUT':
+        return 'Check the listener, Docker networking and gateway responsiveness.'
+    if code in ('MODEL_UNAVAILABLE', 'MODEL_AMBIGUOUS'):
+        return 'Check the model alias advertised by the gateway; reconnect after correcting it.'
+    if code.startswith('HTTP_'):
+        return 'Check the gateway HTTP API and its status.'
+    return 'Check the gateway listener and model discovery protocol.'
+
+
+def remote_check_chat(expected):
+    """Check the actual running app configuration and its native bridge probe."""
+    from neon_explain import chat
+    if os.getenv('PUBLIC_URL', '').strip():
+        return {'status': 'PUBLIC_MODE'}
+    config = chat.gateway()
+    if config is None or chat.reply_mode() is None:
+        probe = probe_gateway(expected['HOST'], expected['PORT'], expected['KEY'], expected['MODEL'], strict=True)
+        return {'status': 'INVALID_RUNTIME_CONFIGURATION', 'preflight': probe}
+    wanted = (expected['HOST'], int(expected['PORT']), expected['MODEL'], expected['KEY'], expected['REPLY_MODE'])
+    mismatches = [field for field, actual, desired in zip(CONFIG_FIELDS, (*config, chat.reply_mode()), wanted)
+                  if actual != desired]
+    if mismatches:
+        # Test saved settings independently, without changing the actual running
+        # app configuration. A passing preflight is not readiness.
+        probe = probe_gateway(expected['HOST'], expected['PORT'], expected['KEY'], expected['MODEL'], strict=True)
+        return {'status': 'CONFIGURATION_MISMATCH', 'fields': mismatches, 'preflight': probe}
+
+    stage = 'DNS/TCP connection'
+    def notify(value):
+        nonlocal stage
+        stage = value
+
+    previous = signal.signal(signal.SIGALRM, gateway_deadline)
+    signal.setitimer(signal.ITIMER_REAL, 12)
+    try:
+        chat.check_gateway(notify=notify)
+        return {'status': 'PROBE', **gateway_result(stage, 'PASS')}
+    except chat.ChatError as exc:
+        if exc.__cause__ is not None:
+            code = failure_code(exc.__cause__)
+        elif match := re.fullmatch(r'Gateway model discovery rejected \(HTTP ([1-5][0-9]{2})\).', str(exc)):
+            code = 'HTTP_' + match[1]
+        elif str(exc) == 'Configured gateway model is unavailable.':
+            code = 'MODEL_UNAVAILABLE'
+        else:
+            code = 'UNEXPECTED_FAILURE'
+        return {'status': 'PROBE', **gateway_result(stage, code)}
+    except Exception as exc:
+        return {'status': 'PROBE', **gateway_result(stage, failure_code(exc))}
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, previous)
 
 
 def check_chat(root):
@@ -373,29 +590,65 @@ def check_chat(root):
         raise ValueError('Configure Chat Gateway first.')
     settings = path.read_text()
     prefix = 'NEON_EXPLAIN_AGENT_'
-    values = {name: literal(settings, prefix + name) for name in ('HOST', 'PORT', 'MODEL', 'KEY', 'REPLY_MODE')}
+    values = {name: literal(settings, prefix + name) for name in CONFIG_FIELDS}
     if not all(values.values()):
         raise ValueError('Configure Chat Gateway first.')
+    if (not re.fullmatch(TOKEN, values['KEY']) or len(values['HOST']) > 253 or not re.fullmatch(HOST, values['HOST']) or
+            not re.fullmatch(r'[0-9]{1,5}', values['PORT']) or not 1 <= int(values['PORT']) <= 65535 or
+            not re.fullmatch(MODEL, values['MODEL']) or values['REPLY_MODE'] not in ('commands', 'dialogue')):
+        raise ValueError('Invalid saved Chat Gateway configuration. Run hermes-connect chat.')
     app = find_container('neon-explain', 'app')
-    source = """import json, sys
-from neon_explain import chat
-expected = json.load(sys.stdin)
-if chat.gateway() != (expected['HOST'], int(expected['PORT']), expected['MODEL'], expected['KEY']) or chat.reply_mode() != expected['REPLY_MODE']:
-    sys.exit('Running app configuration differs; apply Explain settings.')
-chat.check_gateway()
-print('PASS')
-"""
+    print(f'Chat Gateway target: {values["HOST"]}:{values["PORT"]} ({values["REPLY_MODE"]}) from running Explain.')
     try:
-        result = docker('exec', '-i', app, 'python', '-c', source, payload=json.dumps(values))
-    except ValueError:
-        raise ValueError('Chat Gateway readiness failed. Check that Hermes gateway is running and Explain settings are applied.') from None
-    if result != 'PASS':
-        raise ValueError('Unexpected Chat Gateway probe result.')
+        result = json.loads(docker('exec', '-i', app, 'python', '-c', Path(__file__).read_text(),
+                                   '--check-chat-in-container', payload=json.dumps(values)))
+    except ValueError as exc:
+        # docker() exposes only fixed messages, never subprocess output.
+        if type(exc) is json.JSONDecodeError:
+            raise ValueError('Invalid Chat Gateway diagnostic response from Explain.') from None
+        raise ValueError(f'Chat Gateway check could not run in Explain: {exc}') from None
+    if not isinstance(result, dict):
+        raise ValueError('Invalid Chat Gateway diagnostic response from Explain.')
+    status = result.get('status')
+    if status == 'PUBLIC_MODE':
+        raise ValueError('Chat Gateway: disabled (public access mode).')
+    if status == 'INVALID_RUNTIME_CONFIGURATION':
+        preflight = result.get('preflight')
+        print('Saved endpoint probe from running Explain: ' + gateway_probe_text(preflight))
+        if preflight['code'] != 'PASS':
+            print(gateway_hint(preflight['code']))
+        raise ValueError('Chat Gateway: invalid or missing running app configuration. Apply Explain settings and retry.')
+    if status == 'CONFIGURATION_MISMATCH':
+        fields = result.get('fields')
+        if not isinstance(fields, list) or not fields or any(field not in CONFIG_FIELDS for field in fields):
+            raise ValueError('Invalid Chat Gateway diagnostic response from Explain.')
+        preflight = result.get('preflight')
+        detail = gateway_probe_text(preflight)
+        print('Saved endpoint probe from running Explain: ' + detail)
+        if preflight['code'] != 'PASS':
+            print(gateway_hint(preflight['code']))
+        raise ValueError('Chat Gateway: running app configuration differs from saved settings (' +
+                         ', '.join(fields) + '). Apply Explain settings and retry.')
+    if status == 'CHECK_HELPER_FAILURE':
+        raise ValueError('Chat Gateway diagnostic helper failed before model discovery. Check the running Explain image.')
+    if status != 'PROBE':
+        raise ValueError('Invalid Chat Gateway diagnostic response from Explain.')
+    detail = gateway_probe_text(result)
+    if result['code'] != 'PASS':
+        raise ValueError('Chat Gateway: FAIL — ' + detail + '. ' + gateway_hint(result['code']))
     print(f'Chat Gateway: PASS ({values["REPLY_MODE"]}; authenticated model discovery from running Explain).')
     print('Agent behaviour still requires a live chat request.')
 
 
+
 def main():
+    if sys.argv[1:] == ['--check-chat-in-container']:
+        try:
+            result = remote_check_chat(json.load(sys.stdin))
+        except Exception:
+            result = {'status': 'CHECK_HELPER_FAILURE'}
+        print(json.dumps(result))
+        return
     if len(sys.argv) == 4 and sys.argv[1] == '--configure-in-container':
         try:
             result = remote_config(Path(sys.argv[3]), sys.argv[2], **json.load(sys.stdin))

@@ -177,7 +177,7 @@ function explainSheet(record,following=true) {
 }
 function catalogRows(list){return list.length?list.map(m=>`<button class="ex-catalog-card" data-ex-open="${explainEsc(m.id)}"><span class="ex-kicker">${explainEsc(m.id)} · r${m.revision}</span><strong>${explainEsc(m.title)}</strong><span>${explainEsc(m.subtitle)}</span><small>${m.tile_count} tiles · ${explainEsc((m.languages||[m.language]).map(l=>l.toUpperCase()).join(' / '))} · ${explainEsc(m.tags.join(' / '))}${authorLabel(m)}</small></button>`).join(''):'<div class="empty">No matching explanations.</div>'}
 function catalogPagination(list){return `<div class="tools"><button data-ex-page="prev" ${catalogOffset===0?'disabled':''}>Previous</button><span>${list.length?`${catalogOffset+1}–${catalogOffset+list.length}`:'No results on this page'}</span><button data-ex-page="next" ${list.length<catalogPageSize?'disabled':''}>Next</button></div>`}
-function catalogView(){return `<div class="ex-catalog"><div class="tools"><input id="ex-search" type="search" maxlength="200" value="${explainEsc(catalogQuery)}" placeholder="Search document text, titles, tags…" aria-label="Search explanations">${session?.user?.role==='admin'?`<button id="ex-catalog-archive" data-ex-archive="1" aria-pressed="${catalogArchived}">${catalogArchived?'Archived families':'Show archive'}</button>`:''}<button data-ex-follow="1">Follow agent display</button></div><div class="ex-catalog-grid" id="ex-catalog-results">${catalogRows(explainCatalog)}</div><div id="ex-catalog-pages">${catalogPagination(explainCatalog)}</div></div>`}
+function catalogView(){return `<div class="ex-catalog"><div class="tools"><input id="ex-search" type="search" maxlength="200" value="${explainEsc(catalogQuery)}" placeholder="Search document text, titles, tags…" aria-label="Search explanations">${session?.user?.role==='admin'?`<button id="ex-catalog-archive" data-ex-archive="1" aria-pressed="${catalogArchived}">${catalogArchived?'Archived families':'Show archive'}</button>`:''}<button data-ex-follow="1">Follow agent display</button><button data-ex-focus="1" aria-keyshortcuts="F Escape">Exit focus</button></div><div class="ex-catalog-grid" id="ex-catalog-results">${catalogRows(explainCatalog)}</div><div id="ex-catalog-pages">${catalogPagination(explainCatalog)}</div></div>`}
 async function loadCatalogPage(q,offset,epoch,archived=catalogArchived){
   const list=await api('/api/explain/catalog?query='+encodeURIComponent(q)+'&offset='+offset+(archived?'&archived=1':''));
   if(epoch!==catalogSearchEpoch||page!=='catalog')return;
@@ -238,6 +238,11 @@ async function focusCatalogEdge(input,key,originalFocus){
 }
 function catalogKeydown(e,editable){
   const input=document.getElementById('ex-search'), target=e.target;
+  // Keep native Escape-to-clear and typing in the search field.
+  const exitSearch=e.key==='Escape'&&target===input&&!input.value&&document.body.classList.contains('ex-focus');
+  if(!e.repeat&&(exitSearch||(!editable&&e.key.toLowerCase()==='f'))){
+    e.preventDefault();NEON_UI.action({exFocus:'1'});return true;
+  }
   if(target===input&&(e.key==='Tab'||e.key==='ArrowDown')){
     if(!catalogCards().length&&input.value===catalogQuery&&!catalogSearchTimer)return false;
     e.preventDefault();
@@ -384,7 +389,7 @@ Object.assign(NEON_UI,{
   async enter(p){
     const epoch=++catalogSearchEpoch;clearTimeout(catalogSearchTimer);catalogSearchTimer=null;explainEpoch++;
     catalogFocusOnBind=p==='catalog';
-    if(p!=='dashboard')document.body.classList.remove('ex-focus');
+    if(p!=='dashboard'&&p!=='catalog')document.body.classList.remove('ex-focus');
     if(p==='catalog'){
       await loadCatalogPage('',0,epoch,false);
     }
@@ -417,7 +422,7 @@ Object.assign(NEON_UI,{
     }
     if(d.exOpen){const epoch=++explainEpoch;const record=await api('/api/explain/document?id='+encodeURIComponent(d.exOpen));if(epoch!==explainEpoch)return;explainRecord=record;explainFollow=false;await enterPage('dashboard')}
     if(d.exFollow){if(page==='dashboard'&&explainFollow){explainEpoch++;explainFollow=false;renderView()}else await followDisplay()}
-    if(d.exFocus){document.body.classList.toggle('ex-focus');renderView()}
+    if(d.exFocus){document.body.classList.toggle('ex-focus');if(page==='dashboard')renderView()}
   }
 });
 setInterval(pollExplain,2000);

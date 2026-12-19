@@ -371,6 +371,29 @@ with sync_playwright() as p:
     pg.keyboard.press('Enter');pg.wait_for_function("page==='dashboard'")
     assert not pg.evaluate('explainFollow')
     pg.set_viewport_size({'width':1920,'height':1080})
+    # Use distinct records so the test observes both document changes.
+    pg.evaluate("""docs=>{state.catalog=docs.map(d=>({id:d.id,title:d.title,subtitle:d.subtitle,
+        tags:d.tags,language:d.language,revision:1,tile_count:d.tiles.length}))}""",[SEED,ru])
+    side=pg.locator('.side')
+    assert side.is_visible()
+    pg.keyboard.press('f')
+    for shortcut,index,doc in [('c',1,ru),('2',0,SEED)]:
+        pg.keyboard.press(shortcut)
+        pg.wait_for_function("document.activeElement.id==='ex-search'")
+        assert not side.is_visible() and pg.get_by_role('button',name='Exit focus').is_visible()
+        pg.keyboard.press('ArrowDown')
+        if index:
+            pg.keyboard.press('ArrowRight')
+        pg.keyboard.press('Enter')
+        pg.wait_for_function("id=>page==='dashboard' && explainRecord.document.id===id",arg=doc['id'])
+        assert not side.is_visible()
+    pg.keyboard.press('c');pg.wait_for_function("document.activeElement.id==='ex-search'")
+    pg.keyboard.press('Escape');assert side.is_visible()
+    pg.keyboard.press('ArrowDown');pg.keyboard.press('f');assert not side.is_visible()
+    pg.get_by_role('button',name='Exit focus').click();assert side.is_visible()
+    pg.keyboard.press('f');pg.keyboard.press('3')
+    pg.wait_for_function("page==='audit'");assert side.is_visible()
+    pg.keyboard.press('1');pg.wait_for_function("page==='dashboard'")
     print('Catalog focus, card navigation and menu shortcuts passed')
     print('Locale switch and keyboard shortcuts passed')
     # A configured fresh session shows the composer without opening the transcript.

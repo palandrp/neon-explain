@@ -11,7 +11,9 @@ class Element {
 }
 const input=new Element('input'),follow=new Element('button'),body=new Element('body');
 const cards=Array.from({length:6},(_,i)=>new Element('button',{exOpen:'card-'+i},{left:(i%3)*120,top:Math.floor(i/3)*100,width:100}));
-body.classList={remove(){},contains(){return false}};
+const classes=new Set();
+body.classList={remove:name=>classes.delete(name),contains:name=>classes.has(name),
+  toggle(name){if(!classes.delete(name))classes.add(name)}};
 const navClicks=[],navs=['dashboard','catalog','audit','users','diagnostics','help'].map(nav=>new Element('button',{nav}));
 let visible=cards,dialog=false;
 const listeners={},results={contains:el=>visible.includes(el),innerHTML:''},pages={innerHTML:''};
@@ -35,6 +37,24 @@ function key(k,opts={}){
   assert.equal(document.activeElement,input);
   assert.equal(key('/'),false); // Keep slash available for normal search input.
   body.focus();assert.equal(key('/'),true);assert.equal(document.activeElement,input);
+  // Switching cards must preserve the workspace mode through both page entries.
+  context.enterPage=async p=>{context.page=p;await context.NEON_UI.enter(p);body.focus()};
+  context.renderView=()=>body.focus();
+  await context.enterPage('dashboard');
+  const focused=()=>classes.has('ex-focus');
+  assert.ok(key('f'));assert.ok(focused());
+  for(const card of [cards[0],cards[1]]){
+    await context.enterPage('catalog');context.NEON_UI.bind('catalog');
+    assert.ok(focused());assert.equal(document.activeElement,input);assert.equal(key('f'),false);
+    await context.NEON_UI.action(card.dataset);
+    assert.equal(context.page,'dashboard');assert.ok(focused());
+  }
+  await context.enterPage('catalog');context.NEON_UI.bind('catalog');
+  input.value='query';assert.equal(key('Escape'),false);assert.ok(focused());
+  input.value='';assert.ok(key('Escape'));assert.ok(!focused());
+  cards[0].focus();assert.ok(key('f'));assert.ok(focused());assert.equal(document.activeElement,cards[0]);
+  await context.enterPage('audit');assert.ok(!focused());
+  await context.enterPage('catalog');context.NEON_UI.bind('catalog');assert.ok(!focused());
   // Directional entry when nothing in the catalog has focus.
   for(const [direction,expected] of [['ArrowDown',input],['ArrowUp',cards[3]],
       ['ArrowRight',cards[0]],['ArrowLeft',cards[5]]]){

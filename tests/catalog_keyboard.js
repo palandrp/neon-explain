@@ -113,35 +113,83 @@ function key(k,opts={}){
   assert.equal(document.activeElement,body);
   resolvers[1](await originalApi());await new Promise(resolve=>setImmediate(resolve));
   assert.equal(document.activeElement,cards[0]);context.api=originalApi;
-  // Browsing locales must not select a document until Enter.
+  // Exercise the actual selection request and state update. A browser can
+  // dispatch blur synchronously while a focused element is being removed.
   context.page='dashboard';
   const changes=[],locale=new Element('select'),lookup=document.getElementById;
-  locale.id='ex-locale';locale.options=['en','ru','fr'];locale.value='en';locale.selectedIndex=0;
-  let list;
-  locale.cloneNode=()=>{
-    const box=new Element('select');
-    box.options=locale.options.map(value=>({value,scrollIntoView(){}}));
-    Object.defineProperty(box,'value',{get(){return this.options[this.selectedIndex].value}});
-    box.remove=()=>{box.isConnected=false;body.focus()};
-    return box;
+  locale.id='ex-locale';locale.isConnected=true;
+  locale.options=['en','ru','fr'].map(value=>({value,textContent:value.toUpperCase()}));
+  locale.selectedIndex=0;
+  Object.defineProperty(locale,'value',{
+    get(){return this.options[this.selectedIndex].value},
+    set(value){this.selectedIndex=this.options.findIndex(option=>option.value===value)}
+  });
+  let list, rendered=0;
+  document.createElement=name=>{
+    const el=new Element(name);
+    el.children=[];el.attributes={};el.scrollTop=0;el.clientHeight=100;
+    el.offsetTop=0;el.offsetHeight=20;
+    el.append=child=>el.children.push(child);
+    el.setAttribute=(key,value)=>el.attributes[key]=value;
+    el.closest=selector=>selector==='[role="option"]'&&el.attributes.role==='option'?el:
+      selector.includes('#ex-locale-list')&&el.attributes.role==='listbox'?el:null;
+    el.remove=()=>{
+      assert.ok(!el.removing,'Repeated removal of the locale list');
+      el.removing=true;
+      if(document.activeElement===el)el.listeners.blur?.();
+      el.isConnected=false;body.focus();
+    };
+    return el;
   };
   locale.after=box=>{list=box;box.isConnected=true};
-  document.getElementById=id=>id===locale.id?locale:lookup(id);
-  context.selectLocale=el=>changes.push(el.value);
+  document.getElementById=id=>id===locale.id?locale:id==='ex-locale-list'&&list?.isConnected?list:lookup(id);
+  context.api=async path=>{
+    const id=decodeURIComponent(path.split('=')[1]);
+    assert.ok(path.startsWith('/api/explain/document?id='));
+    changes.push(id);
+    return {document:{id,language:id}};
+  };
+  context.renderUpdatedSheet=()=>{rendered++};
+  vm.runInContext("explainRecord={document:{id:'en',language:'en'}};explainFollow=true",context);
+  const current=()=>vm.runInContext('explainRecord.document.id',context);
+  const following=()=>vm.runInContext('explainFollow',context);
+  const selected=()=>{
+    const items=list.children.filter(el=>el.attributes['aria-selected']==='true');
+    assert.equal(items.length,1);
+    assert.equal(list.attributes['aria-activedescendant'],items[0].id);
+    return items[0].dataset.localeId;
+  };
+  const browse=k=>{
+    const e={key:k,target:list,preventDefault(){this.defaultPrevented=true},stopPropagation(){this.stopped=true}};
+    list.listeners.keydown(e);
+    if(!e.stopped)listeners.keydown(e);
+    assert.ok(e.defaultPrevented&&e.stopped);
+  };
+  const settle=()=>new Promise(resolve=>setImmediate(resolve));
   input.focus();assert.equal(key('l'),false);
   body.focus();dialog=true;assert.equal(key('l'),false);dialog=false;
   assert.equal(key('l',{ctrlKey:true}),false);
-  assert.equal(key('l'),true);assert.equal(document.activeElement,list);assert.equal(list.value,'en');
-  const browse=k=>{
-    const e={key:k,target:list,preventDefault(){this.defaultPrevented=true}};
-    list.listeners.keydown(e);listeners.keydown(e);assert.ok(e.defaultPrevented);
-  };
-  browse('l');assert.equal(list.value,'ru');browse('ArrowDown');assert.equal(list.value,'fr');
-  browse('l');assert.equal(list.value,'en');browse('ArrowUp');assert.equal(list.value,'fr');
+  assert.ok(key('l'));assert.equal(document.activeElement,list);assert.equal(selected(),'en');
+  browse('l');assert.equal(selected(),'ru');browse('ArrowDown');assert.equal(selected(),'fr');
+  browse('l');assert.equal(selected(),'en');browse('ArrowUp');assert.equal(selected(),'fr');
+  assert.deepEqual(changes,[]);assert.ok(following());
   browse('Escape');assert.ok(!list.isConnected);assert.equal(locale.value,'en');
-  locale.focus();assert.ok(key('l'));browse('l');list.listeners.blur();assert.ok(!list.isConnected);
-  assert.deepEqual(changes,[]);
-  assert.ok(key('l'));browse('l');browse('Enter');
+  assert.equal(current(),'en');assert.ok(following());
+  // Reopen immediately after Escape and commit the next language.
+  assert.ok(key('l'));assert.equal(document.activeElement,list);assert.equal(selected(),'en');
+  browse('l');assert.equal(selected(),'ru');browse('Enter');
+  await settle();
   assert.deepEqual(changes,['ru']);assert.ok(!list.isConnected);
+  assert.equal(locale.value,'ru');assert.equal(current(),'ru');assert.equal(rendered,1);assert.ok(!following());
+  // Blur (including Tab) cancels. An unchanged selection is also a no-op.
+  locale.focus();assert.ok(key('l'));browse('l');list.listeners.blur();assert.ok(!list.isConnected);
+  assert.ok(key('l'));assert.equal(selected(),'ru');browse('Enter');await settle();
+  assert.deepEqual(changes,['ru']);assert.equal(rendered,1);
+  // Pointer selection in the keyboard list uses the same single commit path.
+  assert.ok(key('l'));list.listeners.click({target:list.children[0]});await settle();
+  assert.deepEqual(changes,['ru','en']);assert.equal(current(),'en');assert.equal(rendered,2);
+  // The original native select is still bound for pointer/touch changes.
+  context.bindLocale();locale.value='fr';locale.listeners.change({target:locale});await settle();
+  assert.deepEqual(changes,['ru','en','fr']);assert.equal(current(),'fr');assert.equal(rendered,3);
   console.log('Catalog and locale keyboard contracts passed');
 })().catch(error=>{console.error(error);process.exitCode=1});

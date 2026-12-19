@@ -19,39 +19,67 @@ async function selectLocale(select){
     explainRecord=record;explainFollow=false;renderUpdatedSheet();
   }catch(e){if(epoch===explainEpoch&&page==='dashboard'){select.value=original;toast(e.message)}}
 }
-// A native popup consumes subsequent keystrokes outside the document. Use a
-// temporary listbox for keyboard browsing and keep the native picker for touch.
+// Keep the native select for pointer input. A separate listbox owns keyboard
+// navigation explicitly, without relying on browser-specific select behavior.
 function openLocaleList(select){
-  if(!select||select.disabled||!select.options.length)return;
-  const previous=document.activeElement;
-  const list=select.cloneNode(true);
+  if(!select||select.disabled||!select.options.length||document.getElementById('ex-locale-list'))return;
+  const previous=document.activeElement, choices=Array.from(select.options);
+  const list=document.createElement('div');
   list.id='ex-locale-list';
-  list.size=Math.max(2,Math.min(8,list.options.length));
-  list.selectedIndex=select.selectedIndex;
-  select.after(list);
+  list.tabIndex=0;
+  list.setAttribute('role','listbox');
+  list.setAttribute('aria-label','Presentation language');
+  let index=Math.max(0,select.selectedIndex), closed=false;
+  const items=choices.map((option,i)=>{
+    const item=document.createElement('div');
+    item.id='ex-locale-option-'+i;
+    item.setAttribute('role','option');
+    item.dataset.localeId=option.value;
+    item.textContent=option.textContent;
+    list.append(item);
+    return item;
+  });
+  function highlight(){
+    items.forEach((item,i)=>item.setAttribute('aria-selected',String(i===index)));
+    const item=items[index];
+    list.setAttribute('aria-activedescendant',item.id);
+    const top=item.offsetTop, bottom=top+item.offsetHeight;
+    if(top<list.scrollTop)list.scrollTop=top;
+    else if(bottom>list.scrollTop+list.clientHeight)list.scrollTop=bottom-list.clientHeight;
+  }
   function close(confirm=false,restore=false){
-    if(!list.isConnected)return;
-    const value=list.value;
+    if(closed)return;
+    // Removing a focused element may synchronously dispatch blur. Finish the
+    // selection at most once, even if closing the list triggers another close.
+    closed=true;
+    const value=choices[index].value;
     list.remove();
     if(restore&&previous!==select&&previous?.isConnected)previous.focus({preventScroll:true});
-    if(confirm&&value&&value!==select.value){
+    if(confirm&&select.isConnected&&value!==select.value){
       select.value=value;
       selectLocale(select);
     }
   }
   list.addEventListener('blur',()=>close());
-  list.addEventListener('click',e=>{if(e.target.tagName==='OPTION')close(true,true)});
+  list.addEventListener('mousedown',e=>{
+    if(e.target.closest('[role="option"]'))e.preventDefault();
+  });
+  list.addEventListener('click',e=>{
+    const next=items.indexOf(e.target.closest('[role="option"]'));
+    if(next>=0){index=next;close(true,true)}
+  });
   list.addEventListener('keydown',e=>{
     if(e.defaultPrevented||e.isComposing||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey)return;
     const key=e.key.toLowerCase();
     if(!['l','arrowdown','arrowup','enter','escape'].includes(key))return;
-    e.preventDefault();
+    e.preventDefault();e.stopPropagation();
     if(key==='escape'||key==='enter'){close(key==='enter',true);return}
-    const count=list.options.length;
-    list.selectedIndex=(list.selectedIndex+(key==='arrowup'?-1:1)+count)%count;
-    list.options[list.selectedIndex].scrollIntoView({block:'nearest'});
+    index=(index+(key==='arrowup'?-1:1)+items.length)%items.length;
+    highlight();
   });
+  select.after(list);
   list.focus();
+  highlight();
 }
 function bindLocale(){document.getElementById('ex-locale')?.addEventListener('change',e=>selectLocale(e.target))}
 
@@ -396,7 +424,7 @@ setInterval(pollExplain,2000);
 document.addEventListener('keydown',e=>{
   if(e.defaultPrevented||e.isComposing||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey||!session?.user||document.querySelector('dialog[open]'))return;
   const editable=[e.target,document.activeElement].some(el=>el instanceof Element&&
-    (el.matches('input,textarea,select')||el.isContentEditable||el.closest('[role="textbox"]')));
+    (el.matches('input,textarea,select')||el.isContentEditable||el.closest('[role="textbox"],#ex-locale-list')));
   if(page==='catalog'&&catalogKeydown(e,editable))return;
   if(e.repeat)return;
   if(e.key==='Escape'&&document.body.classList.contains('ex-focus')&&!editable){

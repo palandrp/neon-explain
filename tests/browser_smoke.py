@@ -233,24 +233,36 @@ with sync_playwright() as p:
     pg.set_viewport_size({'width':1920,'height':1080})
     ru=FIXTURES['devops-approach--l10n--ru']
     locales=[{'id':SEED['id'],'language':'en','revision':1,'stale':False},{'id':ru['id'],'language':'ru','revision':1,'stale':False}]
-    pg.evaluate("""([en,ru,locales])=>{state.explanation={document:en,revision:1,localizations:locales};state.display={id:en.id,revision:1,display_revision:8};explainFollow=true;explainRecord=state.explanation;explainDisplay=state.display;const original=api;api=(path,body)=>path.includes('/document?id=')?Promise.resolve({document:decodeURIComponent(path.split('=')[1])===ru.id?ru:en,revision:1,localizations:locales}):original(path,body);return enterPage('dashboard')}""",[SEED,ru,locales])
+    pg.evaluate("""([en,ru,locales])=>{state.explanation={document:en,revision:1,localizations:locales};state.display={id:en.id,revision:1,display_revision:8};explainFollow=true;explainRecord=state.explanation;explainDisplay=state.display;const original=api;window.localeRequests=[];api=(path,body)=>{
+      if(!path.includes('/document?id='))return original(path,body);
+      const id=decodeURIComponent(path.split('=')[1]);window.localeRequests.push(id);
+      return Promise.resolve({document:id===ru.id?ru:en,revision:1,localizations:locales});
+    };return enterPage('dashboard')}""",[SEED,ru,locales])
     pg.locator('body').click(position={'x':2,'y':2})
     pg.keyboard.press('f');assert pg.locator('body').evaluate("e=>e.classList.contains('ex-focus')")
     pg.keyboard.press('f');assert not pg.locator('body').evaluate("e=>e.classList.contains('ex-focus')")
     pg.keyboard.press('l')
     picker=pg.locator('#ex-locale-list')
     assert picker.is_visible() and picker.evaluate('e=>e===document.activeElement')
-    assert picker.input_value()==SEED['id']
-    pg.keyboard.press('l');assert picker.input_value()==ru['id']
+    selected=picker.locator('[aria-selected="true"]')
+    assert selected.get_attribute('data-locale-id')==SEED['id']
+    pg.keyboard.press('l');assert selected.get_attribute('data-locale-id')==ru['id']
     assert pg.locator('#ex-locale').input_value()==SEED['id'] and pg.evaluate('explainFollow')
-    pg.keyboard.press('ArrowUp');assert picker.input_value()==SEED['id']
-    pg.keyboard.press('ArrowDown');assert picker.input_value()==ru['id']
+    pg.keyboard.press('ArrowUp');assert selected.get_attribute('data-locale-id')==SEED['id']
+    pg.keyboard.press('ArrowDown');assert selected.get_attribute('data-locale-id')==ru['id']
     pg.keyboard.press('Escape');assert not picker.count() and pg.evaluate('explainFollow')
-    pg.keyboard.press('l');pg.keyboard.press('l');pg.keyboard.press('Enter')
+    assert pg.locator('#ex-locale').input_value()==SEED['id'] and pg.evaluate('window.localeRequests')==[]
+    pg.keyboard.press('l')
+    assert picker.is_visible() and picker.evaluate('e=>e===document.activeElement')
+    assert selected.get_attribute('data-locale-id')==SEED['id']
+    pg.keyboard.press('l')
+    assert selected.get_attribute('data-locale-id')==ru['id']
+    pg.keyboard.press('Enter')
+    assert not picker.count() and pg.evaluate('window.localeRequests')==[ru['id']]
     pg.wait_for_function("document.querySelector('#explain-sheet').lang==='ru'")
-    assert not picker.count()
-    pg.keyboard.press('l');pg.keyboard.press('l');assert picker.input_value()==SEED['id']
+    pg.keyboard.press('l');pg.keyboard.press('l');assert selected.get_attribute('data-locale-id')==SEED['id']
     pg.keyboard.press('Tab');assert not picker.count() and pg.locator('#ex-locale').input_value()==ru['id']
+    assert pg.evaluate('window.localeRequests')==[ru['id']]
     assert pg.locator('#ex-connection').text_content()=='Local preview'
     assert pg.locator('.ex-tile').count()==14
     context=pg.evaluate('explainChatContext()')

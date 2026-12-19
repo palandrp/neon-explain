@@ -31,7 +31,8 @@ class AgentPolicyTests(unittest.TestCase):
             policy = mcp_instructions(full)
             self.assertEqual(policy.count(AUTHORING), 1)
             for rule in ('sequence for ordered exchanges', 'segmented-range for numeric intervals',
-                         'alternative compact row partition', 'repair errors in memory',
+                         'Set no target percentage for visual tiles', 'Test every arrow',
+                         'Leave page composition to Visual', 'repair errors in memory',
                          'do not render previews or measure pixels'):
                 self.assertIn(rule, policy)
         self.assertNotIn('not experimental revisions', mcp_instructions(False))
@@ -63,7 +64,11 @@ class AgentPolicyTests(unittest.TestCase):
             self.assertEqual(schema['schema'], SCHEMA)
             prompt = schema['authoring_instructions']
             self.assertTrue(prompt.startswith('### NEON // Explain'))
-            self.assertIn('10. **Deliver once.', prompt)
+            self.assertIn('10. **Review and deliver once.', prompt)
+            for rule in ('Test every arrow', 'Set no target percentage for visual tiles',
+                         'short text-only label', 'Leave page composition to Visual'):
+                self.assertIn(rule, prompt)
+            self.assertNotIn('two-thirds', prompt)
             self.assertIn('authoring_instructions', specs['get_schema']['description'])
             guide = schema['authoring_guide']['tool']
             self.assertTrue(specs[guide]['annotations']['readOnlyHint'])
@@ -73,7 +78,12 @@ class AgentPolicyTests(unittest.TestCase):
             self.assertEqual(details['instructions'], prompt)
             self.assertIn('coverage map', details['planning'])
             self.assertIn('Sequence', details['primitives'])
-            self.assertIn('Coverage target', details['composition'])
+            self.assertIn('Whole-sheet review', details['composition'])
+            self.assertIn('Read each arrow as a sentence', details['composition'])
+            self.assertIn('28–32 unit node', details['composition'])
+            self.assertNotIn('Coverage target', details['composition'])
+            self.assertNotIn('60–75%', details['composition'])
+            self.assertIn('Never set a target mix', details['examples'])
             self.assertIn('digest', details['localization'])
             self.assertIn('MCP authoring agent', details['workflow'])
             self.assertNotIn('Offline authoring agent', details['workflow'])

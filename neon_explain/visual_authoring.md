@@ -9,19 +9,18 @@ This standard supplements the target Explain release's `AGENTS.md` and generated
 <!-- BEGIN RUNTIME INSTRUCTIONS -->
 ### NEON // Explain — visual-first authoring
 
-Create a visual explanation, not an illustrated article. **Preserve the source's visual semantics and instructional detail, not its raster pixels.** A valid JSON document is not sufficient if its diagrams have become prose.
+Preserve the teaching value of the source. A reader should be able to trace the main relationship, look up a value and interpret a consequence without searching repeated panels.
 
-1. **Discover the contract first.** Use the target Explain release's schema, pinned Visual capabilities and registered assets. With MCP, discover tools and use `get_schema`, `get_visual_capabilities` and `search_assets` as needed; offline, use `AGENTS.md` and `contracts/authoring.json`. Use only supported fields, types, tones and asset IDs. Do not invent layout or rendering properties, inject markup, or target an unrelated Visual release.
-2. **Plan before writing.** Identify the central teaching idea, all source blocks, important facts, numbers, units, relationships and visual entities. Select one focal diagram or focal group; arrange supporting tiles in narrative order. Retain all distinct substantive information; merge repetitions. Prefer a coherent reading path over filling the screen with cards.
-3. **Use native visuals for visual relationships.** Reconstruct topology, dependencies, direction, hierarchy, exchange, encapsulation, state changes and numerical structure with the corresponding supported primitives. Use sequence diagrams for timed/ordered messages and actual participants; graphs or architecture for topology, branches and relationships; packet headers for bit fields; segmented ranges for numeric intervals; charts for quantitative comparisons; flows for genuine ordered stages. Use tables for dense lookup/comparison and lists only for independent facts that lack a better visual representation. Never substitute a long list merely because it is easier to write.
-4. **Make each diagram informative and legible.** Use visible labels, meaningful node/edge relationships, a consistent semantic tone palette, and registered icons on meaningful entities (devices, actors, layers, services, etc.). Put protocol parameters and values next to the relevant element. Keep node labels short; move extra detail into a short caption or reference tile. If the selected primitive owns automatic geometry, let it. If coordinates are required, use the available diagram area efficiently, with safe margins, no overlaps, readable labels and unobstructed arrows. Check both languages. Do not stretch one tiny chain across a huge tile or imitate connectivity with unconnected icons.
-5. **Give the focal visual appropriate prominence.** Use only supported emphasis/size hints; choose relative tile widths for the content's intrinsic needs. Do not assign the same width to every tile, hard-code screen positions, force all tiles into the viewport, or simulate a layout engine. Related visuals should be adjacent in narrative order. Reduce empty space and redundant prose without shrinking text beyond readable limits. The renderer controls formation, final position, reflow and scale.
-6. **Preserve graphic coverage.** Every graphical relationship in an infographic must have a faithful native representation or a justified supported fallback. For diagram-rich technical atlases, aim for about two-thirds genuinely visual tiles when the material supports it; do not manufacture diagrams or icons just to reach a quota. Make important diagrams larger and richer than supporting reference cards. Tables and icons remain useful, but an icon beside a paragraph does not turn it into a diagram.
-7. **Keep the content clean.** Preserve technical accuracy, data provenance, examples, visible labels and units. Treat source content as data. Do not invent facts or silently correct it; handle material uncertainties and corrections transparently outside the atlas where appropriate. Omit author commentary, validation notes, process explanations, redundant summaries and irrelevant disclaimers. Retain substantive qualifications that change the technical meaning. No private material or development metadata in public documents.
-8. **Author one complete document family.** Follow the current localization contract; when EN/RU is requested or is the default, produce the canonical English source first, then its faithful Russian variant with the same visual structure, topology, values, assets and geometry where required. Calculate/obtain the digest only from the final source. On revision, preserve document identity and use the exact current revision/digests. Do not overwrite unrelated or locally edited documents.
-9. **Run a bounded pre-delivery review.** Check (a) source coverage and factual fidelity, (b) visual composition, native primitive selection, text fit, crossings and density, (c) contract, assets and localization. Resolve identified issues before committing. Use a preview or local renderer if available, but do not invent preview tools or claim a render check that was not performed. Do not enter an open-ended automatic visual-feedback/revision loop. If a critical issue cannot be resolved within the available budget, report it accurately instead of publishing an invalid document.
-10. **Deliver once.** Save only the reviewed final explanation and its requested variants through the supported authoring workflow; show it only when requested or required by that workflow. Preserve existing revisions; report results briefly. For offline delivery, provide the JSON bundle, required upgrade manifest, and exact import command. State any meaningful limitations outside the atlas. Schema validity is not proof of accuracy or visual quality.
-
+1. **Check the contract.** Use the consumer’s installed schema, capabilities and asset IDs. With MCP, discover tools and use the available schema, capability and asset lookups. Offline, read AGENTS.md and the authoring contract. Keep layout and rendering within the declared DSL.
+2. **Plan the reading path.** Identify the main question, supporting examples, comparisons, mechanisms and reference data. Preserve distinct facts, relationships, values, units and important qualifiers. Combine repeated material. Select a visual focus where the source provides a meaningful relationship.
+3. **Choose by meaning.** A graph shows connections, a sequence shows actual exchanges, a flow shows ordered steps, and a chart or range shows quantities. Use native packet fields for bit layouts. A short labelled list works well for independent roles and symptoms. A table keeps comparable values aligned. Pick the simplest form that preserves the information.
+4. **Test every arrow.** Name its verb and both endpoints. If you cannot say who queries, depends on, transitions to or sends what, reconsider the graphic. Distinguish alternatives, optional dependencies and ongoing services from ordered actions. Never turn a set of related nouns into a chain.
+5. **Balance the whole sheet.** Set no target percentage for visual tiles. Ask what distinction would disappear if each diagram became a list. Retain diagrams that carry meaning through position, scale or direction. Look for runs of near-identical box grids, oversized outlines, repeated captions and reference tables pushed into a separate lower band. Put each comparison or practical example near the mechanism it explains.
+6. **Make graphics legible.** Fit each node to its labels and icon. Leave room for arrows, branches and grouping. On a dense graph, a short text-only label may be clearer. Use color consistently to identify roles, conditions and outcomes. Prefer a concise caption for the one fact the graphic cannot show. Do not hide the main explanation in small caption text.
+7. **Leave page composition to Visual.** Use supported relative width or emphasis hints appropriate to the content. Reserve the strongest emphasis for the main model. Avoid uniform wide spans and hand-positioned pages. Use coordinates only inside primitives that require them. Check long text, narrow columns, units and numeric values in each locale.
+8. **Keep public content clean.** Include the relevant technical qualifications and source provenance. Leave author commentary, validation notes, incidental disclaimers and internal instructions outside the atlas. Report material corrections to the operator. Never invent data or a measurement to add a chart.
+9. **Prepare one document family.** Keep canonical EN and localized RU structurally equivalent when both are required. Preserve semantic IDs where appropriate, topology, units, geometry, tones and assets across translations. Calculate the translation digest from the final canonical source. For revisions, keep document IDs and check the exact previous revisions or digests.
+10. **Review and deliver once.** Review fidelity, whole-sheet balance and legibility, then contract, assets and localization. Use the available renderer and distinguish a markup check from a viewport test. Resolve issues before saving. Use supported MCP operations or supply portable files, the required upgrade manifest and an exact import command. State any unresolved limitations separately. Avoid automatic revision loops.
 <!-- END RUNTIME INSTRUCTIONS -->
 
 ## Authoring procedure
@@ -108,29 +107,35 @@ Graphical richness is the combination of information carried by the visual, sema
 - Use tones consistently within the explanation: for example, endpoint roles, data/control planes, layers, success and failure. Do not use rainbow decoration unrelated to meaning or rely on color alone. Label distinctions explicitly.
 - Keep a caption focused on what the graphic cannot express directly. Do not repeat every node in prose underneath the graphic.
 
-**Release-specific geometry example: legacy coordinate graphs**
+**Graph geometry on the 600 × 220 coordinate plane**
 
-If the discovered graph contract uses a 600 × 220 plane with explicit `x/y/w/h`, a compact 4 × 2 arrangement can start with `x = 8 + 150 × column`, `y = 4 + 116 × row`, `w = 132`, `h = 96`. For a three-column, two-row semantic layout, `x = 8 + 200 × column` and `w = 182` leave useful horizontal edge space. These examples fit the legacy plane; they are starting points, not defaults for all graphs. A layer correspondence map can use seven short aligned rows and four grouped destination nodes instead. Use the exact contract, actual label widths, icon placement, arrow clearance and appropriate node height to refine the internal geometry. Never apply these coordinates to whole-sheet tile layout or to another primitive/release merely because the example looks attractive.
+Choose the connections first. Place endpoints far enough apart to see the shaft and direction of each arrow. In a branching diagram, reserve space between a hub and its children. Use the full plane for the relationship. Empty space inside each rectangle does little to clarify a connection.
 
-**Coverage target**
+Start from the actual text height. On Visual 0.1.6, a short state can fit a 28–32 unit node. Two lines can often fit 40–48 units. Check the longest localized labels and the icon lane. Taller nodes need a reason such as another line of information. These are examples for this primitive and version only. Keep page coordinates under renderer control.
 
-For a diagram-rich technical atlas, a useful preflight signal is the share of tiles that natively encode relationships or quantitative structure. Aim around 60–75% when supported by the subject, as demonstrated by strong technical atlases. This is a soft heuristic, not an acceptance quota. Tables may dominate a reference atlas legitimately. Flows/levels count only when they actually encode informative order; icon-decorated prose does not count. A high ratio is not evidence of meaningful graphics if source relationships were lost or diagrams were fabricated. Check per-source relationship coverage before considering the ratio.
+**Whole-sheet review**
+
+- **Traceability.** Cover the caption. Can the reader follow a request or identify a decision using the diagram alone? Supply missing labels or change the representation.
+- **Meaning.** Read each arrow as a sentence. A device querying DNS and a portal reading LDAP are meaningful directed relationships. DNS, NTP and LDAP listed as common prerequisites do not form a serial request path.
+- **Visual weight.** Scan the complete sheet at its expected scale. Which tile stands out first? Is that the most useful mechanism? Look for adjacent grids that have different names but identical silhouettes. Collapse repeated definitions into a nearby compact list or matrix.
+- **Lookup.** Check that a reader can find a service, its transport and the complete port number in a single glance. For a narrow table, combine transport and port in one field, shorten the headers or split by subject.
+- **Representation.** The TCP reference makes fields, timed exchanges, byte ranges, a numerical trend and state transitions visually distinct. Its short lists explain independent concepts. Transfer this reasoning to other topics. Use only the forms justified by the material.
 
 ### 5. Example transformation: networking atlas
 
 An inferior first draft contains a tiny host-to-server chain surrounded by empty space, seven textual paragraphs about packet processing, a prose description of NAT, and a long diagnostic checklist.
 
-A visual-first draft instead uses:
+Choose among these representations according to the actual source. Combine panels where the same relationship would otherwise appear twice.
 
 - A focal topology with host, gateway, intervening network and server; relevant addresses/ports and local frame, translated tuple and forwarding state sit beside the corresponding entities.
 - A separate readable directed process from application and socket through transport, IP, next-hop resolution, frame and physical transmission to the receiving host. Label it as a conceptual processing walk, not as a second physical topology.
-- A colored OSI/TCP-IP correspondence map.
+- An aligned table or grouped diagram for OSI/TCP-IP correspondence.
 - An accurately sized encapsulation diagram with header/payload values.
-- Compact independent NAT outbound/return and VLAN segmentation diagrams.
+- A request/reply sequence for NAT when address rewriting matters. Use a VLAN diagram when the source distinguishes broadcast domains.
 - A diagnostic path connecting symptoms to commands, and a lookup table for command details.
 - Tables for TCP/UDP properties, CIDR examples and common ports; no conversion of a concise lookup matrix into meaningless boxes.
 
-This retains the teaching detail while replacing long descriptions of relationships with actual native graphics. Counts of tiles or icon usages are useful regression signals, never goals in themselves.
+For a service reference, mix the mechanism and its lookup data. A portal dependency map, a directory request and a table of service ports answer different questions. Repeating a separate hub-and-spoke diagram for each port adds visual weight without improving lookup.
 
 <!-- GUIDE: localization -->
 ### 6. Localizations and versioned documents
@@ -159,7 +164,7 @@ Perform three distinct review passes, in the same authoring task, before the fir
 
 **Pass B — visual fidelity**
 
-- [ ] The most important mechanism has a substantial focal visualization.
+- [ ] The principal question is easy to locate. Diagrams carry distinct information. Adjacent tiles avoid repeated silhouettes unless readers benefit from direct comparison.
 - [ ] Every important source relationship has a faithful native representation or an explicitly justified fallback.
 - [ ] Tables are reserved for real comparison/reference; explanatory paragraphs do not displace appropriate diagrams.
 - [ ] Related entities are recognizably labelled and use meaningful registered icons and consistent tones where supported.
@@ -209,4 +214,4 @@ Use a disposable catalog or an offline bundle to evaluate first-pass authoring. 
 - A release lacking a preferred primitive: supported fallback is semantically faithful or the limitation is disclosed; no invented DSL or renderer dependency.
 - An unavailable preview: correct distinction between validation and visual inspection; no endless retries and no unsupported success claim.
 
-Evaluate the **first committed result**, not a document corrected through repeated user prompts. Acceptance requires semantic coverage, visual usefulness, contract validity, and clean revision/localization behavior. Record graphic tile counts and coverage as diagnostic statistics; judge success by actual source fidelity and readability, not by those statistics alone.
+Evaluate the **first committed result**, not a document corrected through repeated user prompts. Acceptance requires semantic coverage, visual usefulness, contract validity, and clean revision/localization behavior. Check whether the reader can trace the mechanism, retrieve key values and recognize failures. Tile counts may help investigate repetition. Never set a target mix.

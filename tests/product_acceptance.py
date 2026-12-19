@@ -177,6 +177,9 @@ def main():
                        'clientInfo': {'name': 'product-acceptance', 'version': '1'}})['serverInfo']['version']==__version__
             schema = call('get_schema')
             assert 'visual-first authoring' in schema['authoring_instructions']
+            assert 'Set no target percentage for visual tiles' in schema['authoring_instructions']
+            assert 'Test every arrow' in schema['authoring_instructions']
+            assert 'Whole-sheet review' in call(schema['authoring_guide']['tool'], {'section': 'composition'})['guidance']
             assert 'Pass B' in call(schema['authoring_guide']['tool'], {'section': 'review'})['guidance']
             assert call('get_explanation', {'id': IDENT})['revision']==1
             assert call('validate_explanation', {'document': source})['valid']

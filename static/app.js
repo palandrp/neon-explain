@@ -8,7 +8,7 @@ const catalogPageSize=100;
 function localeControl(record){
   const d=record.document, locales=record.localizations?.length?record.localizations:[{id:d.id,language:d.language}];
   const options=locales.map(l=>`<option value="${explainEsc(l.id)}" ${l.id===d.id?'selected':''}>${explainEsc(l.language.toUpperCase())}${l.stale?' · stale':''}</option>`).join('');
-  return `<label class="ex-locale" title="Presentation language (L)"><span>Locale</span><select id="ex-locale" aria-label="Presentation language" aria-keyshortcuts="L">${options}</select></label>`;
+  return `<span class="ex-locale" title="Presentation language (L)"><label for="ex-locale">Locale</label><select id="ex-locale" aria-label="Presentation language" aria-keyshortcuts="L">${options}</select></span>`;
 }
 async function selectLocale(select){
   const epoch=++explainEpoch, original=explainRecord?.document.id;
@@ -16,8 +16,42 @@ async function selectLocale(select){
     const record=await api('/api/explain/document?id='+encodeURIComponent(select.value));
     if(epoch!==explainEpoch||page!=='dashboard')return;
     if(record.archived)throw new Error('Translation is archived.');
-    explainRecord=record;explainFollow=false;renderUpdatedSheet();document.getElementById('ex-locale')?.focus({preventScroll:true});
+    explainRecord=record;explainFollow=false;renderUpdatedSheet();
   }catch(e){if(epoch===explainEpoch&&page==='dashboard'){select.value=original;toast(e.message)}}
+}
+// A native popup consumes subsequent keystrokes outside the document. Use a
+// temporary listbox for keyboard browsing and keep the native picker for touch.
+function openLocaleList(select){
+  if(!select||select.disabled||!select.options.length)return;
+  const previous=document.activeElement;
+  const list=select.cloneNode(true);
+  list.id='ex-locale-list';
+  list.size=Math.max(2,Math.min(8,list.options.length));
+  list.selectedIndex=select.selectedIndex;
+  select.after(list);
+  function close(confirm=false,restore=false){
+    if(!list.isConnected)return;
+    const value=list.value;
+    list.remove();
+    if(restore&&previous!==select&&previous?.isConnected)previous.focus({preventScroll:true});
+    if(confirm&&value&&value!==select.value){
+      select.value=value;
+      selectLocale(select);
+    }
+  }
+  list.addEventListener('blur',()=>close());
+  list.addEventListener('click',e=>{if(e.target.tagName==='OPTION')close(true,true)});
+  list.addEventListener('keydown',e=>{
+    if(e.defaultPrevented||e.isComposing||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey)return;
+    const key=e.key.toLowerCase();
+    if(!['l','arrowdown','arrowup','enter','escape'].includes(key))return;
+    e.preventDefault();
+    if(key==='escape'||key==='enter'){close(key==='enter',true);return}
+    const count=list.options.length;
+    list.selectedIndex=(list.selectedIndex+(key==='arrowup'?-1:1)+count)%count;
+    list.options[list.selectedIndex].scrollIntoView({block:'nearest'});
+  });
+  list.focus();
 }
 function bindLocale(){document.getElementById('ex-locale')?.addEventListener('change',e=>selectLocale(e.target))}
 
@@ -368,8 +402,13 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&document.body.classList.contains('ex-focus')&&!editable){
     e.preventDefault();document.body.classList.remove('ex-focus');if(page==='dashboard')renderView();return;
   }
-  if(editable)return;
   const key=e.key.toLowerCase();
+  if(page==='dashboard'&&key==='l'&&(!editable||e.target.id==='ex-locale')){
+    const select=document.getElementById('ex-locale');
+    if(select){e.preventDefault();openLocaleList(select)}
+    return;
+  }
+  if(editable)return;
   if(/^[1-9]$/.test(key)){
     const button=document.querySelectorAll('.side .nav button[data-nav]')[Number(key)-1];
     if(button){e.preventDefault();button.click()}
@@ -377,7 +416,6 @@ document.addEventListener('keydown',e=>{
   }
   if(page==='dashboard'&&key==='f'){e.preventDefault();NEON_UI.action({exFocus:'1'})}
   else if(page==='dashboard'&&key==='a'&&session.user.role==='admin'){e.preventDefault();exChatToggle(!exChatOpen)}
-  else if(page==='dashboard'&&key==='l'){e.preventDefault();document.getElementById('ex-locale')?.focus()}
   else if((page==='dashboard'||page==='catalog')&&(key==='c'||key==='/')){
     e.preventDefault();if(page==='catalog')document.getElementById('ex-search')?.focus();
     else enterPage('catalog').catch(e=>toast(e.message));

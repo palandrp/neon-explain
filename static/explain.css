@@ -86,8 +86,10 @@ body .side,body .top,.ex-controls,.guide-start,.guide-page{display:none!importan
 @media print{
 .ex-chat-panel{display:none!important}
 }
-.ex-locale{display:inline-flex;align-items:center;gap:5px;font-size:calc(11px * var(--ex-scale,1));color:var(--muted)}
+.ex-locale{position:relative;display:inline-flex;align-items:center;gap:5px;font-size:calc(11px * var(--ex-scale,1));color:var(--muted)}
 .ex-locale select{font:inherit;max-width:120px;padding:5px 7px;border-radius:7px;background:var(--panel2);border:1px solid var(--line);color:var(--text)}
+#ex-locale-list{position:absolute;z-index:6;top:calc(100% + 4px);right:0;min-width:100%;max-width:min(18em,90vw);max-height:45vh;box-shadow:0 5px 14px #0006}
+#ex-locale-list option{padding:4px 6px}
 .ex-locale select:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 
 /* Opt-in scroll diagnostics: fixed controls do not participate in sheet layout. */

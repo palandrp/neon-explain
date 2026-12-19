@@ -40,7 +40,7 @@ Sign in at `http://localhost:8096` (default) with the configured password (14–
 | `A` | Toggle agent chat (administrator) |
 | `C` | Open catalog |
 | `/` | Open or focus catalog search |
-| `L` | Focus the locale selector |
+| `L` | Open the locale list. Press `L` again or use Down/Up to cycle. Enter confirms, Escape cancels. |
 | `Esc` | Close chat history, dismiss focused chat or leave focus view |
 
 Shortcuts do not intercept typing or modal dialogs.

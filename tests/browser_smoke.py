@@ -237,8 +237,20 @@ with sync_playwright() as p:
     pg.locator('body').click(position={'x':2,'y':2})
     pg.keyboard.press('f');assert pg.locator('body').evaluate("e=>e.classList.contains('ex-focus')")
     pg.keyboard.press('f');assert not pg.locator('body').evaluate("e=>e.classList.contains('ex-focus')")
-    pg.keyboard.press('l');assert pg.locator('#ex-locale').evaluate('e=>e===document.activeElement')
-    pg.locator('#ex-locale').select_option(ru['id']);pg.wait_for_function("document.querySelector('#explain-sheet').lang==='ru'")
+    pg.keyboard.press('l')
+    picker=pg.locator('#ex-locale-list')
+    assert picker.is_visible() and picker.evaluate('e=>e===document.activeElement')
+    assert picker.input_value()==SEED['id']
+    pg.keyboard.press('l');assert picker.input_value()==ru['id']
+    assert pg.locator('#ex-locale').input_value()==SEED['id'] and pg.evaluate('explainFollow')
+    pg.keyboard.press('ArrowUp');assert picker.input_value()==SEED['id']
+    pg.keyboard.press('ArrowDown');assert picker.input_value()==ru['id']
+    pg.keyboard.press('Escape');assert not picker.count() and pg.evaluate('explainFollow')
+    pg.keyboard.press('l');pg.keyboard.press('l');pg.keyboard.press('Enter')
+    pg.wait_for_function("document.querySelector('#explain-sheet').lang==='ru'")
+    assert not picker.count()
+    pg.keyboard.press('l');pg.keyboard.press('l');assert picker.input_value()==SEED['id']
+    pg.keyboard.press('Tab');assert not picker.count() and pg.locator('#ex-locale').input_value()==ru['id']
     assert pg.locator('#ex-connection').text_content()=='Local preview'
     assert pg.locator('.ex-tile').count()==14
     context=pg.evaluate('explainChatContext()')

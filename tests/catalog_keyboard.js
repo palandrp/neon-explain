@@ -113,5 +113,35 @@ function key(k,opts={}){
   assert.equal(document.activeElement,body);
   resolvers[1](await originalApi());await new Promise(resolve=>setImmediate(resolve));
   assert.equal(document.activeElement,cards[0]);context.api=originalApi;
-  console.log('Catalog keyboard contracts passed');
+  // Browsing locales must not select a document until Enter.
+  context.page='dashboard';
+  const changes=[],locale=new Element('select'),lookup=document.getElementById;
+  locale.id='ex-locale';locale.options=['en','ru','fr'];locale.value='en';locale.selectedIndex=0;
+  let list;
+  locale.cloneNode=()=>{
+    const box=new Element('select');
+    box.options=locale.options.map(value=>({value,scrollIntoView(){}}));
+    Object.defineProperty(box,'value',{get(){return this.options[this.selectedIndex].value}});
+    box.remove=()=>{box.isConnected=false;body.focus()};
+    return box;
+  };
+  locale.after=box=>{list=box;box.isConnected=true};
+  document.getElementById=id=>id===locale.id?locale:lookup(id);
+  context.selectLocale=el=>changes.push(el.value);
+  input.focus();assert.equal(key('l'),false);
+  body.focus();dialog=true;assert.equal(key('l'),false);dialog=false;
+  assert.equal(key('l',{ctrlKey:true}),false);
+  assert.equal(key('l'),true);assert.equal(document.activeElement,list);assert.equal(list.value,'en');
+  const browse=k=>{
+    const e={key:k,target:list,preventDefault(){this.defaultPrevented=true}};
+    list.listeners.keydown(e);listeners.keydown(e);assert.ok(e.defaultPrevented);
+  };
+  browse('l');assert.equal(list.value,'ru');browse('ArrowDown');assert.equal(list.value,'fr');
+  browse('l');assert.equal(list.value,'en');browse('ArrowUp');assert.equal(list.value,'fr');
+  browse('Escape');assert.ok(!list.isConnected);assert.equal(locale.value,'en');
+  locale.focus();assert.ok(key('l'));browse('l');list.listeners.blur();assert.ok(!list.isConnected);
+  assert.deepEqual(changes,[]);
+  assert.ok(key('l'));browse('l');browse('Enter');
+  assert.deepEqual(changes,['ru']);assert.ok(!list.isConnected);
+  console.log('Catalog and locale keyboard contracts passed');
 })().catch(error=>{console.error(error);process.exitCode=1});

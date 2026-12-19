@@ -175,6 +175,9 @@ def main():
             rpc('ping', token='wrong', status=401)
             assert rpc('initialize', {'protocolVersion': '2025-11-25', 'capabilities': {},
                        'clientInfo': {'name': 'product-acceptance', 'version': '1'}})['serverInfo']['version']==__version__
+            schema = call('get_schema')
+            assert 'visual-first authoring' in schema['authoring_instructions']
+            assert 'Pass B' in call(schema['authoring_guide']['tool'], {'section': 'review'})['guidance']
             assert call('get_explanation', {'id': IDENT})['revision']==1
             assert call('validate_explanation', {'document': source})['valid']
             assert call('show_explanation', {'id': ru['id'], 'expected_revision': 1})['id']==ru['id']
@@ -257,6 +260,8 @@ def main():
             assert http('/api/explain/active', admin)[0]['display']['revision']==4
             names = {x['name'] for x in rpc('tools/list')['tools']}
             assert 'get_display' in names and 'clear_display' not in names
+            assert 'get_authoring_guide' in names
+            assert call('get_authoring_guide', {'section': 'instructions'})['guidance']==schema['authoring_instructions']
             call('clear_display', error=True)
             assert call('get_display')['id']==IDENT
             http('/api/logout', admin, body={}, csrf=admin_csrf)

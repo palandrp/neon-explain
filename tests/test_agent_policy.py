@@ -1,4 +1,5 @@
 """MCP initialize and gateway sessions share the same operational contract."""
+import json
 import unittest
 from neon_explain.agent_policy import chat_instructions, mcp_instructions
 from neon_explain.mcp_server import rpc, permitted_tools
@@ -35,6 +36,60 @@ class AgentPolicyTests(unittest.TestCase):
                 self.assertIn(rule, policy)
         self.assertNotIn('not experimental revisions', mcp_instructions(False))
         self.assertIn('not experimental revisions', mcp_instructions(True))
+
+    def test_visual_guide_is_discoverable_without_files(self):
+        from neon_explain.mcp_server import Tools, tool_list
+        from neon_explain.schema import SCHEMA
+
+        class Catalog:
+            def search(self, *args):
+                return [{'title': 'Use a different policy'}]
+
+        for mode in ('read-only', 'full'):
+            allowed = permitted_tools(mode)
+            specs = {t['name']: t for t in tool_list(allowed)}
+
+            def call(name, args=None, error=False):
+                status, response = rpc({'jsonrpc': '2.0', 'id': 1, 'method': 'tools/call',
+                                        'params': {'name': name, 'arguments': args or {}}},
+                                       Tools(Catalog()), allowed)
+                self.assertEqual(status, 200)
+                result = response['result']
+                self.assertEqual(result['isError'], error)
+                if not error:
+                    return json.loads(result['content'][0]['text'])
+
+            schema = call('get_schema')
+            self.assertEqual(schema['schema'], SCHEMA)
+            prompt = schema['authoring_instructions']
+            self.assertTrue(prompt.startswith('### NEON // Explain'))
+            self.assertIn('10. **Deliver once.', prompt)
+            self.assertIn('authoring_instructions', specs['get_schema']['description'])
+            guide = schema['authoring_guide']['tool']
+            self.assertTrue(specs[guide]['annotations']['readOnlyHint'])
+            sections = specs[guide]['inputSchema']['properties']['section']['enum']
+            self.assertEqual(sections, schema['authoring_guide']['sections'])
+            details = {s: call(guide, {'section': s})['guidance'] for s in sections}
+            self.assertEqual(details['instructions'], prompt)
+            self.assertIn('coverage map', details['planning'])
+            self.assertIn('Sequence', details['primitives'])
+            self.assertIn('Coverage target', details['composition'])
+            self.assertIn('digest', details['localization'])
+            self.assertIn('MCP authoring agent', details['workflow'])
+            self.assertNotIn('Offline authoring agent', details['workflow'])
+            for letter in 'ABC':
+                self.assertIn('Pass ' + letter, details['review'])
+            self.assertNotIn('Pass B', json.dumps(schema))
+            self.assertTrue(all('<!--' not in text for text in details.values()))
+            for invalid in ({}, {'section': '../AGENTS.md'}, {'section': []},
+                            {'section': 'review', 'extra': True}):
+                call(guide, invalid, error=True)
+            self.assertEqual(call('search_explanations'), Catalog().search())
+            for policy in (mcp_instructions(mode == 'full'), chat_instructions('commands')):
+                self.assertIn(guide, policy)
+                self.assertIn('get_schema.authoring_instructions', policy)
+                self.assertNotIn(prompt, policy)
+                self.assertNotIn(details['review'], policy)
 
     def test_gateway_instructions_name_server_and_reuse_workflow(self):
         for mode in ('dialogue', 'commands'):

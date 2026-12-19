@@ -2,6 +2,9 @@
 
 The operator supplies source material and selects the target Explain release. Use this file and `contracts/authoring.json` from that release (or the operator's checkout). Do not target a newer Visual HEAD. The manifest identifies the pinned Visual commit, its authoring guide, capabilities, tile schema, examples and asset index. Read those files at the pinned revision; use `contracts/document.schema.json` for the complete Explain document envelope. Machine-readable contracts are generated, not maintained independently of the validators.
 
+Before drafting or revising, read the [visual authoring standard](neon_explain/visual_authoring.md).
+Apply its runtime instructions and review the draft for semantic fidelity, visual fidelity and contract compliance before delivery.
+
 ## Convert source material
 
 - Inspect the whole source and individual blocks, including small text, diagrams, arrows, legends, numbers and units. Preserve meaning and detail; distinguish unreadable material, approximate charts and factual concerns from verified content. Never fabricate missing information or silently correct the source.

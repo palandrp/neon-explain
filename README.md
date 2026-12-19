@@ -161,7 +161,12 @@ configuration may already be saved, so rerun after resolving the error.
 
 The adapter requires full MCP mode for a display-controlling agent. The MCP
 protocol and tool contracts are discoverable through `initialize`, `tools/list`,
-`get_schema` and `get_visual_capabilities`. The gateway receives a scoped system
+`get_schema` and `get_visual_capabilities`. Before drafting or editing, read
+`get_schema.authoring_instructions` alongside the installed contracts. For detailed
+guidance, call `get_authoring_guide` with a section from its input schema, for
+example `{"section":"composition"}` or `{"section":"review"}`. Both MCP modes
+serve the [visual authoring standard](neon_explain/visual_authoring.md) directly.
+The gateway receives a scoped system
 prompt on every Explain request. Neither the prompt nor command mode restricts
 the external agent's other tools or prevents disclosure through document content.
 Use a dedicated restricted agent for production, and keep both network ports

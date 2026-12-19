@@ -11,6 +11,7 @@ import os
 import re
 import socket
 import threading
+from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from . import __version__, agent_outcome
 from .agent_policy import mcp_instructions
@@ -35,17 +36,35 @@ def object_schema(props, required=None):
 REV={'type':'integer','minimum':1}
 NEW_REV={'type':['integer','null'],'minimum':1}
 PAGE={'limit':{'type':'integer','minimum':1,'maximum':CATALOG_LIMIT},'offset':{'type':'integer','minimum':0,'maximum':2**31-1}}
+def _authoring_guide():
+    # Ship one standard with the product. Only marked sections are served over MCP.
+    text = Path(__file__).with_name('visual_authoring.md').read_text(encoding='utf-8')
+    _, body = text.split('<!-- BEGIN RUNTIME INSTRUCTIONS -->')
+    compact, details = body.split('<!-- END RUNTIME INSTRUCTIONS -->')
+    sections = {'instructions': compact.strip()}
+    for block in details.split('<!-- GUIDE: ')[1:]:
+        name, content = block.split(' -->', 1)
+        sections[name] = content.split('<!-- END GUIDE -->', 1)[0].strip()
+    return sections
+
+
+AUTHORING_GUIDE = _authoring_guide()
+
+
 TOOL_SPECS={
     'search_assets': ('Search local visual assets by name, ID, category and keywords. Results contain reusable IDs, not SVG. Use short English keywords.',{'query':{'type':'string','maxLength':200},'category':{'type':'string','maxLength':64},**PAGE},[],True),
     'get_asset': ('Get metadata and provenance for one visual asset ID.',{'id':ASSET_ID},['id'],True),
-    'get_visual_capabilities': ('Discover installed Visual version, API, schema, tile types and asset placement options. Read with get_schema before drafting.',{},[],True),
-    'get_schema': ('Get the installed explanation JSON Schema and semantic rules. Read with get_visual_capabilities before drafting.',{},[],True),
+    'get_visual_capabilities': ('Discover installed Visual version, API, schema, tile types and asset placement options. Read with get_schema and its authoring_instructions before drafting or editing.',{},[],True),
+    'get_schema': ('Read authoring_instructions, the installed explanation JSON Schema and semantic rules before drafting or editing. Pair with get_visual_capabilities. Use get_authoring_guide for details.',{},[],True),
+    'get_authoring_guide': (
+        'Read visual authoring guidance by section. Use instructions for the compact rules alone, composition for layout and density, or review for the pre-save checklist.',
+        {'section': {'type': 'string', 'enum': list(AUTHORING_GUIDE)}}, ['section'], True),
     'search_explanations': ('Search active document text and metadata. Ranked by subject match. Empty query lists the live catalog; use offset for additional pages. Archived documents are never returned.',{'query':{'type':'string','maxLength':200},**PAGE},[],True),
     'search_archived_explanations': ('Search archived documents only. Use only for an explicit archive/recovery request by an authenticated administrator or manager. Requires the current server-generated chat_turn; unavailable for unbound direct MCP sessions.',{'query':{'type':'string','maxLength':200},**PAGE},[],True),
     'get_explanation': ('Read the complete declarative JSON document and its revision. Omit revision for the latest; pass a revision to read historical content. Returns source_id, source_digest and available localizations with stale flags. Compare candidates before selecting.',{'id':DOC_ID,'revision':REV},['id'],True),
-    'validate_explanation': ('Validate a complete reviewed draft without persisting or displaying it. Checks structural and semantic invariants, not factual accuracy or rendered layout. Repair errors in memory.',{'document':SCHEMA},None,True),
-    'save_explanation': ('Save a reviewed and validated document, not experimental drafts. For a new ID pass null revision; for existing ID pass its current revision. For translations use source ID plus --l10n-- plus lowercase locale, and translation.source_id/source_digest from the source. Does not change the selected ID; updating the selected document refreshes followers.',{'document':SCHEMA,'expected_revision':NEW_REV},None,False),
-    'replace_tile': ('Replace one existing tile by matching its ID. Validates the entire resulting document and requires the current revision.',{'id':DOC_ID,'tile':TILE,'expected_revision':REV},None,False),
+    'validate_explanation': ('Validate a complete draft reviewed against get_schema authoring_instructions without persisting or displaying it. Checks structural and semantic invariants, not factual accuracy or rendered layout. Repair errors in memory.',{'document':SCHEMA},None,True),
+    'save_explanation': ('Apply get_schema authoring_instructions and validate before saving a reviewed document. For a new ID pass null revision; for existing ID pass its current revision. For translations use source ID plus --l10n-- plus lowercase locale, and translation.source_id/source_digest from the source. Does not change the selected ID; updating the selected document refreshes followers.',{'document':SCHEMA,'expected_revision':NEW_REV},None,False),
+    'replace_tile': ('Read get_schema authoring_instructions before replacing a tile by ID. Validates the entire resulting document and requires the current revision.',{'id':DOC_ID,'tile':TILE,'expected_revision':REV},None,False),
     'list_revisions': ('List immutable revisions of a document, newest first.',{'id':DOC_ID,**PAGE},['id'],True),
     'archive_explanation': ('Archive a document, removing it from normal search and clearing the shared display if selected. Requires current revision. History is retained.',{'id':DOC_ID,'expected_revision':REV},None,False),
     'restore_revision': ('Restore content from an existing revision as a new current revision, including unarchiving. Requires current expected_revision.',{'id':DOC_ID,'revision':REV,'expected_revision':REV},None,False),
@@ -80,8 +99,14 @@ class Tools:
         return registry().get(id)
     def get_visual_capabilities(self):
         return {**capabilities(), **version_info()}
+    def get_authoring_guide(self, section):
+        if not isinstance(section, str) or section not in AUTHORING_GUIDE:
+            raise ValidationError('Unknown authoring guide section.')
+        return {'section': section, 'guidance': AUTHORING_GUIDE[section]}
     def get_schema(self):
-        return {'schema':SCHEMA,'semantic_rules':['Unique tile IDs.','Each table row matches header width.','Automatic diagrams: see get_visual_capabilities for layout and object rules.', 'Quantitative tiles: see get_visual_capabilities for data, provenance and chart constraints.', 'Graph nodes fit within 600×220 coordinates, do not overlap, and labels fit.','Graph edges reference distinct existing nodes; no duplicate edges.','96 KiB maximum encoded document. Plain text and registered asset IDs only. Use search_assets to discover icons; never embed SVG or external URLs.','Desktop grid has 12 columns; span 2–12. Use sequence for ordered participant exchanges, flow for short non-interparticipant stages, graph for connectivity, cycle or loop for recurrence, hierarchy for trees, architecture for layers, packet-header for bit fields, segmented-range for intervals, and line-chart regions/events for phases and annotated samples.','Search and revision history are paginated, at most 100 records per call.','Author sources in English by default. Translations carry translation.source_id and translation.source_digest from get_explanation; use <source-id>--l10n--<lowercase-language>. Keep tile IDs and structure; translate text and adapt graph labels to fit. A changed source makes translations stale.']}
+        return {'authoring_instructions': AUTHORING_GUIDE['instructions'],
+                'authoring_guide': {'tool': 'get_authoring_guide', 'sections': list(AUTHORING_GUIDE)},
+                'schema':SCHEMA,'semantic_rules':['Unique tile IDs.','Each table row matches header width.','Automatic diagrams: see get_visual_capabilities for layout and object rules.', 'Quantitative tiles: see get_visual_capabilities for data, provenance and chart constraints.', 'Graph nodes fit within 600×220 coordinates, do not overlap, and labels fit.','Graph edges reference distinct existing nodes; no duplicate edges.','96 KiB maximum encoded document. Plain text and registered asset IDs only. Use search_assets to discover icons; never embed SVG or external URLs.','Desktop grid has 12 columns; span 2–12. Use sequence for ordered participant exchanges, flow for short non-interparticipant stages, graph for connectivity, cycle or loop for recurrence, hierarchy for trees, architecture for layers, packet-header for bit fields, segmented-range for intervals, and line-chart regions/events for phases and annotated samples.','Search and revision history are paginated, at most 100 records per call.','Author sources in English by default. Translations carry translation.source_id and translation.source_digest from get_explanation; use <source-id>--l10n--<lowercase-language>. Keep tile IDs and structure; translate text and adapt graph labels to fit. A changed source makes translations stale.']}
     def search_explanations(self,query='',limit=30,offset=0):
         return self.documents.search(query,limit,offset,False)
     def search_archived_explanations(self,query='',limit=30,offset=0):

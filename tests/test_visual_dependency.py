@@ -65,7 +65,8 @@ class VisualDependencyTests(unittest.TestCase):
         for name in ('tiles.css','renderer.js','charts.js','charts.css','diagrams.js',
                      'diagrams.css','visual-assets.js','visual-assets.css',
                      'tile-layout.js','sheet-layout.js','semantic-layout.js','joint-layout.js',
-                     'tile-layout.css','sheet-layout.css'):
+                     'tile-layout.css','sheet-layout.css','formation-layout.js','camera.js',
+                     'spatial-canvas.js','spatial-canvas.css'):
             actual=(ROOT/'static'/STATIC_ASSETS['/'+name]).resolve()
             self.assertEqual(actual,ROOT/'visual/static'/name)
             self.assertTrue(actual.is_file())
@@ -75,7 +76,8 @@ class VisualDependencyTests(unittest.TestCase):
         self.assertIn('COPY visual/neon_visual /app/visual/neon_visual',recipe)
         self.assertIn('PYTHONPATH=/app/core:/app:/app/visual',recipe)
         for name in ('tile-layout.js','sheet-layout.js','semantic-layout.js','joint-layout.js',
-                     'tile-layout.css','sheet-layout.css'):
+                     'tile-layout.css','sheet-layout.css','formation-layout.js','camera.js',
+                     'spatial-canvas.js','spatial-canvas.css'):
             self.assertIn('visual/static/'+name,recipe)
         core=ROOT/'core/deploy/Dockerfile'
         if core.is_file():

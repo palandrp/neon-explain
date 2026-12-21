@@ -34,4 +34,7 @@ resize(1200,850);flush();assert.equal(fits,5);
 resize(1200,785);assert.equal(timers.size,0);
 resize(1201,785);flush();assert.equal(fits,6);
 resize(1201,690);flush();assert.equal(fits,7);
+// The spatial camera owns resizing, without resetting its world layout.
+vm.runInContext('explainCanvas={}',context);
+resize(1920,1080);resize(390,844);flush();assert.equal(fits,7);
 console.log('Explain viewport resize contracts passed');

@@ -173,7 +173,7 @@ function confirmExplanationDelete(record){
 function explainSheet(record,following=true) {
   if(!record)return `<div id="explain-sheet"><header class="ex-heading"><div><div class="ex-kicker">NEON // EXPLAIN</div><h1>No explanation selected</h1></div><div class="ex-controls"><button data-ex-follow="1" aria-pressed="${following}">${following?'● Following agent':'○ Local preview'}</button><button data-ex-focus="1" aria-keyshortcuts="F" title="Toggle focus (F)">${document.body.classList.contains('ex-focus')?'Exit focus':'Focus view'}</button>${session?.user?.role==='admin'?`<button data-ex-chat="1" aria-keyshortcuts="A" title="Toggle agent chat (A)" aria-controls="ex-chat-panel" aria-expanded="${exChatOpen}">Agent chat</button>`:''}<button data-nav="catalog" aria-keyshortcuts="C" title="Open catalog (C)">Catalog ↗</button></div></header><div class="empty">Open an explanation from the catalog or ask the agent to show one.</div><footer class="ex-footer"><span id="ex-connection">${following?'Following shared display':'Local preview'}</span></footer></div>`;
   const d=record.document;
-  return `<div id="explain-sheet" lang="${explainEsc(d.language)}"><header class="ex-heading"><div><div class="ex-kicker">NEON // EXPLAIN <span> / ${explainEsc(d.id)} · r${record.revision}</span>${authorLabel(record)}</div><h1>${explainEsc(d.title)}</h1><p>${explainEsc(d.subtitle)}</p></div><div class="ex-controls">${localeControl(record)}${revisionExportControl()}${deleteExplanationControl(record)}<button data-ex-follow="1" aria-pressed="${following}">${following?'● Following agent':'○ Local preview'}</button><button data-ex-focus="1" aria-keyshortcuts="F" title="Toggle focus (F)">${document.body.classList.contains('ex-focus')?'Exit focus':'Focus view'}</button>${session?.user?.role==='admin'?`<button data-ex-chat="1" aria-keyshortcuts="A" title="Toggle agent chat (A)" aria-controls="ex-chat-panel" aria-expanded="${exChatOpen}">Agent chat</button>`:''}<button data-nav="catalog" aria-keyshortcuts="C" title="Open catalog (C)">Catalog ↗</button></div></header><div class="ex-grid">${d.tiles.map(NEONVisual.renderTile).join('')}</div><footer class="ex-footer"><span>${d.tiles.length} tiles · Schema v${d.schema_version} · <span id="ex-connection">${explainPollFailed?'Display sync unavailable':following?'Following shared display':'Local preview'}</span></span><details><summary>Sources (${d.sources.length})</summary><ul>${d.sources.map(x=>`<li>${explainEsc(x)}</li>`).join('')}</ul></details></footer></div>`;
+  return `<div id="explain-sheet" lang="${explainEsc(d.language)}"><header class="ex-heading"><div><div class="ex-kicker">NEON // EXPLAIN <span> / ${explainEsc(d.id)} · r${record.revision}</span>${authorLabel(record)}</div><h1>${explainEsc(d.title)}</h1><p>${explainEsc(d.subtitle)}</p></div><div class="ex-controls">${explainViewControls()}${localeControl(record)}${revisionExportControl()}${deleteExplanationControl(record)}<button data-ex-follow="1" aria-pressed="${following}">${following?'● Following agent':'○ Local preview'}</button><button data-ex-focus="1" aria-keyshortcuts="F" title="Toggle focus (F)">${document.body.classList.contains('ex-focus')?'Exit focus':'Focus view'}</button>${session?.user?.role==='admin'?`<button data-ex-chat="1" aria-keyshortcuts="A" title="Toggle agent chat (A)" aria-controls="ex-chat-panel" aria-expanded="${exChatOpen}">Agent chat</button>`:''}<button data-nav="catalog" aria-keyshortcuts="C" title="Open catalog (C)">Catalog ↗</button></div></header><button class="ex-return" data-ex-return="1" type="button" hidden>← Back to canvas</button><p class="ex-view-error" role="status" hidden>Canvas unavailable. Showing the sheet.</p><div class="ex-grid">${d.tiles.map(NEONVisual.renderTile).join('')}</div><footer class="ex-footer"><span>${d.tiles.length} tiles · Schema v${d.schema_version} · <span id="ex-connection">${explainPollFailed?'Display sync unavailable':following?'Following shared display':'Local preview'}</span></span><details><summary>Sources (${d.sources.length})</summary><ul>${d.sources.map(x=>`<li>${explainEsc(x)}</li>`).join('')}</ul></details></footer></div>`;
 }
 function catalogRows(list){return list.length?list.map(m=>`<button class="ex-catalog-card" data-ex-open="${explainEsc(m.id)}"><span class="ex-kicker">${explainEsc(m.id)} · r${m.revision}</span><strong>${explainEsc(m.title)}</strong><span>${explainEsc(m.subtitle)}</span><small>${m.tile_count} tiles · ${explainEsc((m.languages||[m.language]).map(l=>l.toUpperCase()).join(' / '))} · ${explainEsc(m.tags.join(' / '))}${authorLabel(m)}</small></button>`).join(''):'<div class="empty">No matching explanations.</div>'}
 function catalogPagination(list){return `<div class="tools"><button data-ex-page="prev" ${catalogOffset===0?'disabled':''}>Previous</button><span>${list.length?`${catalogOffset+1}–${catalogOffset+list.length}`:'No results on this page'}</span><button data-ex-page="next" ${list.length<catalogPageSize?'disabled':''}>Next</button></div>`}
@@ -290,34 +290,131 @@ function explainChatContext(){
     focus_mode:document.body.classList.contains('ex-focus')},view:{mode:explainFollow?'following':'local_preview',
     document_id:explainRecord?.document.id??null,revision:explainRecord?.revision??null}};
 }
-// Explain owns the mount lifecycle; Visual owns all adaptive geometry.
-let explainLayoutStop=null, explainLayoutWatch=null, explainResizeTimer=null;
+// View preferences are local to this browser. The reading override and camera
+// belong to a single document revision and never change the shared display.
+const explainViewKey='neon.explain.view';
+let explainViewPreference=null, explainReading=false, explainSavedView=null, explainViewDocument=null;
+let explainLayoutStop=null, explainLayoutWatch=null, explainResizeTimer=null, explainCanvas=null;
+let explainPrinting=false, explainCanvasFailed=false;
+function preferredExplainView(){
+  if(explainViewPreference)return explainViewPreference;
+  const query=new URLSearchParams(window.location?.search||'').get('spatial');
+  if(query==='1'||query==='0')return explainViewPreference=query==='1'?'canvas':'sheet';
+  try{
+    const saved=window.localStorage.getItem(explainViewKey);
+    if(saved==='canvas'||saved==='sheet')return explainViewPreference=saved;
+  }catch{} // Storage may be disabled.
+  return explainViewPreference=window.innerWidth<=760?'sheet':'canvas';
+}
+function explainViewControls(){
+  if(typeof NEONSpatialCanvas==='undefined')return '';
+  return '<span class="ex-view-switch" role="group" aria-label="Explanation view">'+
+    '<button type="button" data-ex-view="sheet" aria-pressed="false">Sheet</button>'+
+    '<button type="button" data-ex-view="canvas" aria-pressed="false">Canvas</button></span>';
+}
+function updateExplainViewControls(sheet){
+  const group=sheet.querySelector('.ex-view-switch');
+  if(!group)return;
+  group.hidden=explainReading;
+  const back=sheet.querySelector('[data-ex-return]');
+  back.hidden=!explainReading;
+  const active=explainCanvas?'canvas':'sheet';
+  for(const b of group.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.exView===active));
+}
+function switchExplainView(mode){
+  if(page!=='dashboard'||!explainRecord||explainPrinting||!['sheet','canvas'].includes(mode))return;
+  const previous=preferredExplainView();
+  const retry=explainCanvasFailed;
+  explainCanvasFailed=false;explainReading=false;explainViewPreference=mode;
+  if(retry||Boolean(explainCanvas)!==(mode==='canvas'))fitExplainSheet();
+  if(mode==='canvas'&&!explainCanvas){explainViewPreference=previous;return}
+  try{window.localStorage.setItem(explainViewKey,mode)}catch{}
+}
+function readExplainCloud(index){
+  if(!explainCanvas||explainPrinting)return;
+  explainReading=true;
+  fitExplainSheet();
+  const back=document.querySelector('#explain-sheet [data-ex-return]');
+  back?.focus({preventScroll:true});
+  const tile=Number.isInteger(index)?document.querySelector('#explain-sheet .ex-grid')?.children[index]:null;
+  (tile||back)?.scrollIntoView({block:'start'});
+}
+function returnToExplainCanvas(){
+  if(!explainReading||explainPrinting)return;
+  explainReading=false;fitExplainSheet();
+  const viewport=document.querySelector('#explain-sheet .ex-spatial-viewport');
+  viewport?.focus({preventScroll:true});
+  viewport?.closest('.ex-spatial-shell')?.scrollIntoView({block:'nearest'});
+}
 function stopExplainLayout(){
   scrollTraceNote("layout-stop");
   clearTimeout(explainResizeTimer);explainResizeTimer=null;
   explainLayoutWatch?.disconnect();explainLayoutWatch=null;
-  const stop=explainLayoutStop;explainLayoutStop=null;stop?.();
+  if(explainCanvas)explainSavedView=explainCanvas.getView();
+  const stop=explainLayoutStop;explainLayoutStop=null;explainCanvas=null;stop?.();
 }
-function mountExplainLayout(){
-  const grid=document.querySelector('#explain-sheet .ex-grid');
-  if(!grid?.isConnected||!grid.children.length||matchMedia('print').matches||
-     typeof NEONSheetLayout==='undefined'||typeof NEONJointLayout==='undefined')return;
+function mountExplainLayout(grid,spatial){
+  if(!grid?.isConnected||!grid.children.length||explainPrinting||matchMedia('print').matches)return false;
   try{
-    explainLayoutStop=NEONSheetLayout.observe(grid,{jointPlanner:NEONJointLayout.compose});
+    if(spatial){
+      explainCanvas=NEONSpatialCanvas.mount(grid,{
+        initialView:explainSavedView,onRead:readExplainCloud,
+        onError(error){
+          if(!grid.isConnected)return;
+          stopExplainLayout();explainSavedView=null;
+          showExplainSheetFallback(grid,error);
+        }
+      });
+      explainLayoutStop=explainCanvas.stop;
+    }else{
+      if(typeof NEONSheetLayout==='undefined'||typeof NEONJointLayout==='undefined')return false;
+      explainLayoutStop=NEONSheetLayout.observe(grid,{jointPlanner:NEONJointLayout.compose});
+    }
     // Core can replace its entire shell (including About) without a product hook.
     const watch=new MutationObserver(()=>{
       if(!grid.isConnected&&explainLayoutWatch===watch)stopExplainLayout();
     });
     explainLayoutWatch=watch;
     for(let el=grid.parentElement;el;el=el.parentElement)watch.observe(el,{childList:true});
-  }catch(error){stopExplainLayout();console.warn('Adaptive Visual layout unavailable.',error)}
+    return true;
+  }catch(error){
+    stopExplainLayout();
+    if(spatial)throw error;
+    console.warn('Adaptive Visual layout unavailable.',error);return false;
+  }
+}
+function showExplainSheetFallback(grid,error){
+  const sheet=grid.closest('#explain-sheet');
+  if(!sheet)return;
+  explainCanvasFailed=true;
+  console.warn('Spatial Visual layout unavailable.',error);
+  fitExplainTypography();mountExplainLayout(grid,false);updateExplainViewControls(sheet);
+  const message=sheet.querySelector('.ex-view-error');
+  if(message)message.hidden=false;
 }
 function fitExplainSheet(){
   scrollTraceNote("layout-fit-start");
-  // Measure the legacy grid once for typography, then let Visual compose at that scale.
-  // Never run the typography search against stale adaptive placement or resize probes.
-  stopExplainLayout();
-  try{fitExplainTypography()}finally{mountExplainLayout();scrollTraceNote("layout-fit-end")}
+  try{
+    stopExplainLayout();
+    const sheet=document.getElementById('explain-sheet');
+    if(!sheet||explainPrinting||matchMedia('print').matches)return;
+    const key=explainRecord?JSON.stringify([explainRecord.document.id,explainRecord.revision]):null;
+    if(key!==explainViewDocument){
+      explainViewDocument=key;explainSavedView=null;explainReading=false;explainCanvasFailed=false;
+    }
+    const grid=sheet.querySelector('.ex-grid');
+    if(!grid){fitExplainTypography();return}
+    const message=sheet.querySelector('.ex-view-error');
+    if(message)message.hidden=!explainCanvasFailed;
+    if(typeof NEONSpatialCanvas!=='undefined'&&!explainCanvasFailed&&!explainReading&&preferredExplainView()==='canvas'){
+      sheet.style.setProperty('--ex-scale','1');
+      try{
+        if(mountExplainLayout(grid,true)){updateExplainViewControls(sheet);return}
+      }catch(error){explainSavedView=null;showExplainSheetFallback(grid,error);return}
+    }
+    // Set the reading controls before measuring the unmanaged grid.
+    updateExplainViewControls(sheet);fitExplainTypography();mountExplainLayout(grid,false);
+  }finally{scrollTraceNote("layout-fit-end")}
 }
 // Use spare viewport height for typography; never shrink below the normal layout.
 function fitExplainTypography(){
@@ -342,6 +439,7 @@ let explainViewportWidth=window.innerWidth;
 window.addEventListener('resize',()=>{
   const width=window.innerWidth, widthChanged=width!==explainViewportWidth;
   explainViewportWidth=width;
+  if(explainCanvas||explainPrinting)return;
   // Narrow sheets have no viewport-height typography budget. Mobile browser
   // chrome can change the height during scrolling without changing their layout.
   if(!widthChanged&&width<=1200)return;
@@ -350,21 +448,22 @@ window.addEventListener('resize',()=>{
   clearTimeout(explainResizeTimer);explainResizeTimer=setTimeout(fitExplainSheet,150);
 });
 window.addEventListener('beforeprint',()=>{
-  stopExplainLayout();document.getElementById('explain-sheet')?.style.removeProperty('--ex-scale');
+  explainPrinting=true;stopExplainLayout();document.getElementById('explain-sheet')?.style.removeProperty('--ex-scale');
 });
-window.addEventListener('afterprint',fitExplainSheet);
-document.fonts?.ready.then(fitExplainSheet);
+window.addEventListener('afterprint',()=>{explainPrinting=false;fitExplainSheet()});
+document.fonts?.ready.then(()=>{if(!explainCanvas)fitExplainSheet()});
 function renderUpdatedSheet(){
   scrollTraceNote("sheet-replace");
   stopExplainLayout();
   const active=document.activeElement;
   const key=active?.matches('.ex-controls button')?Object.keys(active.dataset)[0]:null;
+  const view=active?.dataset?.exView;
   const localeFocused=active?.id==='ex-locale';
   const sheet=document.getElementById('explain-sheet');
   if(sheet){sheet.outerHTML=explainSheet(explainRecord,explainFollow);bindLocale();fitExplainSheet()}else renderView();
   if(localeFocused)document.getElementById('ex-locale')?.focus({preventScroll:true});
   if(key)document.querySelectorAll('.ex-controls button').forEach(button=>{
-    if(Object.hasOwn(button.dataset,key))button.focus({preventScroll:true});
+    if(Object.hasOwn(button.dataset,key)&&(!view||button.dataset.exView===view))button.focus({preventScroll:true});
   });
 }
 async function pollExplain(){
@@ -389,6 +488,7 @@ Object.assign(NEON_UI,{
   async enter(p){
     const epoch=++catalogSearchEpoch;clearTimeout(catalogSearchTimer);catalogSearchTimer=null;explainEpoch++;
     catalogFocusOnBind=p==='catalog';
+    if(p!=='dashboard')explainReading=false;
     if(p!=='dashboard'&&p!=='catalog')document.body.classList.remove('ex-focus');
     if(p==='catalog'){
       await loadCatalogPage('',0,epoch,false);
@@ -403,6 +503,8 @@ Object.assign(NEON_UI,{
     }
   },
   async action(d){
+    if(d.exView){switchExplainView(d.exView);return}
+    if(d.exReturn){returnToExplainCanvas();return}
     if(d.exDelete){await confirmExplanationDelete(explainRecord);return}
     if(d.exExport){await openRevisionExport(explainRecord);return}
     if(d.exChat){exChatToggle(!exChatOpen);return}

@@ -611,6 +611,28 @@ with sync_playwright() as p:
     spatial.evaluate("document.querySelector('#view').replaceChildren()")
     spatial.wait_for_function('explainCanvas===null&&explainLayoutStop===null')
     spatial.close()
+    # Both ways of opening a sheet must give the same typography and layout.
+    wide=b.new_page(viewport={'width':2560,'height':1440})
+    wide.on('pageerror',lambda e:errors.append(str(e)))
+    wide.route('http://127.0.0.1:9999/**',lambda route:route.fulfill(status=200,content_type='text/html',body=spatial_html))
+    wide.goto('http://127.0.0.1:9999/?spatial=0')
+    def sheet_geometry():
+        return wide.locator('.ex-grid.ex-sheet-active').evaluate("""async grid=>{
+          await document.fonts.ready;
+          await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+          const origin=grid.getBoundingClientRect();
+          return {scale:getComputedStyle(grid).getPropertyValue('--ex-scale'),
+            tiles:Array.from(grid.children,t=>{
+              const b=t.getBoundingClientRect();
+              return [b.left-origin.left,b.top-origin.top,b.width,b.height];
+            })};
+        }""")
+    direct=sheet_geometry()
+    wide.get_by_role('button',name='Canvas',exact=True).click()
+    wide.get_by_role('button',name='Read this cloud as a sheet').click()
+    assert sheet_geometry()==direct
+    assert wide.locator('[data-ex-return]').is_visible()
+    wide.close()
     mobile=b.new_page(viewport={'width':320,'height':640})
     mobile.on('pageerror',lambda e:errors.append(str(e)))
     mobile.route('http://127.0.0.1:9999/**',lambda route:route.fulfill(status=200,content_type='text/html',body=spatial_html))

@@ -312,12 +312,12 @@ function explainViewControls(){
     '<button type="button" data-ex-view="sheet" aria-pressed="false">Sheet</button>'+
     '<button type="button" data-ex-view="canvas" aria-pressed="false">Canvas</button></span>';
 }
-function updateExplainViewControls(sheet){
+function updateExplainViewControls(sheet,reading=explainReading){
   const group=sheet.querySelector('.ex-view-switch');
   if(!group)return;
-  group.hidden=explainReading;
+  group.hidden=reading;
   const back=sheet.querySelector('[data-ex-return]');
-  back.hidden=!explainReading;
+  back.hidden=!reading;
   const active=explainCanvas?'canvas':'sheet';
   for(const b of group.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.exView===active));
 }
@@ -412,8 +412,15 @@ function fitExplainSheet(){
         if(mountExplainLayout(grid,true)){updateExplainViewControls(sheet);return}
       }catch(error){explainSavedView=null;showExplainSheetFallback(grid,error);return}
     }
-    // Set the reading controls before measuring the unmanaged grid.
-    updateExplainViewControls(sheet);fitExplainTypography();mountExplainLayout(grid,false);
+    // Measure both entry paths with the same header. The temporary return
+    // button must not reduce the sheet's type scale or change tile widths.
+    const restoreFocus=explainReading&&document.activeElement?.matches('[data-ex-return]');
+    updateExplainViewControls(sheet,false);
+    try{fitExplainTypography()}finally{
+      if(explainReading)updateExplainViewControls(sheet);
+      if(restoreFocus)sheet.querySelector('[data-ex-return]')?.focus({preventScroll:true});
+    }
+    mountExplainLayout(grid,false);
   }finally{scrollTraceNote("layout-fit-end")}
 }
 // Use spare viewport height for typography; never shrink below the normal layout.

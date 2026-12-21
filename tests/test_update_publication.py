@@ -87,11 +87,11 @@ case "$*" in
     printf '%s' "$LIVE_PUBLIC";;
   'compose --profile publication config --format json')
     echo desired-config >> "$CALL_LOG"
-    "$PYTHON" -c 'import json,os; print(json.dumps({"services":{"app":{"image":"neon-explain:0.1.33","environment":{"PUBLIC_URL":os.environ["SAVED_PUBLIC"]}}}}))';;
+    "$PYTHON" -c 'import json,os; print(json.dumps({"services":{"app":{"image":"neon-explain:0.1.34","environment":{"PUBLIC_URL":os.environ["SAVED_PUBLIC"]}}}}))';;
   'inspect --format {{.Image}} app-id')
     echo live-image >> "$CALL_LOG"
     echo "$LIVE_IMAGE";;
-  'image inspect --format {{.Id}} neon-explain:0.1.33')
+  'image inspect --format {{.Id}} neon-explain:0.1.34')
     echo saved-image >> "$CALL_LOG"
     echo "$SAVED_IMAGE";;
   'compose up -d --no-build --pull never --no-deps --force-recreate --wait --wait-timeout 120 app')

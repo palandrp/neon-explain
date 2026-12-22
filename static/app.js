@@ -342,9 +342,7 @@ function readExplainCloud(index){
 function returnToExplainCanvas(){
   if(!explainReading||explainPrinting)return;
   explainReading=false;fitExplainSheet();
-  const viewport=document.querySelector('#explain-sheet .ex-spatial-viewport');
-  viewport?.focus({preventScroll:true});
-  viewport?.closest('.ex-spatial-shell')?.scrollIntoView({block:'nearest'});
+  explainCanvas?.focusViewport?.();
 }
 function stopExplainLayout(){
   scrollTraceNote("layout-stop");
@@ -353,11 +351,34 @@ function stopExplainLayout(){
   if(explainCanvas)explainSavedView=explainCanvas.getView();
   const stop=explainLayoutStop;explainLayoutStop=null;explainCanvas=null;stop?.();
 }
+// The host owns the document controls. Only their measured clearances cross
+// the canvas boundary, including after a locale or viewport change.
+function prepareCanvasHost(sheet){
+  const heading=sheet.querySelector('.ex-heading'),footer=sheet.querySelector('.ex-footer');
+  const measure=()=>{
+    sheet.style.setProperty('--neon-canvas-top',Math.ceil(heading.getBoundingClientRect().height)+'px');
+    sheet.style.setProperty('--ex-footer-height',Math.ceil(footer.getBoundingClientRect().height)+'px');
+  };
+  const observer=new ResizeObserver(measure);
+  sheet.classList.add('ex-canvas-host');
+  observer.observe(heading,{box:'border-box'});
+  observer.observe(footer,{box:'border-box'});
+  measure();
+  return ()=>{
+    observer.disconnect();
+    sheet.classList.remove('ex-canvas-host');
+    sheet.style.removeProperty('--neon-canvas-top');
+    sheet.style.removeProperty('--ex-footer-height');
+  };
+}
 function mountExplainLayout(grid,spatial){
   if(!grid?.isConnected||!grid.children.length||explainPrinting||matchMedia('print').matches)return false;
   try{
     if(spatial){
-      explainCanvas=NEONSpatialCanvas.mount(grid,{
+      const fill=NEONSpatialCanvas.supportsFill===true;
+      const release=fill?prepareCanvasHost(grid.parentElement):null;
+      explainLayoutStop=release;
+      explainCanvas=NEONSpatialCanvas.mount(grid,{fill,
         initialView:explainSavedView,onRead:readExplainCloud,
         onError(error){
           if(!grid.isConnected)return;
@@ -365,7 +386,8 @@ function mountExplainLayout(grid,spatial){
           showExplainSheetFallback(grid,error);
         }
       });
-      explainLayoutStop=explainCanvas.stop;
+      const stop=explainCanvas.stop;
+      explainLayoutStop=()=>{try{stop()}finally{release?.()}};
     }else{
       if(typeof NEONSheetLayout==='undefined'||typeof NEONJointLayout==='undefined')return false;
       explainLayoutStop=NEONSheetLayout.observe(grid,{jointPlanner:NEONJointLayout.compose});

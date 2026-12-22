@@ -546,6 +546,39 @@ with sync_playwright() as p:
     spatial.evaluate('async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))}')
     spatial.evaluate('window.originalCanvas=explainCanvas;window.originalPlan=JSON.stringify(explainCanvas.getPlan());window.originalDocument=JSON.stringify(explainRecord.document)')
     assert spatial.locator('.ex-tile').count()==len(SEED['tiles'])
+    def canvas_bounds():
+        return spatial.evaluate("""async()=>{
+          await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+          const rect=s=>document.querySelector(s).getBoundingClientRect();
+          const header=rect('.ex-heading'),host=rect('.ex-canvas-host');
+          const grid=rect('.ex-grid'),tools=rect('.ex-spatial-tools');
+          const viewport=rect('.ex-spatial-viewport');
+          return {header:header.toJSON(),top:header.top-viewport.top,
+            gap:innerHeight-viewport.bottom, height:viewport.height,
+            fills:Math.abs(host.height-viewport.height)<=2,
+            fits:grid.top>=header.bottom-1&&grid.bottom<=tools.top+1,
+            surface:document.querySelector('.ex-grid').style.transform};
+        }""")
+    assert spatial.evaluate('NEONSpatialCanvas.supportsFill===true')
+    normal=canvas_bounds()
+    assert normal['fills'] and normal['fits'] and abs(normal['top'])<=1, normal
+    assert 0<=normal['gap']<=2, normal
+    spatial.evaluate('explainCanvas.pan(75,-40)')
+    moved=canvas_bounds()
+    assert normal['header']==moved['header'] and normal['surface']!=moved['surface']
+    spatial.evaluate('explainCanvas.overview()')
+    spatial.get_by_role('button',name='Focus view',exact=True).click()
+    focused=canvas_bounds()
+    assert focused['fills'] and focused['fits'] and 0<=focused['gap']<=2, focused
+    assert focused['height']>normal['height'] and focused['height']>=1078, focused
+    spatial.set_viewport_size({'width':2560,'height':1440})
+    large=canvas_bounds()
+    assert large['fills'] and large['fits'] and large['height']>=1438, large
+    assert 0<=large['gap']<=2, large
+    spatial.set_viewport_size({'width':1920,'height':1080})
+    spatial.get_by_role('button',name='Exit focus',exact=True).click()
+    assert canvas_bounds()['height']==normal['height']
+    spatial.evaluate('window.originalCanvas=explainCanvas')
     spatial.get_by_role('button',name='Zoom in').click()
     spatial.set_viewport_size({'width':390,'height':844})
     spatial.wait_for_timeout(350)
@@ -565,6 +598,7 @@ with sync_playwright() as p:
     read_button.click()
     spatial.wait_for_selector('.ex-grid.ex-sheet-active')
     assert back_button.is_visible() and not spatial.locator('.ex-spatial-shell').count()
+    assert not spatial.locator('.ex-canvas-host').count()
     assert spatial.evaluate("!localStorage.getItem(explainViewKey)&&explainFollow&&JSON.stringify(explainDisplay)===displayBefore")
     assert spatial.evaluate("liveTiles.every((tile,i)=>document.querySelector('.ex-grid').children[i]===tile)")
     back_button.click()

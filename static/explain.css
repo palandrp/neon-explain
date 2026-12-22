@@ -118,3 +118,73 @@ body .side,body .top,.ex-controls,.guide-start,.guide-page{display:none!importan
 #ex-delete-form .ex-delete-option input{margin:2px 0 0}
 #ex-delete-form button:disabled{opacity:.5;cursor:not-allowed}
 #ex-catalog-archive[aria-pressed=true]{border-color:var(--cyan);color:var(--cyan)}
+
+/* Canvas chrome stays in screen coordinates. The document and its controls
+   remain siblings of the rendering surface, including during view changes. */
+@media screen{
+  .main:has(#explain-sheet.ex-canvas-host){
+    display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;
+    padding:0
+  }
+  .main:has(#explain-sheet.ex-canvas-host)>.top{margin:14px 18px 7px}
+  .shell:has(#explain-sheet.ex-canvas-host){min-height:100dvh}
+  .main:has(#explain-sheet.ex-canvas-host)>#view{display:flex;flex-direction:column;flex:1;min-width:0}
+  #explain-sheet.ex-canvas-host{
+    position:relative;isolation:isolate;margin:0;flex:1;display:flex;flex-direction:column;
+    --ex-chat-space:env(safe-area-inset-bottom,0px);--ex-footer-space:0px;
+    --neon-canvas-bottom:calc(var(--ex-chat-space) + var(--ex-footer-space))
+  }
+  .ex-canvas-host>.ex-heading,.ex-canvas-host>.ex-footer{
+    position:relative;z-index:2;pointer-events:none;margin:0;padding:10px;gap:10px
+  }
+  .ex-canvas-host>.ex-heading{
+    z-index:3;align-items:flex-start;margin-bottom:200px
+  }
+  .ex-canvas-host>.ex-heading>div,.ex-canvas-host>.ex-footer{
+    border:1px solid #8daed62e;border-radius:10px;background:rgba(13,21,33,.78);
+    backdrop-filter:blur(12px);box-shadow:0 3px 14px #0002
+  }
+  .ex-canvas-host>.ex-heading>div{pointer-events:auto}
+  .ex-canvas-host>.ex-heading>div:first-child{flex:0 1 auto;max-width:100%;padding:9px 13px}
+  .ex-canvas-host .ex-heading h1{font-size:clamp(18px,1.15vw,26px);letter-spacing:-.03em;margin:4px 0}
+  .ex-canvas-host .ex-heading p{font-size:12px}
+  .ex-canvas-host .ex-controls{gap:4px;padding:5px;flex:0 1 auto}
+  .ex-canvas-host .ex-controls button{white-space:nowrap}
+  .ex-canvas-host .ex-controls .ex-view-switch{flex-shrink:0}
+  .ex-canvas-host .ex-controls button:not([aria-pressed=true]){background:transparent;border-color:transparent}
+  .ex-canvas-host .ex-controls button:hover{background:var(--panel2);border-color:var(--line)}
+  .ex-canvas-host>.ex-footer{
+    pointer-events:auto;align-items:center;gap:14px;align-self:flex-end;
+    margin:auto 10px calc(10px + var(--ex-chat-space)) 10px;padding:9px 12px;
+    min-height:42px;max-width:calc(100% - 20px);font-size:11px
+  }
+  .ex-canvas-host .ex-footer ul{
+    position:absolute;bottom:100%;right:0;max-height:45dvh;overflow:auto;
+    width:min(60ch,calc(100vw - 40px));padding:12px 16px 12px 28px;
+    border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--text)
+  }
+}
+@media screen and (max-width:1900px){
+  #view:has(>.ex-chat-panel:not([hidden]))>.ex-canvas-host{--ex-chat-space:calc(42px + max(12px,env(safe-area-inset-bottom)))}
+}
+@media screen and (max-width:1100px){
+  #explain-sheet.ex-canvas-host{--ex-footer-space:calc(var(--ex-footer-height,42px) + 8px)}
+  .ex-canvas-host>.ex-heading{flex-wrap:wrap;gap:6px;padding:8px}
+  .ex-canvas-host .ex-controls{justify-content:flex-start}
+  .ex-canvas-host>.ex-footer{font-size:10px;padding:6px 8px;min-height:32px;flex-wrap:wrap;gap:6px}
+}
+
+@media screen and (max-width:760px){
+  .shell:has(#explain-sheet.ex-canvas-host){display:flex;flex-direction:column}
+  .main:has(#explain-sheet.ex-canvas-host){min-height:0;flex:1}
+  .ex-canvas-host>.ex-heading>div:first-child{padding:6px 9px}
+  .ex-canvas-host .ex-controls{padding:3px;gap:3px}
+  .ex-canvas-host .ex-controls button{padding-inline:6px}
+  .main:has(#explain-sheet.ex-canvas-host)>.top{margin:8px}
+  .ex-canvas-host>.ex-heading{margin-bottom:150px}
+  .ex-canvas-host>.ex-footer{align-self:stretch;justify-content:space-between}
+}
+@media screen and (max-width:370px){
+  /* The camera toolbar wraps to two rows. */
+  .ex-canvas-host>.ex-heading{margin-bottom:220px}
+}

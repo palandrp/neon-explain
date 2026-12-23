@@ -155,7 +155,7 @@ def reply(payload, *, owner=None, request_id=None, context=None, trace=None, jou
             messages = [m if m['role'] == 'user' else {'role': 'assistant', 'content': COMMAND_RECEIPT} for m in messages]
         # Both reply modes carry an authenticated turn for privileged archive discovery.
         if journal is not None:
-            journal.open()
+            journal.open(context)
         messages = gateway_messages(messages, context, journal.id if journal is not None and journal.active else None)
         body = json.dumps({'model': model, 'stream': request_id is not None,
                            'messages': [{'role': 'system', 'content': chat_instructions(mode)}, *messages]}, ensure_ascii=False).encode()

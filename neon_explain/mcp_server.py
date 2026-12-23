@@ -65,6 +65,12 @@ TOOL_SPECS={
     'get_explanation': ('Read the complete declarative JSON document and its revision. Omit revision for the latest; pass a revision to read historical content. Returns source_id, source_digest and available localizations with stale flags. Compare candidates before selecting.',{'id':DOC_ID,'revision':REV},['id'],True),
     'validate_explanation': ('Validate a complete draft reviewed against get_schema authoring_instructions without persisting or displaying it. Checks structural and semantic invariants, not factual accuracy or rendered layout. Repair errors in memory.',{'document':SCHEMA},None,True),
     'save_explanation': ('Apply get_schema authoring_instructions and validate before saving a reviewed document. For a new ID pass null revision; for existing ID pass its current revision. For translations use source ID plus --l10n-- plus lowercase locale, and translation.source_id/source_digest from the source. Does not change the selected ID; updating the selected document refreshes followers.',{'document':SCHEMA,'expected_revision':NEW_REV},None,False),
+    'promote_to_english': (
+        'Only for an explicit request to give the open non-English original an English canonical source. '
+        'Use get_display with chat_turn and get_explanation first. Supply a complete English translation '
+        'with the original ID, references and visual structure, without translation metadata. Requires '
+        'an admin chat turn and no existing variants. Preserves the original language as a linked variant atomically.',
+        {'document':SCHEMA,'expected_revision':REV},['document','expected_revision'],False),
     'replace_tile': ('Read get_schema authoring_instructions before replacing a tile by ID. Validates the entire resulting document and requires the current revision.',{'id':DOC_ID,'tile':TILE,'expected_revision':REV},None,False),
     'list_revisions': ('List immutable revisions of a document, newest first.',{'id':DOC_ID,**PAGE},['id'],True),
     'archive_explanation': ('Archive a document, removing it from normal search and clearing the shared display if selected. Requires current revision. History is retained.',{'id':DOC_ID,'expected_revision':REV},None,False),
@@ -86,7 +92,7 @@ def tool_list(allowed=None):
     return [{'name':name,'description':description,'inputSchema':object_schema(
                 {**props, 'chat_turn': {'type':'string','pattern':'^[0-9a-f]{32}$',
                  'description':'Server-generated chat_turn from the current Explain request. Include it in chat operations.'}} if name in agent_outcome.TAGGED_TOOLS else props,
-                list(props) if required is None else required + (['chat_turn'] if name=='search_archived_explanations' else [])),
+                list(props) if required is None else required + (['chat_turn'] if name in ('search_archived_explanations','promote_to_english') else [])),
              'annotations':{'readOnlyHint':read_only,'destructiveHint':not read_only,'idempotentHint':read_only,'openWorldHint':False}}
             for name,(description,props,required,read_only) in TOOL_SPECS.items() if name in allowed]
 
@@ -126,6 +132,8 @@ class Tools:
         validate(document);return {'valid':True,'id':document['id'],'tile_count':len(document['tiles'])}
     def save_explanation(self,document,expected_revision):
         return self.documents.save(document,expected_revision)
+    def promote_to_english(self,document,expected_revision):
+        return self.documents.promote_to_english(document,expected_revision)
     def replace_tile(self,id,tile,expected_revision):
         return self.documents.replace_tile(id,tile,expected_revision)
     def get_display(self):

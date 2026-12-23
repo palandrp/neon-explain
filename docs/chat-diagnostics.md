@@ -65,9 +65,9 @@ read returned a selection. A later display change does not overwrite it.
 `task_result.save_rejections` lists distinct categories observed during tagged
 catalog saves after rollback. These include `canonical_language_change_blocked`,
 `save_conflict`, `save_validation_failed` and `save_reference_missing`.
-Only the first code identifies the source language guard. For an existing
-non-English source, use the operator localization import with a matching
-original-language variant and an English source. A rejected attempt can
+Only the first code identifies the source language guard. For a single non-English
+source, open it and explicitly request an English canonical version. The
+agent must use `promote_to_english`. Existing families need operator review. A rejected attempt can
 precede a successful retry. Rejections never count as changes. Evidence is
 best effort and excludes untagged calls, invalid RPC arguments and tool errors
 outside catalog saves.

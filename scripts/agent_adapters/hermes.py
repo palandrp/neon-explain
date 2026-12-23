@@ -33,7 +33,7 @@ MCP_URL = 'http://neon-explain-mcp:8090/mcp'
 MCP_SERVER = 'neon_explain'
 REQUIRED_TOOLS = {'get_schema', 'get_visual_capabilities', 'search_explanations',
                   'get_explanation', 'get_display', 'validate_explanation',
-                  'save_explanation', 'show_explanation'}
+                  'save_explanation', 'promote_to_english', 'show_explanation'}
 
 
 def literal(text, key, default=''):

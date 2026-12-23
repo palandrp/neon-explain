@@ -13,7 +13,7 @@ ENTITY = 'agent_turn'
 MCP_ACTOR = 'mcp:neon-explain'
 LEASE_SECONDS = 1200
 TURN_ID = ContextVar('explain_chat_turn', default=None)
-TAGGED_TOOLS = frozenset(('get_display', 'save_explanation', 'replace_tile',
+TAGGED_TOOLS = frozenset(('get_display', 'save_explanation', 'promote_to_english', 'replace_tile',
                           'archive_explanation', 'restore_revision', 'clear_display',
                           'show_explanation', 'search_archived_explanations'))
 MARKERS = frozenset(('TURN_COMPLETE', 'TOOLS_UNAVAILABLE', 'TURN_FAILED',
@@ -40,6 +40,22 @@ def require_active(connection, ident):
     if row is None or row[0] != 'open' or json.loads(row[1])['expires_at'] <= time.time():
         raise Conflict('Chat turn is closed or expired. Send a new request.')
     return row[2]
+
+
+def require_promotion(connection, turn, document, revision):
+    if turn is None:
+        raise Conflict('Promotion requires an administrator chat turn.')
+    actor = require_active(connection, turn)
+    if not connection.execute("SELECT 1 FROM users WHERE id=? AND role='admin' AND enabled=1",
+                              (actor,)).fetchone():
+        raise Conflict('An enabled administrator is required.')
+    row = connection.execute("SELECT after_json FROM audit WHERE entity=? AND entity_id=? AND action='open'",
+                             (ENTITY, turn)).fetchone()
+    target = json.loads(row[0]).get('promotion_target')
+    if not isinstance(document, dict) or not target or target != [document.get('id'), revision]:
+        raise Conflict('Open the current non-English source before requesting promotion.')
+    if not evidence(connection, turn)['probe']:
+        raise Conflict('Check the display with the current chat_turn before promotion.')
 
 
 def require_archive_reader(connection):
@@ -107,13 +123,17 @@ class TurnJournal:
         self.id = request_id if valid_turn(request_id) else secrets.token_hex(16)
         self.active = False
 
-    def open(self):
+    def open(self, context=None):
+        lease = {'expires_at': int(time.time()) + LEASE_SECONDS}
+        view = (context or {}).get('view') or {}
+        if (view.get('document_id') and view['document_id'] == view.get('source_id')
+                and view.get('language') and view['language'] != 'en'):
+            lease['promotion_target'] = [view['document_id'], view['revision']]
         with self.transaction(write=True) as connection:
             if connection.execute('SELECT 1 FROM audit WHERE entity=? AND entity_id=? LIMIT 1',
                                   (ENTITY, self.id)).fetchone():
                 raise Conflict('Chat turn ID has already been used.')
-            self.audit(connection, self.owner, ENTITY, self.id, 'open', None,
-                       {'expires_at': int(time.time()) + LEASE_SECONDS})
+            self.audit(connection, self.owner, ENTITY, self.id, 'open', None, lease)
         self.active = True
 
     def finish(self):
@@ -160,7 +180,7 @@ def outcome(reported, proof=None):
     if status == 'failed':
         if 'canonical_language_change_blocked' in proof.get('save_rejections', ()):
             message = ('Explain blocked a change to the canonical source language. '
-                       'Use the operator localization import to migrate this explanation.')
+                       'Open the original and explicitly request an English canonical version.')
         elif proof['probe']:
             selection = {True: 'The first display check found a selection.',
                          False: 'The shared display was empty at the first check.'}

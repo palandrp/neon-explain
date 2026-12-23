@@ -58,6 +58,9 @@ class LocalCatalog:
                 actor=agent_outcome.require_active(connection, turn)
                 if operation is catalog.save: kwargs['owner_id']=actor
 
+            if operation is catalog.promote_to_english:
+                agent_outcome.require_promotion(connection, turn, *args)
+
             def audit(entity, ident, action, before, after):
                 self._audit(connection, entity, ident, action, before, after)
                 if turn is not None:
@@ -110,6 +113,9 @@ class LocalCatalog:
                 except Exception as error:
                     logging.getLogger(__name__).warning('Save diagnostic unavailable: %s', type(error).__name__)
             raise
+
+    def promote_to_english(self, document, expected_revision):
+        return self._write(catalog.promote_to_english, document, expected_revision)
 
     def replace_tile(self, ident, tile, expected_revision):
         return self._write(catalog.replace_tile, ident, tile, expected_revision, metadata=True, agent=True)

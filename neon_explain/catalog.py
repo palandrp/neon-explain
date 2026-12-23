@@ -189,6 +189,35 @@ def save(c, document, expected_revision, audit, *, allow_stale=False, agent=Fals
     return _write(c,document,old,False,audit,'update' if old else 'create',owner_id=owner_id)
 
 
+def promote_to_english(c, document, expected_revision, audit):
+    """Called inside a single authenticated write transaction."""
+    validate(document)
+    ident = document['id']
+    if document['language'] != 'en' or 'translation' in document:
+        raise ValidationError('Supply the English source document under the original ID.')
+    current = get(c, ident)
+    original = current['document']
+    if type(expected_revision) is not int or current['revision'] != expected_revision:
+        raise Conflict('Revision changed. Read the current explanation.')
+    if current['archived'] or 'translation' in original or original['language'] == 'en':
+        raise Conflict('Promotion requires an active non-English source.')
+    if len(family_rows(c, ident)) != 1:
+        raise Conflict('Localizations already exist, including possible archived variants. Review the family before migration.')
+    if original['sources'] != document['sources'] or visual_signature(original) != visual_signature(document):
+        raise ValidationError('Preserve the original references and visual structure.')
+    if dict(original, language='en') == document:
+        raise ValidationError('Translate the content before changing its language.')
+    localized = dict(original, id=ident + LOCALE_SEPARATOR + original['language'].lower(),
+                     translation={'source_id': ident, 'source_digest': digest(document)})
+    validate(localized)
+    # Only this guarded operation may replace an agent-facing source language.
+    source = save(c, document, expected_revision, audit)
+    variant = save(c, localized, None, audit, agent=True)
+    if display(c)['id'] == ident:
+        _select(c, localized['id'], audit)
+    return {'source': metadata(source), 'localization': metadata(variant)}
+
+
 def replace_tile(c, ident, tile, expected_revision, audit, *, agent=False):
     old=get(c,ident)
     if type(expected_revision) is not int or expected_revision!=old['revision']: raise Conflict('Revision changed. Read current explanation and retry.')

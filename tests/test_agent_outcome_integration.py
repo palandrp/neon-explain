@@ -145,7 +145,7 @@ class TurnIntegrationTests(unittest.TestCase):
         self.assertTrue(proof['first_probe_present'])
         self.assertEqual(proof['save_rejections'], ['canonical_language_change_blocked'])
         self.assertEqual(proof['mutation_count'], 0)
-        self.assertIn('localization import', result['reply'])
+        self.assertIn('English canonical version', result['reply'])
         self.assertNotIn(legacy['id'], json.dumps(proof))
         self.assertNotIn(legacy['title'], json.dumps(proof))
         self.assertEqual(self.tools.get_explanation(legacy['id'])['document'], legacy)
@@ -165,7 +165,7 @@ class TurnIntegrationTests(unittest.TestCase):
             return 'TURN_FAILED'
         result, proof, _ = self.run_gateway(fail)
         self.assertCountEqual(proof['save_rejections'], ['save_conflict', 'save_validation_failed'])
-        self.assertNotIn('localization import', result['reply'])
+        self.assertNotIn('English canonical version', result['reply'])
         self.assertNotIn('first_probe_present', proof)
 
     def test_rejected_attempt_does_not_override_a_successful_retry(self):

@@ -4,6 +4,7 @@ Only fixed phases leave this module. Tool arguments, labels, reasoning and
 heartbeat payloads are not forwarded to the browser.
 """
 import re
+import socket
 import threading
 import time
 from dataclasses import dataclass
@@ -30,17 +31,18 @@ class RequestActivity:
     last_progress: float
     phase: str = 'waiting'
     completed_tools: int = 0
+    control: object = None
 
 
 def _matches(owner, request_id):
     return _active is not None and (_active.owner, _active.request_id) == (owner, request_id)
 
 
-def begin(owner, request_id):
+def begin(owner, request_id, control=None):
     global _active
     with LOCK:
         now = time.monotonic()
-        _active = RequestActivity(owner, request_id, now, now)
+        _active = RequestActivity(owner, request_id, now, now, control=control)
 
 
 def update(owner, request_id, phase):
@@ -189,3 +191,56 @@ def completion(response, deadline, mode, notify, activity=lambda kind: None):
                 else:
                     command += text
     raise StreamError('incomplete_stream', 'Gateway stream ended before completion.')
+
+
+class TurnControl:
+    """Linearize Stop against completion. The gateway socket belongs to this turn."""
+    def __init__(self, journal):
+        self.lock = threading.Lock()
+        self.journal = journal
+        self.sock = None
+        self.stopped = False
+        self.finished = False
+        self.proof = None
+
+    def attach(self, sock):
+        with self.lock:
+            if self.stopped:
+                raise InterruptedError('Chat request stopped.')
+            self.sock = sock
+
+    def seal(self):
+        with self.lock:
+            self.finished = True
+            return self.stopped
+
+    def cancel(self):
+        with self.lock:
+            if self.finished:
+                return False
+            if self.stopped:
+                return True
+            # Serialize with any in-flight SQLite write. Later tagged writes fail closed.
+            if self.journal is not None and self.journal.active:
+                self.proof = self.journal.finish()
+            self.stopped = True
+            if self.sock is not None:
+                try:
+                    self.sock.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+            return True
+
+    def receipt(self, trace):
+        proof = self.proof or {'probe': False, 'mutation_count': 0}
+        trace.step('cancelled')
+        trace.task_result = {'reported_outcome': None, 'status': 'cancelled', **proof}
+        message = ('Stopped. Changes already saved were kept. Check the display.' if proof['mutation_count']
+                   else 'Stopped. No changes were confirmed for this request.')
+        return {'reply': message, 'reply_kind': 'status', 'outcome': 'cancelled'}
+
+
+def cancel(owner, request_id):
+    with LOCK:
+        control = _active.control if _matches(owner, request_id) else None
+    return control is not None and control.cancel()

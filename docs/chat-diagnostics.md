@@ -30,6 +30,23 @@ Example failure classifications: `dns_failure`, `connection_refused`,
 `gateway_rate_limited`, `invalid_json`, `gateway_stream_error`,
 `missing_finish_reason`, `incomplete_stream`, `idle_timeout`, `total_timeout`.
 
+## Interruption and follow-ups
+
+The local administrator can stop their current request with a CSRF-protected
+POST to `/api/explain/chat-stop`. The browser request ID selects the in-flight
+stream. The server closes the separate MCP turn before disconnecting. Changes
+already committed are counted in the original request's `task_result`, with
+status `cancelled`. Direct, untagged MCP calls are independent. A provider
+can take time to detect a disconnect.
+
+The tab sends `previous_id` alongside its bounded chat history. The process
+keeps up to 128 owner-scoped receipts valid for one hour. They include message
+fingerprints, the view identity, revision and fixed result metadata. They
+contain no prompt or reply text. A new turn receives the verified previous
+status, never an old lease. An explicit retry needs the original user message
+in history and the same view and revision. Clearing history, reloading the
+tab or restarting the app breaks the chain.
+
 ## Command outcomes
 
 The latest gateway request carries a server-generated `chat_turn`. The agent

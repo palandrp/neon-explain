@@ -9,10 +9,10 @@ const flush=()=>new Promise(resolve=>setImmediate(resolve));
 function fixture(){
   let reduced=false;
   const input={value:'Show DevOps',disabled:false,focus(){}};
-  const submit={}, clear={}, status={}, activity={}, detail={}, log=[];
-  const elements={'input':input,'[type=submit]':submit,'[data-ex-chat-clear]':clear,'.ex-chat-status':status,'.ex-chat-activity':activity,'.ex-chat-detail':detail};
+  const submit={}, stop={}, clear={}, status={}, activity={}, detail={}, log=[];
+  const elements={'input':input,'[data-ex-chat-stop]':stop,'[type=submit]':submit,'[data-ex-chat-clear]':clear,'.ex-chat-status':status,'.ex-chat-activity':activity,'.ex-chat-detail':detail};
   const pending=[], progress=[], intervals=new Map(), timers=new Map();let seq=0;
-  const sandbox={TextEncoder,crypto:{getRandomValues(a){a.fill(10);return a}},document:{addEventListener(){},querySelector(){return null}},
+  const sandbox={TextEncoder,crypto:{getRandomValues(a){a.fill(++seq);return a}},document:{addEventListener(){},querySelector(){return null}},
     matchMedia:()=>({matches:reduced}),state:{chat_enabled:true},session:{user:{role:'admin'}},page:'catalog',explainFollow:true,explainEpoch:0,
     explainChatContext(){return {context_version:1,viewport:{width:1800,height:900,focus_mode:true},view:{mode:sandbox.explainFollow?'following':'local_preview',document_id:'open-sheet',revision:2}}},
     renderUpdatedSheet(){},pollExplain(){},
@@ -24,7 +24,7 @@ function fixture(){
   vm.runInContext(source+`\nexChatPanel=panel;exChatOpen=true;exChatMessage=(...args)=>log.push(args);`,sandbox);
   const send=()=>vm.runInContext('exChatSend({preventDefault(){}})',sandbox);
   const expire=()=>{assert.equal(timers.size,1);[...timers.values()][0]()};
-  return {input,submit,clear,status,activity,detail,log,pending,progress,intervals,timers,send,expire,panel:sandbox.panel,
+  return {input,submit,stop,clear,status,activity,detail,log,pending,progress,intervals,timers,send,expire,panel:sandbox.panel,
     evaluate:code=>vm.runInContext(code,sandbox),tick:ms=>[...intervals.values()].find(t=>t.ms===ms).fn,
     reduce:value=>{reduced=value},hide:value=>{sandbox.document.hidden=value}};
 }
@@ -48,7 +48,7 @@ function fixture(){
     if(EX_CHAT_FACES.some(face=>EX_CHAT_WORDS.some(word=>(face+' '+word+'...').length>24)))throw Error('Status exceeds slot');
   })()`);
   const first=f.send(); await flush();
-  assert.equal(f.input.disabled,true);assert.equal(f.submit.disabled,true);
+  assert.equal(f.input.disabled,false);assert.equal(f.submit.disabled,false);
   await f.send();assert.equal(f.pending.length,1);
   assert.equal(f.panel.dataset.busy,'true');assert.match(f.pending[0].body.request_id,/^[0-9a-f]{32}$/);
   assert.equal(f.pending[0].body.context.view.document_id,'open-sheet');
@@ -92,5 +92,46 @@ function fixture(){
   preview.input.value='Show another sheet';const sixth=preview.send();await flush();
   preview.pending[1].resolve({reply:'Ready',reply_kind:'status'});await sixth;
   assert.equal(preview.evaluate('explainFollow'),true);
+  const cancelled={reply:'Stopped.',reply_kind:'status',outcome:'cancelled'};
+  const fix=fixture();fix.evaluate("page='dashboard'");
+  const initialSend=fix.send();await flush();
+  assert.equal(fix.stop.hidden,false);assert.equal(fix.input.disabled,false);
+  fix.input.value='Use the original language';
+  const interrupt=fix.send();await flush();
+  assert.equal(fix.pending.length,2);
+  assert.equal(fix.pending[1].url,'/api/explain/chat-stop');
+  assert.equal(fix.pending[1].body.request_id,fix.pending[0].body.request_id);
+  await fix.send();assert.equal(fix.pending.length,2);
+  fix.pending[1].resolve({stopped:true});await interrupt;
+  assert.equal(fix.pending.length,2); // Wait for the original request to release the slot.
+  fix.pending[0].resolve(cancelled);await flush();
+  assert.equal(fix.pending.length,3);
+  const next=fix.pending[2].body;
+  assert.equal(next.previous_id,fix.pending[0].body.request_id);
+  assert.notEqual(next.request_id,next.previous_id);
+  assert.equal(next.messages[0].content,'Show DevOps');
+  assert.equal(next.messages[2].content,'Use the original language');
+  fix.pending[2].resolve({reply:'Done',reply_kind:'status',outcome:'changes_recorded'});
+  await initialSend;assert.equal(fix.stop.hidden,true);assert.equal(fix.input.value,'');
+  assert.equal(fix.intervals.size,0);assert.equal(fix.timers.size,0);
+  const stopOnly=fixture(), old=stopOnly.send();
+  stopOnly.input.value='Keep my draft';
+  const stopped=stopOnly.evaluate('exChatStop()');
+  stopOnly.pending[0].resolve(cancelled);await old;
+  stopOnly.pending[1].resolve({stopped:true});await stopped;
+  assert.equal(stopOnly.input.value,'Keep my draft');assert.equal(stopOnly.pending.length,2);
+  assert.equal(stopOnly.status.textContent,'Stopped');
+  const late=fixture();late.evaluate("page='dashboard'");
+  const sent=late.send();late.input.value='New request';
+  const correction=late.send();late.pending[0].resolve({reply:'Completed',reply_kind:'status',outcome:'changes_recorded'});
+  await sent;late.pending[1].resolve({stopped:false});await correction;
+  assert.equal(late.pending.length,2);assert.equal(late.input.value,'New request');
+  const switched=fixture();switched.evaluate("page='dashboard'");
+  const original=switched.send();switched.input.value='Another request';
+  const follow=switched.send();switched.evaluate('explainEpoch++');
+  switched.pending[1].resolve({stopped:true});await follow;
+  switched.pending[0].resolve(cancelled);await original;
+  assert.equal(switched.pending.length,2);assert.equal(switched.input.value,'Another request');
+  console.log('PASS: stop, draft preservation, interrupt and follow up, stale completion and changed view');
   console.log('PASS: shuffled pools, phase isolation, rotation, reduced motion, hidden view, command receipt, dialogue, duplicate submission, timeout, late completion, HTTP failure, preview snapshot');
 })().catch(err=>{console.error(err);process.exitCode=1});

@@ -34,7 +34,7 @@ Sign in at `http://localhost:8096` (default) with the configured password (14–
 - **Locale** selects a saved translation as a local preview without changing the shared display. Translations whose source changed are marked stale.
 - **Export JSON** (administrator) opens the revision history for the displayed document and language. Select a saved revision to download its JSON as `<document-id>-r<revision>.json`. The download leaves the catalog and display unchanged.
 - **Delete** (administrator or manager) removes the open explanation and all its language variants from the live catalog and clears the shared display if affected. Confirm the action; saved revisions are retained for recovery through MCP.
-- **Agent chat** opens the optional overlay. Enter sends a message; ≡ opens history; × closes it. Sending resumes shared-display mode. The draft and transcript survive sheet changes but not refresh or sign-out.
+- **Agent chat** opens the optional overlay. Enter sends a message. During a request, ■ stops it and Enter interrupts it to send a follow-up. ≡ opens history and × closes the chat without stopping work. The draft and transcript survive sheet changes but not refresh or sign-out.
 
 | Key | Action |
 | --- | --- |
@@ -157,6 +157,23 @@ check verifies the applied app configuration and authenticated gateway model
 discovery from the running app. It does not invoke the model. Sign in as
 a local administrator and use Agent chat to request an existing explanation.
 The selected sheet should change; chat should only report the result briefly.
+
+Stop closes the current chat turn and disconnects the gateway stream. Hermes
+interrupts the agent when it detects the disconnect. Earlier commits remain
+in place. A follow-up waits for the stopped response before starting a fresh
+turn. If the original request finishes first, review and send the draft again.
+In the same chat, “try again” reuses the previous user task if its receipt
+and target revision still match. Otherwise, restate the task on the intended sheet.
+
+To add a canonical English version, open the non-English original as a local
+administrator and ask for the English source explicitly. The full-mode MCP
+tool `promote_to_english` requires the current chat turn, display probe and
+matching open revision. It keeps the source ID, owner and history, and saves
+the original content as a linked localization in the same transaction.
+Followers reading the original remain in that language. Existing localized
+families, including archived variants, require operator review.
+After upgrading, reload the agent's tool registry and verify discovery with
+`./scripts/agent.sh hermes-connect mcp`.
 
 The default `dialogue` mode supports short replies and clarifications. To use
 the command-only presentation interface instead:

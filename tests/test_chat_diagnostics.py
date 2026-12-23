@@ -115,6 +115,43 @@ class ChatDiagnosticsTests(unittest.TestCase):
         subprocess.run(['node', str(Path(__file__).with_name('chat_diagnostics.js'))], check=True, timeout=15)
 
     @unittest.skipUnless(importlib.util.find_spec('neon_core'), 'Pinned Core checkout required')
+    def test_stop_requires_local_admin_csrf_and_exact_request_id(self):
+        os.environ['NEON_PRODUCT'] = 'neon_explain.product'
+        from contextlib import nullcontext
+        from neon_core.errors import Error
+        from neon_explain import domain
+        route = '/api/explain/chat-stop'
+        responses = []
+        class Handler:
+            def __init__(self, role='admin', data=None):
+                self.role = role
+                raw = json.dumps(data or {'request_id':ID}).encode()
+                self.headers = Message()
+                for k, v in [('Host','local'),('Origin','local'),('X-CSRF-Token','token'),
+                             ('Content-Type','application/json'),('Content-Length',str(len(raw)))]:
+                    self.headers[k] = v
+                self.rfile = io.BytesIO(raw)
+            def require(self, c, csrf=False):
+                if not csrf:
+                    raise AssertionError('Missing CSRF check')
+                return {'role':self.role, 'id':'owner'}
+            def send(self,status,body):
+                responses.append((status,body))
+        with patch.object(domain.db,'transaction',return_value=nullcontext(None)), \
+                patch.dict(os.environ,environment(8642),clear=True), \
+                patch.object(domain.chat_progress,'cancel',return_value=True) as stop:
+            for handler in (Handler('viewer'), Handler(data={'request_id':'bad'}),
+                            Handler(data={'request_id':ID,'owner':'someone'})):
+                with self.assertRaises(Error):
+                    domain.handle(handler,route,'POST')
+            with patch.dict(os.environ,{'PUBLIC_URL':'https://example.test'}), self.assertRaises(Error):
+                domain.handle(Handler(),route,'POST')
+            stop.assert_not_called()
+            domain.handle(Handler(),route,'POST')
+            stop.assert_called_once_with('owner',ID)
+            self.assertEqual(responses,[(200,{'stopped':True})])
+
+    @unittest.skipUnless(importlib.util.find_spec('neon_core'), 'Pinned Core checkout required')
     def test_core_capture_metadata_and_allowlists(self):
         os.environ['NEON_PRODUCT'] = 'neon_explain.product'
         from neon_core import diagnostics as diag

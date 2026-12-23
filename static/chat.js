@@ -1,6 +1,7 @@
 "use strict";
 // Keep the composer and transcript outside the sheet subtree.
 let exChatPanel=null, exChatOpen=false, exChatBusy=false, exChatHistory=[], exChatHistoryOpen=false;
+let exChatRun=null, exChatPrevious=null;
 // Server owns inactivity decisions. Browser is a final safety net (15 min server
 // budget plus request/connection/delivery grace); it does not cancel agent work.
 const EX_CHAT_WAIT_MS=960000;
@@ -29,7 +30,7 @@ function exChatWatchProgress(id){
     pending=true;
     try{
       const result=await api('/api/explain/chat-progress?id='+id);
-      if(!stopped&&state.chat_enabled&&Object.hasOwn(phases,result.phase)){
+      if(!stopped&&!exChatRun?.stopping&&state.chat_enabled&&Object.hasOwn(phases,result.phase)){
         const [message,short]=phases[result.phase];
         const counts=result.active===true&&[result.elapsed_seconds,result.idle_seconds,result.completed_tools].every(n=>Number.isSafeInteger(n)&&n>=0);
         const detail=counts?`${message} · ${result.completed_tools} tool calls completed · Last progress ${result.idle_seconds}s ago · ${result.elapsed_seconds}s elapsed`:message;
@@ -133,8 +134,19 @@ function exChatSync(){
   exChatPanel.hidden=!exChatOpen;
   const enabled=Boolean(state.chat_enabled);
   exChatPanel.dataset.busy=String(enabled&&exChatBusy);
-  exChatPanel.querySelector('input').disabled=!enabled||exChatBusy;
-  exChatPanel.querySelector('[type=submit]').disabled=!enabled||exChatBusy;
+  const input=exChatPanel.querySelector('input'), send=exChatPanel.querySelector('[type=submit]');
+  const stop=exChatPanel.querySelector('[data-ex-chat-stop]');
+  const stopping=Boolean(exChatRun?.stopping);
+  input.disabled=!enabled;
+  input.placeholder=stopping?'Stopping…':exChatBusy?'Interrupt with a follow-up…':'Ask the agent…';
+  send.disabled=!enabled||stopping;
+  send.title=exChatBusy?'Stop and send follow-up (Enter)':'Send (Enter)';
+  send.setAttribute?.('aria-label',exChatBusy?'Stop and send follow-up':'Send');
+  if(stop){
+    stop.hidden=!enabled||!exChatBusy;
+    stop.disabled=stopping||!exChatRun?.id;
+    stop.title=stopping?'Stopping…':'Stop the current request';
+  }
   exChatPanel.querySelector('[data-ex-chat-clear]').disabled=exChatBusy;
   if(!enabled)exChatStatus('Agent chat is unavailable. Check the gateway settings and local access mode.','Not configured');
   const toggle=document.querySelector('[data-ex-chat]');if(toggle)toggle.setAttribute('aria-expanded',String(exChatOpen));
@@ -144,8 +156,9 @@ function exChatMount(){
   if(!exChatPanel){
     exChatOpen=Boolean(state.chat_enabled);
     exChatPanel=document.createElement('aside');exChatPanel.className='ex-chat-panel';exChatPanel.id='ex-chat-panel';exChatPanel.setAttribute('aria-label','Agent chat');
-    exChatPanel.innerHTML='<section class="ex-chat-history" id="ex-chat-history" aria-label="Chat history" hidden><header><strong>AGENT // HISTORY</strong><div><button type="button" data-ex-chat-clear>Clear</button> <button type="button" data-ex-chat-history-close aria-label="Close history">×</button></div></header><div class="ex-chat-log" role="log" aria-live="polite"></div><div class="ex-chat-detail"></div></section><form class="ex-chat-bar"><input id="ex-chat-input" type="text" maxlength="12000" aria-label="Message to agent" placeholder="Ask the agent…" autocomplete="off" required><span class="ex-chat-activity" aria-hidden="true"></span><span class="ex-chat-status" role="status"></span><button class="primary" type="submit" data-ex-chat-send aria-label="Send">↑</button><button type="button" data-ex-chat-history aria-label="Chat history" aria-controls="ex-chat-history" aria-expanded="false">≡</button><button type="button" data-ex-chat-close aria-label="Close chat">×</button></form>';
+    exChatPanel.innerHTML='<section class="ex-chat-history" id="ex-chat-history" aria-label="Chat history" hidden><header><strong>AGENT // HISTORY</strong><div><button type="button" data-ex-chat-clear>Clear</button> <button type="button" data-ex-chat-history-close aria-label="Close history">×</button></div></header><div class="ex-chat-log" role="log" aria-live="polite"></div><div class="ex-chat-detail"></div></section><form class="ex-chat-bar"><input id="ex-chat-input" type="text" maxlength="12000" aria-label="Message to agent" placeholder="Ask the agent…" autocomplete="off" required><span class="ex-chat-activity" aria-hidden="true"></span><span class="ex-chat-status" role="status"></span><button type="button" data-ex-chat-stop aria-label="Stop request" title="Stop the current request" hidden>■</button><button class="primary" type="submit" data-ex-chat-send aria-label="Send">↑</button><button type="button" data-ex-chat-history aria-label="Chat history" aria-controls="ex-chat-history" aria-expanded="false">≡</button><button type="button" data-ex-chat-close aria-label="Close chat">×</button></form>';
     exChatPanel.querySelector('form').addEventListener('submit',exChatSend);
+    exChatPanel.querySelector('[data-ex-chat-stop]').addEventListener('click',()=>exChatStop());
   }
   document.querySelector('#view')?.append(exChatPanel);exChatSync();
 }
@@ -161,29 +174,61 @@ document.addEventListener('keydown',e=>{
   if(exChatHistoryOpen){e.preventDefault();e.stopImmediatePropagation();exChatCloseHistory()}
   else if(exChatPanel.contains(document.activeElement)){e.preventDefault();e.stopImmediatePropagation();exChatToggle(false)}
 });
-function exChatClear(){if(exChatBusy||!exChatPanel)return;exChatHistory=[];exChatPanel.querySelector('.ex-chat-log').replaceChildren();exChatPanel.querySelector('input').value='';exChatStatus('');exChatSync()}
+function exChatClear(){if(exChatBusy||!exChatPanel)return;exChatHistory=[];exChatPrevious=null;exChatPanel.querySelector('.ex-chat-log').replaceChildren();exChatPanel.querySelector('input').value='';exChatStatus('');exChatSync()}
+async function exChatStop(message=null){
+  const run=exChatRun;
+  if(!run?.id||run.stopping||!state.chat_enabled||session?.user?.role!=='admin')return;
+  if(message){
+    try{run.next={message,context:explainChatContext(),epoch:explainEpoch}}
+    catch(error){exChatStatus(error.message,'Check display');return}
+  }
+  run.stopping=true;exChatSync();exChatStatus('Stopping the current request…','Stopping');
+  try{
+    // A very early click can arrive before the chat POST has been admitted.
+    for(let attempt=0;attempt<5&&exChatRun===run;attempt++){
+      const result=await api('/api/explain/chat-stop',{request_id:run.id});
+      if(exChatRun!==run||result.stopped)return;
+      await new Promise(resolve=>setTimeout(resolve,150));
+    }
+  }catch(error){/* Keep the draft. A lost stop acknowledgement must not replay it. */}
+  if(exChatRun===run){
+    run.stopping=false;run.next=null;exChatSync();
+    exChatStatus('Stop was not confirmed. Check the current request before sending again.','Check stop');
+  }
+}
 async function exChatSend(event){
-  event.preventDefault();if(exChatBusy||!state.chat_enabled||session?.user?.role!=='admin')return;
+  event.preventDefault();if(!state.chat_enabled||session?.user?.role!=='admin')return;
   const input=exChatPanel.querySelector('input'), message=input.value.trim();if(!message)return;
   exChatDiag('exChatSend');
   if(exChatBytes(message)>12000){exChatDiag('exChatTooLong');exChatStatus('Message exceeds 12,000 UTF-8 bytes.','Too long');return}
+  if(exChatBusy)return exChatStop(message);
+  return exChatDispatch(input,message);
+}
+async function exChatDispatch(input,message,next=null){
+  const run={id:exChatRequestId(),stopping:false,next:null};
+  exChatRun=run;
   const messages=exChatContext(message);exChatBusy=true;exChatSync();exChatStatus('Waiting for the agent…','Working');
   let stopProgress=()=>{},stopActivity=()=>{},diagnosticStage='exChatContextFailed';
   try{
     // Snapshot the actual open sheet before any await or display transition.
-    const context=explainChatContext(), epoch=explainEpoch;
+    const context=next?.context??explainChatContext(), epoch=next?.epoch??explainEpoch;
     stopActivity=exChatStartActivity();
-    input.value='';exChatMessage('user',message);
-    const id=exChatRequestId();
+    if(input.value.trim()===message)input.value='';
+    exChatMessage('user',message);
+    const id=run.id;
     stopProgress=exChatWatchProgress(id);
     diagnosticStage='exChatRequestFailed';
-    const response=await exChatWait(api('/api/explain/chat',id?{messages,context,request_id:id}:{messages,context}));
+    const payload={messages,context};
+    if(id)payload.request_id=id;
+    if(exChatPrevious)payload.previous_id=exChatPrevious;
+    const response=await exChatWait(api('/api/explain/chat',payload));
+    run.outcome=response.outcome;exChatPrevious=id;
     diagnosticStage='exChatApplyFailed';
     exChatHistory=[...messages,{role:'assistant',content:response.reply}].slice(-20);
     exChatMessage('assistant',response.reply,response.reply_kind);
-    const labels={changes_recorded:'Changes recorded',no_changes:'No changes',tools_unavailable:'Tools unavailable',failed:'Failed',partial:'Partial',clarification_required:'Clarify',unverified:'Unverified',invalid_outcome:'Invalid outcome'};
+    const labels={cancelled:'Stopped',changes_recorded:'Changes recorded',no_changes:'No changes',tools_unavailable:'Tools unavailable',failed:'Failed',partial:'Partial',clarification_required:'Clarify',unverified:'Unverified',invalid_outcome:'Invalid outcome'};
     const hasOutcome=response.reply_kind==='status'&&Object.hasOwn(labels,response.outcome);
-    const successful=!hasOutcome||['changes_recorded','no_changes','clarification_required'].includes(response.outcome);
+    const successful=!hasOutcome||['changes_recorded','no_changes','clarification_required','cancelled'].includes(response.outcome);
     if(hasOutcome)exChatStatus(response.reply,labels[response.outcome]);
     else if(response.reply_kind==='status')exChatStatus('','Ready');
     else exChatStatus('Reply available in chat history.','Reply ready');
@@ -193,6 +238,28 @@ async function exChatSend(event){
       explainEpoch++;explainFollow=true;renderUpdatedSheet();
     }
     exChatDiag(successful?'exChatComplete':'exChatOutcomeFailed');
-  }catch(error){exChatDiag(error instanceof ExChatWatchdogError?'exChatWatchdog':diagnosticStage);exChatStatus(error.message+' No automatic retry.','Error');input.value=message;}
-  finally{stopProgress();stopActivity();exChatBusy=false;exChatSync();if(page==='dashboard'&&exChatOpen&&!exChatHistoryOpen&&(document.activeElement===document.body||exChatPanel.contains(document.activeElement)))input.focus();pollExplain()}
+  }catch(error){
+    exChatDiag(error instanceof ExChatWatchdogError?'exChatWatchdog':diagnosticStage);
+    if(diagnosticStage==='exChatRequestFailed'){
+      exChatPrevious=run.id;
+      exChatHistory=[...messages,{role:'assistant',content:'Delivery unconfirmed.'}].slice(-20);
+      exChatMessage('assistant','Delivery unconfirmed. No automatic retry.','status');
+    }
+    exChatStatus(error.message+' No automatic retry.','Error');
+    if(!input.value)input.value=message;
+  }finally{
+    stopProgress();stopActivity();exChatBusy=false;exChatRun=null;exChatSync();
+    if(page==='dashboard'&&exChatOpen&&!exChatHistoryOpen&&(document.activeElement===document.body||exChatPanel.contains(document.activeElement)))input.focus();
+    pollExplain();
+  }
+  // The original POST, not the Stop acknowledgement, releases the gateway slot.
+  if(run.next&&run.outcome==='cancelled'&&state.chat_enabled&&session?.user?.role==='admin'){
+    const pending=run.next;
+    if(input.value.trim()===pending.message&&page==='dashboard'&&explainEpoch===pending.epoch){
+      return exChatDispatch(input,pending.message,pending);
+    }
+    exChatStatus('Draft or display changed. Review the follow-up before sending.','Review draft');
+  }else if(run.next){
+    exChatStatus('The previous request finished before Stop was confirmed. Review your draft.','Review draft');
+  }
 }

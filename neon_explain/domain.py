@@ -44,6 +44,11 @@ def handle_chat(handler, trace):
     if isinstance(payload, dict) and 'request_id' in payload:
         request_id = payload.pop('request_id')
         if not chat_progress.valid_id(request_id): raise Error(400, 'Invalid request ID.')
+    previous_id = None
+    if isinstance(payload, dict) and 'previous_id' in payload:
+        previous_id = payload.pop('previous_id')
+        if not chat_progress.valid_id(previous_id):
+            raise Error(400, 'Invalid request ID.')
     trace.step('context')
     context = None
     if isinstance(payload, dict) and 'context' in payload:
@@ -56,7 +61,7 @@ def handle_chat(handler, trace):
         except chat_context.ContextError as exc:
             raise Error(exc.status, str(exc)) from exc
     journal = TurnJournal(db.transaction, db.audit, user['id'], getattr(handler, 'request_id', None))
-    try: result = chat.reply(payload, owner=user['id'], request_id=request_id, context=context, trace=trace, journal=journal)
+    try: result = chat.reply(payload, previous_id=previous_id, owner=user['id'], request_id=request_id, context=context, trace=trace, journal=journal)
     except chat.ChatError as exc: raise Error(exc.status, str(exc)) from exc
     trace.step('deliver')
     handler.send(200, result)
@@ -154,9 +159,24 @@ def handle(handler,path,method):
                     item['diagnostic_error'] = {key: trace.failure[key] for key in ('stage', 'code')}
             # Same server-generated reference as Core's http.request and X-Request-ID.
             task_status = (trace.task_result or {}).get('status')
-            task_failed = task_status not in (None, 'changes_recorded', 'no_changes', 'clarification_required')
+            task_failed = task_status not in (None, 'changes_recorded', 'no_changes', 'clarification_required', 'cancelled')
             diag.event('explain.chat', 'ERROR' if status >= 500 else 'WARNING' if status >= 400 or task_failed else 'INFO',
                        request_id=getattr(handler, 'request_id', None), status=status, agent_gateway=trace.summary(include_network=False))
+    if path == '/api/explain/chat-stop' and method == 'POST':
+        if any(len(handler.headers.get_all(name, [])) != 1 for name in ('Host','Origin','X-CSRF-Token')):
+            raise Error(403, 'Ambiguous request headers.')
+        with db.transaction() as c:
+            user = handler.require(c, csrf=True)
+            if user['role'] != 'admin': raise Error(403, 'Administrator access required.')
+            if not chat.enabled(user['role']): raise Error(503, 'Local Agent chat is not configured.')
+        try:
+            payload = read_json_body(handler.headers, handler.rfile, 256)
+        except BodyError as exc:
+            raise Error(exc.status, str(exc)) from exc
+        if not isinstance(payload, dict) or set(payload) != {'request_id'} or not chat_progress.valid_id(payload['request_id']):
+            raise Error(400, 'Invalid request ID.')
+        handler.send(200, {'stopped': chat_progress.cancel(user['id'], payload['request_id'])})
+        return True
     if path == '/api/explain/chat-progress' and method == 'GET':
         with db.transaction() as c:
             user = handler.require(c)

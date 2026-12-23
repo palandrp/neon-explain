@@ -6,7 +6,7 @@ import os
 import re
 import threading
 from .json_codec import decode
-from . import chat_progress, agent_outcome
+from . import chat_progress, agent_outcome, chat_followup
 from .chat_context import gateway_messages
 from .chat_deadline import ActivityDeadline
 from .chat_diagnostics import ChatTrace
@@ -28,7 +28,7 @@ CONNECT_TIMEOUT = 10
 LOG = logging.getLogger(__name__)
 BUSY = threading.BoundedSemaphore(1)
 MAX_REPLY = 1000  # UTF-8 bytes; dialogue is an operational acknowledgement, not a sheet.
-COMMAND_RECEIPT = 'Ready for your next question.'
+COMMAND_RECEIPT = 'Previous command status unavailable. Verify current state before acting.'
 
 
 def reply_mode():
@@ -128,7 +128,7 @@ def check_gateway(notify=lambda stage: None):
         conn.close()
 
 
-def reply(payload, *, owner=None, request_id=None, context=None, trace=None, journal=None):
+def reply(payload, *, owner=None, request_id=None, context=None, trace=None, journal=None, previous_id=None):
     trace = trace if trace is not None else ChatTrace()
     trace.step('validate')
     if request_id is not None and not chat_progress.valid_id(request_id):
@@ -140,23 +140,46 @@ def reply(payload, *, owner=None, request_id=None, context=None, trace=None, jou
     if config is None or mode is None or os.getenv('PUBLIC_URL', '').strip():
         raise ChatError(503, 'Local agent chat is not configured.')
     trace.mode = mode
+    original = messages[-1]['content']
+    effective, previous = chat_followup.resolve(owner, previous_id, messages, context)
+    if effective is None:
+        trace.task_result = {'reported_outcome': None, 'status': 'clarification_required',
+                             'probe': False, 'mutation_count': 0}
+        return {'reply_kind': 'status', 'outcome': 'clarification_required',
+                'reply': 'Open the intended explanation and restate the request. The previous target or task could not be verified.'}
+    if effective != original:
+        messages = [*messages[:-1], {'role': 'user', 'content': effective}]
+    try:
+        result = _run(messages, owner, request_id, context, trace, journal, previous, config, mode)
+    except ChatError:
+        if trace.task_result:
+            chat_followup.remember(owner, request_id, original, effective, context, trace.task_result)
+        raise
+    chat_followup.remember(owner, request_id, original, effective, context, trace.task_result or {'status': 'replied'})
+    return result
+
+
+def _run(messages, owner, request_id, context, trace, journal, previous, config, mode):
     trace.step('admit')
     host, port, model, token = config
+    control = chat_progress.TurnControl(journal)
     if not BUSY.acquire(blocking=False):
         raise ChatError(429, 'Another agent request is running.')
     conn = None
     deadline = None
     try:
         trace.step('prepare')
-        if request_id is not None:
-            chat_progress.begin(owner, request_id)
         if mode == 'commands':
             # Never feed client-supplied assistant prose back in command mode.
             messages = [m if m['role'] == 'user' else {'role': 'assistant', 'content': COMMAND_RECEIPT} for m in messages]
+            if previous is not None:
+                messages[-2] = {'role': 'assistant', 'content': 'Previous command status: ' + previous['status']}
         # Both reply modes carry an authenticated turn for privileged archive discovery.
         if journal is not None:
             journal.open(context)
-        messages = gateway_messages(messages, context, journal.id if journal is not None and journal.active else None)
+        if request_id is not None:
+            chat_progress.begin(owner, request_id, control)
+        messages = gateway_messages(messages, context, journal.id if journal is not None and journal.active else None, previous)
         body = json.dumps({'model': model, 'stream': request_id is not None,
                            'messages': [{'role': 'system', 'content': chat_instructions(mode)}, *messages]}, ensure_ascii=False).encode()
         # Operator-configured host and fixed path; no redirects or ambient HTTP proxy.
@@ -167,6 +190,7 @@ def reply(payload, *, owner=None, request_id=None, context=None, trace=None, jou
         conn.connect()
         idle, total = (IDLE_TIMEOUT, TOTAL_TIMEOUT) if request_id is not None else (TIMEOUT, TIMEOUT)
         # The watchdog, not a per-read timeout, governs the response lifetime.
+        control.attach(conn.sock)
         conn.sock.settimeout(total)
         deadline = ActivityDeadline(conn.sock, idle, total)
         trace.step('send')
@@ -202,6 +226,8 @@ def reply(payload, *, owner=None, request_id=None, context=None, trace=None, jou
                 raise ChatError(502, 'Invalid gateway completion.')
             content = message['content']
         deadline.check()
+        if control.seal():
+            return control.receipt(trace)
         trace.step('finalize')
         if mode == 'commands':
             if content is not None and not isinstance(content, str):
@@ -218,6 +244,8 @@ def reply(payload, *, owner=None, request_id=None, context=None, trace=None, jou
             journal.finish()
         return {'reply': content}
     except ChatError as exc:
+        if control.seal():
+            return control.receipt(trace)
         if trace.gateway_status is not None and trace.gateway_status != 200:
             code = {401: 'gateway_unauthorized', 403: 'gateway_forbidden', 429: 'gateway_rate_limited',
                     404: 'gateway_not_found'}.get(trace.gateway_status, 'gateway_http_error')
@@ -226,6 +254,8 @@ def reply(payload, *, owner=None, request_id=None, context=None, trace=None, jou
         trace.fail(exc, code)
         raise
     except (OSError, http.client.HTTPException, ValueError, KeyError, IndexError, TypeError, AttributeError) as exc:
+        if control.seal():
+            return control.receipt(trace)
         reason = deadline.reason() if deadline is not None else None
         if reason:
             trace.fail(exc, 'idle_timeout' if reason == 'idle' else 'total_timeout')
@@ -236,6 +266,7 @@ def reply(payload, *, owner=None, request_id=None, context=None, trace=None, jou
         trace.fail(exc)
         raise ChatError(502, 'Agent connection or response failed. Check the shared display before retrying.') from exc
     finally:
+        control.seal()
         if deadline is not None:
             deadline.cancel()
         if conn is not None:

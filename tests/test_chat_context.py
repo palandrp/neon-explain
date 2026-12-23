@@ -32,6 +32,22 @@ def browser_context():
 
 
 class ContextTests(unittest.TestCase):
+    def test_diagnostics_distinguish_local_target_from_shared_selection(self):
+        from neon_explain.chat_diagnostics import ChatTrace
+        trace = ChatTrace()
+        ctx = chat_context.normalize(browser_context(), Reader())
+        trace.display_snapshot(ctx)
+        self.assertEqual(trace.summary()['display_context'], {
+            'mode': 'local_preview', 'view_present': True, 'shared_present': True,
+            'same_revision': False, 'non_english_source_open': False})
+        ctx['view']['source_id'] = ctx['view']['document_id']
+        ctx['shared_display'].update(document_id=None, revision=None)
+        trace.display_snapshot(ctx)
+        hints = trace.summary()['display_context']
+        self.assertTrue(hints['non_english_source_open'])
+        self.assertFalse(hints['shared_present'])
+        self.assertNotIn('open--l10n--ru', json.dumps(trace.summary()))
+
     def test_preview_and_shared_are_distinct(self):
         ctx = chat_context.normalize(browser_context(), Reader())
         self.assertEqual(ctx['view']['document_id'], 'open--l10n--ru')

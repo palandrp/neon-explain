@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from .schema import DOC_ID, LOCALE_SEPARATOR, check, validate, ValidationError
 from .localization import visual_signature
 
-from .catalog_contract import CATALOG_LIMIT, Conflict, NotFound
+from .catalog_contract import CATALOG_LIMIT, Conflict, NotFound, SourceLanguageConflict
 
 
 def encode(value):
@@ -182,7 +182,7 @@ def save(c, document, expected_revision, audit, *, allow_stale=False, agent=Fals
             raise ValidationError('New canonical sources must use language en. Save a linked localization separately.')
         if old and old['document']['language'].lower()!=document['language'].lower():
             if agent:
-                raise Conflict('Agent edits cannot change canonical source language. Use the operator import workflow for migration.')
+                raise SourceLanguageConflict('Agent edits cannot change canonical source language. Use the operator import workflow for migration.')
             if any(r[0]!=document['id'] and not r[3] for r in family_rows(c,document['id'])):
                 raise Conflict('Cannot change the source language while translations exist.')
     if unchanged: return old

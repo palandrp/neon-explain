@@ -52,6 +52,7 @@ def handle_chat(handler, trace):
             with db.transaction() as c:
                 # Resolve identity and provider metadata, never hold a transaction during the agent call.
                 context = chat_context.normalize(raw_context, LocalCatalogReader(c))
+            trace.display_snapshot(context)
         except chat_context.ContextError as exc:
             raise Error(exc.status, str(exc)) from exc
     journal = TurnJournal(db.transaction, db.audit, user['id'], getattr(handler, 'request_id', None))

@@ -7,6 +7,8 @@ import time
 
 from .catalog_contract import Conflict
 
+SAVE_REJECTIONS = ('canonical_language_change_blocked', 'save_conflict',
+                   'save_validation_failed', 'save_reference_missing')
 ENTITY = 'agent_turn'
 MCP_ACTOR = 'mcp:neon-explain'
 LEASE_SECONDS = 1200
@@ -54,14 +56,35 @@ def require_archive_reader(connection):
 def evidence(connection, ident):
     counts = dict(connection.execute(
         "SELECT action,count(*) FROM audit WHERE entity=? AND entity_id=? AND actor=? "
-        "AND action IN ('probe','mutation') GROUP BY action", (ENTITY, ident, MCP_ACTOR)))
-    return {'probe': counts.get('probe', 0) > 0, 'mutation_count': counts.get('mutation', 0)}
+        "GROUP BY action", (ENTITY, ident, MCP_ACTOR)))
+    proof = {'probe': counts.get('probe', 0) > 0, 'mutation_count': counts.get('mutation', 0)}
+    if proof['probe']:
+        row = connection.execute(
+            "SELECT after_json FROM audit WHERE entity=? AND entity_id=? AND actor=? "
+            "AND action='probe' ORDER BY id LIMIT 1", (ENTITY, ident, MCP_ACTOR)).fetchone()
+        try:
+            info = json.loads(row[0]) if row and row[0] else None
+        except (TypeError, ValueError):
+            info = None
+        if isinstance(info, dict) and type(info.get('present')) is bool:
+            proof['first_probe_present'] = info['present']
+    rejected = [code for code in SAVE_REJECTIONS if code in counts]
+    if rejected:
+        proof['save_rejections'] = rejected
+    return proof
 
 
-def record_probe(connection, audit, ident):
+def record_once(connection, audit, ident, action, detail=None):
     require_active(connection, ident)
-    if not evidence(connection, ident)['probe']:
-        audit(connection, ENTITY, ident, 'probe', None, None)
+    if not connection.execute(
+            "SELECT 1 FROM audit WHERE entity=? AND entity_id=? AND actor=? AND action=? LIMIT 1",
+            (ENTITY, ident, MCP_ACTOR, action)).fetchone():
+        audit(connection, ENTITY, ident, action, None, detail)
+
+
+def record_probe(connection, audit, ident, *, present=None):
+    detail = {'present': present} if type(present) is bool else None
+    record_once(connection, audit, ident, 'probe', detail)
 
 
 def record_mutation(connection, audit, ident, entity, record_id, action, after):
@@ -104,7 +127,7 @@ class TurnJournal:
 MESSAGES = {
     'changes_recorded': 'Catalog or display changes recorded. Check the shared display.',
     'tools_unavailable': 'The agent reported that required Explain tools are unavailable. Check the MCP connection and gateway session.',
-    'failed': 'The agent reported a failure. Check the shared display before retrying.',
+    'failed': 'The agent reported a failure. The shared display check was not confirmed for this request.',
     'partial': 'Catalog or display changes recorded. Completion remains unconfirmed. Check the shared display before retrying.',
     'clarification_required': 'The agent needs clarification. Specify the explanation and the requested change.',
     'no_changes': 'The agent reported that no changes were needed. No correlated changes were recorded.',
@@ -134,6 +157,15 @@ def outcome(reported, proof=None):
         status = 'invalid_outcome'
     summary = {'reported_outcome': reported, 'status': status, **proof}
     message = MESSAGES[status]
+    if status == 'failed':
+        if 'canonical_language_change_blocked' in proof.get('save_rejections', ()):
+            message = ('Explain blocked a change to the canonical source language. '
+                       'Use the operator localization import to migrate this explanation.')
+        elif proof['probe']:
+            selection = {True: 'The first display check found a selection.',
+                         False: 'The shared display was empty at the first check.'}
+            check = selection.get(proof.get('first_probe_present'), 'The shared display was checked.')
+            message = f'The agent reported a failure. {check} No changes were confirmed for this request.'
     if status == 'unverified' and not proof['probe']:
         message = 'MCP access could not be verified in this gateway session. Check the MCP connection and diagnostic report.'
     return {'reply': message, 'reply_kind': 'status', 'outcome': status}, summary

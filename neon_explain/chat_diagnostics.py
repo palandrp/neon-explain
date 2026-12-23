@@ -66,6 +66,7 @@ class ChatTrace:
         self.last_progress = None
         self.network = None
         self.task_result = None
+        self.display_context = None
         self.step('authorize')
 
     def elapsed(self):
@@ -74,6 +75,21 @@ class ChatTrace:
     def step(self, stage):
         self.stage = stage
         self.steps.append({'stage': stage, 'ms': self.elapsed()})
+
+    def display_snapshot(self, context):
+        # Submission state and the later tagged MCP probe are separate evidence.
+        if context is None:
+            return
+        view, shared = context['view'], context['shared_display']
+        self.display_context = {
+            'mode': view['mode'],
+            'view_present': view['document_id'] is not None,
+            'shared_present': shared['document_id'] is not None,
+            'same_revision': view['document_id'] is not None and
+                             (view['document_id'], view['revision']) == (shared['document_id'], shared['revision']),
+            'non_english_source_open': view['document_id'] is not None and
+                                       view['document_id'] == view['source_id'] and view['language'] != 'en',
+        }
 
     def target(self, host, port):
         self.network = {'host': host, 'port': port, 'resolved_ips': [],
@@ -148,6 +164,7 @@ class ChatTrace:
                   'gateway_status': self.gateway_status, 'transport': self.transport,
                   'reply_mode': self.mode, 'outcome': 'failed' if self.failure else 'completed'}
         if self.failure: result['failure'] = self.failure
+        if self.display_context is not None: result['display_context'] = self.display_context
         if self.task_result is not None: result['task_result'] = self.task_result
         if include_network and self.network is not None:
             result['network'] = self.network

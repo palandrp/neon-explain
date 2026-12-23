@@ -8,6 +8,10 @@ class Conflict(ValueError):
     pass
 
 
+class SourceLanguageConflict(Conflict):
+    """An agent attempted to change the language of an existing source."""
+
+
 class NotFound(ValueError):
     pass
 

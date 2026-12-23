@@ -54,7 +54,29 @@ requested target still require inspection. Untagged operations are excluded
 from the evidence. Reload the agent's MCP registry after updating tool schemas.
 This contract applies to commands mode; dialogue keeps its existing replies.
 
-Chat messages, document content, context, prompt, credentials, raw gateway bodies,
+For a normalized browser request, `agent_gateway.display_context` records
+`mode`, `view_present`, `shared_present`, `same_revision` and
+`non_english_source_open` at submission. A local preview can be present while
+the shared selection is empty or points elsewhere. The later `task_result.probe`
+confirms a tagged display read even when that read returned an empty selection.
+When available, `first_probe_present` indicates whether the first tagged MCP
+read returned a selection. A later display change does not overwrite it.
+
+`task_result.save_rejections` lists distinct categories observed during tagged
+catalog saves after rollback. These include `canonical_language_change_blocked`,
+`save_conflict`, `save_validation_failed` and `save_reference_missing`.
+Only the first code identifies the source language guard. For an existing
+non-English source, use the operator localization import with a matching
+original-language variant and an English source. A rejected attempt can
+precede a successful retry. Rejections never count as changes. Evidence is
+best effort and excludes untagged calls, invalid RPC arguments and tool errors
+outside catalog saves.
+
+HTTP 200 and gateway outcome `completed` describe transport completion. Inspect
+`task_result.status` for the command result. A marker alone cannot establish why
+the agent stopped.
+
+Chat messages, document content, document IDs, prompts, credentials, raw gateway bodies,
 reasoning text, tool arguments, tool IDs and exception messages are not stored in
 these traces. Core can store only an exact developer-authored error string in
 its response summary. The gateway and model provider have their own retention policies.

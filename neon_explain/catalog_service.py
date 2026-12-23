@@ -1,5 +1,17 @@
 """Local catalog port implementation; owns transaction and audit composition."""
+import logging
+
 from . import catalog, agent_outcome
+from .catalog_contract import Conflict, NotFound, SourceLanguageConflict
+from .schema import ValidationError
+
+
+SAVE_ERRORS = {
+    SourceLanguageConflict: 'canonical_language_change_blocked',
+    Conflict: 'save_conflict',
+    ValidationError: 'save_validation_failed',
+    NotFound: 'save_reference_missing',
+}
 
 
 class LocalCatalogReader:
@@ -73,7 +85,7 @@ class LocalCatalog:
             return self._read(catalog.display)
         with self._transaction(write=True) as connection:
             result = catalog.display(connection)
-            agent_outcome.record_probe(connection, self._audit, turn)
+            agent_outcome.record_probe(connection, self._audit, turn, present=result['id'] is not None)
             return result
 
     def active(self):
@@ -83,7 +95,21 @@ class LocalCatalog:
         return self._read(catalog.revisions, ident, limit, offset)
 
     def save(self, document, expected_revision):
-        return self._write(catalog.save, document, expected_revision, metadata=True, agent=True)
+        try:
+            return self._write(catalog.save, document, expected_revision, metadata=True, agent=True)
+        except (Conflict, ValidationError, NotFound) as exc:
+            # The failed write has rolled back. Never commit its transaction for diagnostics.
+            turn = agent_outcome.TURN_ID.get()
+            code = SAVE_ERRORS.get(type(exc))
+            if turn is not None and code is not None:
+                try:
+                    with self._transaction(write=True) as connection:
+                        agent_outcome.record_once(connection, self._audit, turn, code)
+                except Conflict:
+                    pass  # Closed or expired turn.
+                except Exception as error:
+                    logging.getLogger(__name__).warning('Save diagnostic unavailable: %s', type(error).__name__)
+            raise
 
     def replace_tile(self, ident, tile, expected_revision):
         return self._write(catalog.replace_tile, ident, tile, expected_revision, metadata=True, agent=True)

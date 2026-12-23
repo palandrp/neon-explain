@@ -111,6 +111,76 @@ class TurnIntegrationTests(unittest.TestCase):
                     self.assertEqual(result['outcome'], expected)
                     self.assertFalse(proof['probe']); self.assertEqual(proof['mutation_count'], 0)
 
+    def test_failed_command_reports_probe_evidence_even_with_empty_display(self):
+        def fail(turn):
+            probe = self.call('get_display', {'chat_turn': turn})
+            self.assertIsNone(json.loads(probe['content'][0]['text'])['id'])
+            return 'TURN_FAILED'
+        result, proof, _ = self.run_gateway(fail)
+        self.assertTrue(proof['probe'])
+        self.assertFalse(proof['first_probe_present'])
+        self.assertNotIn('save_rejections', proof)
+        self.assertEqual(result['outcome'], 'failed')
+        self.assertIn('display was empty', result['reply'])
+        result, proof, _ = self.run_gateway(lambda _: 'TURN_FAILED')
+        self.assertFalse(proof['probe'])
+        self.assertIn('not confirmed', result['reply'])
+
+    def test_source_language_rejection_is_correlated_and_does_not_mutate(self):
+        legacy = dict(self.document, language='ru')
+        with self.transaction(write=True) as c:
+            catalog.save(c, legacy, None, lambda *args: None)
+            catalog.show(c, legacy['id'], 1, lambda *args: None)
+
+        def fail(turn):
+            self.assertFalse(self.call('get_display', {'chat_turn': turn})['isError'])
+            for _ in range(2):
+                rejected = self.call('save_explanation', {'document': self.document,
+                                     'expected_revision': 1, 'chat_turn': turn})
+                self.assertTrue(rejected['isError'])
+                self.assertIn('cannot change canonical', rejected['content'][0]['text'])
+            return 'TURN_FAILED'
+
+        result, proof, closed = self.run_gateway(fail)
+        self.assertTrue(proof['first_probe_present'])
+        self.assertEqual(proof['save_rejections'], ['canonical_language_change_blocked'])
+        self.assertEqual(proof['mutation_count'], 0)
+        self.assertIn('localization import', result['reply'])
+        self.assertNotIn(legacy['id'], json.dumps(proof))
+        self.assertNotIn(legacy['title'], json.dumps(proof))
+        self.assertEqual(self.tools.get_explanation(legacy['id'])['document'], legacy)
+        self.assertEqual(self.tools.get_display()['revision'], 1)
+        self.assertTrue(self.call('save_explanation', {'document': self.document,
+                        'expected_revision': 1, 'chat_turn': closed})['isError'])
+        with self.transaction() as c:
+            self.assertEqual(c.execute("SELECT count(*) FROM audit WHERE entity_id=? "
+                                       "AND action='canonical_language_change_blocked'", (closed,)).fetchone()[0], 1)
+            self.assertEqual(agent_outcome.evidence(c, closed)['save_rejections'], proof['save_rejections'])
+
+    def test_other_rejections_do_not_imply_language_migration(self):
+        def fail(turn):
+            for doc, rev in (({}, None), (self.document, 1)):
+                self.assertTrue(self.call('save_explanation', {'document': doc,
+                                'expected_revision': rev, 'chat_turn': turn})['isError'])
+            return 'TURN_FAILED'
+        result, proof, _ = self.run_gateway(fail)
+        self.assertCountEqual(proof['save_rejections'], ['save_conflict', 'save_validation_failed'])
+        self.assertNotIn('localization import', result['reply'])
+        self.assertNotIn('first_probe_present', proof)
+
+    def test_rejected_attempt_does_not_override_a_successful_retry(self):
+        def retry(turn):
+            self.call('get_display', {'chat_turn': turn})
+            for revision, rejected in ((1, True), (None, False)):
+                result = self.call('save_explanation', {'document': self.document,
+                                   'expected_revision': revision, 'chat_turn': turn})
+                self.assertEqual(result['isError'], rejected)
+            return 'TURN_COMPLETE'
+        result, proof, _ = self.run_gateway(retry)
+        self.assertEqual(result['outcome'], 'changes_recorded')
+        self.assertEqual(proof['mutation_count'], 1)
+        self.assertEqual(proof['save_rejections'], ['save_conflict'])
+
     def test_committed_changes_and_noop(self):
         specs = {tool['name']: tool['inputSchema'] for tool in tool_list()}
         self.assertIn('chat_turn', specs['get_display']['properties'])
@@ -120,9 +190,11 @@ class TurnIntegrationTests(unittest.TestCase):
             self.assertFalse(self.call('get_display', {'chat_turn': turn})['isError'])
             self.assertFalse(self.call('save_explanation', {'chat_turn': turn, 'document': self.document, 'expected_revision': None})['isError'])
             self.assertFalse(self.call('show_explanation', {'chat_turn': turn, 'id': 'outcome-test', 'expected_revision': 1})['isError'])
+            self.assertFalse(self.call('get_display', {'chat_turn': turn})['isError'])
             return 'TURN_COMPLETE'
         result, proof, closed = self.run_gateway(create)
         self.assertEqual(result['outcome'], 'changes_recorded')
+        self.assertFalse(proof['first_probe_present'])  # Later selection must not replace it.
         self.assertTrue(proof['probe']); self.assertEqual(proof['mutation_count'], 2)
         self.assertEqual(self.tools.get_display()['id'], 'outcome-test')
         self.assertTrue(self.call('clear_display', {'chat_turn': closed})['isError'])

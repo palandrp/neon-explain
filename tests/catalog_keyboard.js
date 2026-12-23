@@ -3,6 +3,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('nod
 class Element {
   constructor(name,dataset={},box={left:0,top:0,width:100}){this.name=name;this.dataset=dataset;this.box=box;this.value='';this.listeners={};this.id=name==='input'?'ex-search':''}
   focus(){document.activeElement=this}
+  blur(){if(document.activeElement===this)body.focus()}
   matches(selector){return selector.split(',').includes(this.name)}
   closest(){return null}
   getBoundingClientRect(){return {...this.box,right:this.box.left+this.box.width}}
@@ -50,11 +51,17 @@ function key(k,opts={}){
     assert.equal(context.page,'dashboard');assert.ok(focused());
   }
   await context.enterPage('catalog');context.NEON_UI.bind('catalog');
-  input.value='query';assert.equal(key('Escape'),false);assert.ok(focused());
-  input.value='';assert.ok(key('Escape'));assert.ok(!focused());
+  // Escape leaves search without clearing it. Only the next press exits focus view.
+  input.value='query';
+  assert.ok(key('Escape'));assert.equal(document.activeElement,body);
+  assert.equal(input.value,'query');assert.ok(focused());
+  assert.ok(key('Escape'));assert.ok(!focused());assert.equal(input.value,'query');
+  input.value='';
   cards[0].focus();assert.ok(key('f'));assert.ok(focused());assert.equal(document.activeElement,cards[0]);
   await context.enterPage('audit');assert.ok(!focused());
   await context.enterPage('catalog');context.NEON_UI.bind('catalog');assert.ok(!focused());
+  assert.equal(document.activeElement,input);
+  assert.ok(key('Escape'));assert.equal(document.activeElement,body);assert.ok(!focused());
   // Directional entry when nothing in the catalog has focus.
   for(const [direction,expected] of [['ArrowDown',input],['ArrowUp',cards[3]],
       ['ArrowRight',cards[0]],['ArrowLeft',cards[5]]]){

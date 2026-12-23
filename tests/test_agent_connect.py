@@ -62,7 +62,7 @@ class AgentConnectTests(unittest.TestCase):
                 return self.native_tools
             if args[-2] == 'mcp':
                 self.assertEqual(json.loads(payload), {'token': 'a'*48})
-                return json.dumps({'tools': 15})
+                return json.dumps({'tools': sorted(hermes.REQUIRED_TOOLS)})
             self.assertEqual(args[-2], 'chat')
             self.assertEqual(json.loads(payload)['host'], '172.20.0.2')
             return json.dumps({'key': 'b'*48, 'port': '8643', 'model': 'hermes-agent',
@@ -79,6 +79,10 @@ class AgentConnectTests(unittest.TestCase):
         self.assertEqual([c[-2] for c in self.calls if c[:2] == ('network', 'connect')], ['neon-explain-agent'])
         self.assertEqual(sum(c[-4:] == ('hermes', 'mcp', 'test', hermes.MCP_SERVER) for c in self.calls), 2)
         self.assertEqual({c[0] for c in self.calls}, {'ps', 'inspect', 'network', 'exec'})
+        snapshot = self.root / 'private/hermes-mcp.json'
+        self.assertEqual(json.loads(snapshot.read_text()), {'container': NAME, 'state': '/opt/data',
+                         'tools': sorted(hermes.REQUIRED_TOOLS)})
+        self.assertEqual(snapshot.stat().st_mode & 0o777, 0o600)
         self.assertIn('Hermes MCP client: PASS', output.getvalue())
         self.assertNotIn('a'*48, output.getvalue())
 
@@ -135,10 +139,10 @@ class AgentConnectTests(unittest.TestCase):
         env = self.root / '.env'
         config.write_text('# operator comment\nmodel: "example"\nmcp_servers:\n  existing:\n    command: sample\n')
         env.write_text('OPENAI_API_KEY=untouched\nAPI_SERVER_KEY='+'k'*48+'\nAPI_SERVER_PORT=8650\n')
-        with (patch.object(hermes, 'probe_mcp', return_value=15),
+        with (patch.object(hermes, 'probe_mcp', return_value=sorted(hermes.REQUIRED_TOOLS)),
               patch.dict(os.environ, {}, clear=True),
               patch.dict(sys.modules, {'hermes_yaml': native, 'yaml': None})):
-            self.assertEqual(hermes.remote_config(self.root, 'mcp', 'a'*48), {'tools': 15})
+            self.assertEqual(hermes.remote_config(self.root, 'mcp', 'a'*48), {'tools': sorted(hermes.REQUIRED_TOOLS)})
             first = config.read_bytes(), env.read_bytes()
             hermes.remote_config(self.root, 'mcp', 'a'*48)
             self.assertEqual(first, (config.read_bytes(), env.read_bytes()))
@@ -166,7 +170,7 @@ class AgentConnectTests(unittest.TestCase):
         editor.load.return_value = data
         editor.dump.side_effect = lambda value, output: output.write(json.dumps(value))
         native = SimpleNamespace(roundtrip_yaml=lambda: editor)
-        with (patch.object(hermes, 'probe_mcp', return_value=17),
+        with (patch.object(hermes, 'probe_mcp', return_value=sorted(hermes.REQUIRED_TOOLS)),
               patch.dict(os.environ, {}, clear=True),
               patch.dict(sys.modules, {'hermes_yaml': native})):
             hermes.remote_config(self.root, 'mcp', 'a'*48)
@@ -209,7 +213,7 @@ class AgentConnectTests(unittest.TestCase):
         opener = MagicMock()
         opener.open.side_effect = open_request
         with patch('urllib.request.build_opener', return_value=opener):
-            self.assertEqual(hermes.probe_mcp('a'*48), len(hermes.REQUIRED_TOOLS))
+            self.assertEqual(hermes.probe_mcp('a'*48), sorted(hermes.REQUIRED_TOOLS))
         self.assertEqual([x['method'] for x in calls], ['initialize', 'notifications/initialized', 'tools/list', 'tools/call'])
         self.assertNotIn('id', calls[1])
         self.assertEqual(calls[-1]['params']['name'], 'get_display')

@@ -94,6 +94,26 @@ runs `hermes mcp test neon_explain` inside the configured client. Both probes
 must pass. This does not invoke the model or change the catalog. Open a new
 Hermes session after connecting. The gateway is not configured by this command.
 
+### New tools during updates
+
+After a successful MCP connection, the adapter saves the container name,
+state directory and tool names in `private/hermes-mcp.json`. For older
+deployments, the first update reads the running MCP list before rebuilding
+if the standard Hermes service is attached to the Explain agent network.
+For a custom container or state path, run the explicit MCP connection command
+once to register that target.
+
+After restoring publication, `./scripts/update.sh` compares the names returned
+by `tools/list`. New names trigger `./scripts/agent.sh hermes-connect mcp`
+for the same client. The adapter verifies that Hermes discovers every advertised
+tool and prints the gateway restart command. Restart the gateway when current
+requests finish. The updater leaves it running. If a check fails, the app stays
+available and the next update retries against the previous list.
+
+Reordering, removals alone and schema-only changes do not reconnect Hermes.
+For changed schemas under existing names, refresh the client explicitly.
+The updater skips discovery with `--no-mcp` or `--settings-only`.
+
 ### MCP recovery after suspend
 
 The MCP process probes its own listener every 10 seconds. Four consecutive

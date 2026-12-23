@@ -236,7 +236,7 @@ def probe_mcp(token):
     marker = json.loads(result['content'][0]['text'])
     if not {'id', 'revision', 'display_revision'} <= marker.keys():
         raise ProbeFailure('tools/call', 'DISPLAY_MARKER_INVALID')
-    return len(names)
+    return sorted(names)
 
 
 def gateway_result(stage, code, **extra):
@@ -385,14 +385,14 @@ def remote_config(state, interface, token=None, host=None, preferred_model=None)
     entry = {'url': MCP_URL, 'skip_preflight': True,
              'keepalive_interval': 15, 'platform_fast_recovery': True,
              'headers': {'Authorization': 'Bearer ${NEON_EXPLAIN_MCP_TOKEN}'}}
-    count = probe_mcp(token)
+    tools = probe_mcp(token)
     if servers.get(MCP_SERVER) != entry:
         servers[MCP_SERVER] = entry
         output = StringIO()
         editor.dump(data, output)
         private_write(config, output.getvalue())
     private_write(envfile, new_env)
-    return {'tools': count}
+    return {'tools': tools}
 
 
 def docker(*args, payload=None):
@@ -417,6 +417,20 @@ def find_container(project, service):
     if len(names) != 1:
         raise ValueError(f'Select one running {service} container by name.')
     return names[0]
+
+
+def checked_names(values):
+    if (not isinstance(values, list) or not values or
+            any(not isinstance(n, str) or not re.fullmatch(r'[A-Za-z0-9_.-]{1,128}', n) for n in values)
+            or len(set(values)) != len(values)):
+        raise ValueError('Invalid MCP tool list.')
+    return set(values)
+
+
+def save_mcp_snapshot(root, host, state, names):
+    # No token, configuration body or tool arguments in the deployment snapshot.
+    data = {'container': host, 'state': state, 'tools': sorted(names)}
+    private_write(root / 'private/hermes-mcp.json', json.dumps(data, sort_keys=True) + '\n')
 
 
 def connect(root, interface, container=None, state='/opt/data', reply_mode=None):
@@ -477,9 +491,10 @@ def connect(root, interface, container=None, state='/opt/data', reply_mode=None)
     result = json.loads(docker(*runtime, '/opt/hermes/.venv/bin/python', '-c', source,
                                '--configure-in-container', interface, state, payload=json.dumps(payload)))
     if interface == 'mcp':
-        if type(result.get('tools')) is not int or result['tools'] < len(REQUIRED_TOOLS):
+        names = checked_names(result.get('tools'))
+        if not REQUIRED_TOOLS <= names:
             raise ValueError('Invalid MCP probe result.')
-        print(f'MCP wire probe: PASS ({result["tools"]} tools, read-only display probe).')
+        print(f'MCP wire probe: PASS ({len(names)} tools, read-only display probe).')
         # The native CLI loads the persisted config and .env, not the supplied probe token.
         # Do not print its output: it may contain headers or configuration details.
         try:
@@ -488,9 +503,10 @@ def connect(root, interface, container=None, state='/opt/data', reply_mode=None)
             raise ValueError(f'Hermes MCP client probe failed; configuration saved. {exc}') from None
         plain = re.sub(r'\x1b\[[0-?]*[ -/]*[@-~]', '', output)
         discovered = {line.split()[0] for line in plain.splitlines() if line.strip()}
-        if not REQUIRED_TOOLS <= discovered:
+        if not names <= discovered:
             # Hermes CLI lists original tool names; a successful connection alone may expose no tools.
             raise ValueError('Hermes MCP client probe did not discover all required tools; configuration saved.')
+        save_mcp_snapshot(root, host, state, names)
         print(f'Hermes MCP client: PASS ({host}; required tools discovered). Open a new agent session.')
     else:
         if (not re.fullmatch(TOKEN, result['key']) or not 1 <= int(result['port']) <= 65535 or

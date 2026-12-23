@@ -103,10 +103,23 @@ except (ValueError, KeyError, TypeError, AttributeError):
   exit 0
 fi
 
+# Snapshot older installations before the running MCP container is replaced.
+if [[ ${1:-} != --no-mcp && -f private/mcp.env ]]; then
+  if ! python3 scripts/mcp-update.py before; then
+    echo 'WARNING: Previous MCP tools could not be checked. After updating, run ./scripts/agent.sh hermes-connect mcp for your existing Hermes connection and restart its gateway.' >&2
+  fi
+fi
+
 # start.sh builds before stopping services and checks app/MCP readiness.
 ./scripts/start.sh "$@"
 case "$mode" in
   public) ./scripts/publish.sh on ;;
   enrolled) ./scripts/publish.sh init ;;
 esac
+# Restore publication before any optional agent work.
+if [[ ${1:-} != --no-mcp && -f private/hermes-mcp.json ]]; then
+  if ! python3 scripts/mcp-update.py after; then
+    echo 'WARNING: Hermes MCP refresh is pending. Recheck the configured container, run ./scripts/agent.sh hermes-connect mcp and restart the gateway after success.' >&2
+  fi
+fi
 printf 'Update complete. Previous publication mode: %s.\n' "$mode"

@@ -322,15 +322,18 @@ with sync_playwright() as p:
     pg.keyboard.press('c')
     pg.wait_for_function("document.activeElement.id==='ex-search'")
     assert pg.locator('#ex-search').input_value()==''
-    pg.locator('#ex-search').blur()
+    pg.keyboard.press('Escape')
+    assert pg.locator('#ex-search').evaluate('e=>e!==document.activeElement')
     pg.keyboard.press('/')
     assert pg.locator('#ex-search').evaluate('e=>e===document.activeElement')
     assert pg.locator('#ex-search').input_value()==''
     pg.locator('#ex-search').press_sequentially('facl/')
+    pg.keyboard.press('Escape')
     assert pg.locator('#ex-search').input_value()=='facl/'
+    assert pg.locator('#ex-search').evaluate('e=>e!==document.activeElement')
     # Catalog focus, responsive directional navigation, native activation,
     # and numeric shortcuts follow the actual role-specific menu.
-    pg.evaluate("""()=>{state.catalog=Array.from({length:8},(_,i)=>({id:'card-'+i,title:'Card '+i,subtitle:'Topic',tags:[],language:'en',revision:1,tile_count:1}));document.activeElement.blur()}""")
+    pg.evaluate("""()=>{state.catalog=Array.from({length:8},(_,i)=>({id:'card-'+i,title:'Card '+i,subtitle:'Topic',tags:[],language:'en',revision:1,tile_count:1}))}""")
     pg.keyboard.press('2')
     pg.wait_for_function("document.activeElement.id==='ex-search' && document.querySelectorAll('.ex-catalog-card').length===8")
     # Entry from outside the catalog controls follows the visual row geometry.
@@ -388,8 +391,10 @@ with sync_playwright() as p:
         pg.wait_for_function("id=>page==='dashboard' && explainRecord.document.id===id",arg=doc['id'])
         assert not side.is_visible()
     pg.keyboard.press('c');pg.wait_for_function("document.activeElement.id==='ex-search'")
+    pg.keyboard.press('Escape');assert not side.is_visible()
+    assert pg.locator('#ex-search').evaluate('e=>e!==document.activeElement')
     pg.keyboard.press('Escape');assert side.is_visible()
-    pg.keyboard.press('ArrowDown');pg.keyboard.press('f');assert not side.is_visible()
+    pg.keyboard.press('f');assert not side.is_visible()
     pg.get_by_role('button',name='Exit focus').click();assert side.is_visible()
     pg.keyboard.press('f');pg.keyboard.press('3')
     pg.wait_for_function("page==='audit'");assert side.is_visible()

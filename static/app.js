@@ -238,9 +238,11 @@ async function focusCatalogEdge(input,key,originalFocus){
 }
 function catalogKeydown(e,editable){
   const input=document.getElementById('ex-search'), target=e.target;
-  // Keep native Escape-to-clear and typing in the search field.
-  const exitSearch=e.key==='Escape'&&target===input&&!input.value&&document.body.classList.contains('ex-focus');
-  if(!e.repeat&&(exitSearch||(!editable&&e.key.toLowerCase()==='f'))){
+  if(e.key==='Escape'&&target===input){
+    // Suppress the native search clear. A second Escape can leave focus view.
+    e.preventDefault();input.blur();return true;
+  }
+  if(!e.repeat&&!editable&&e.key.toLowerCase()==='f'){
     e.preventDefault();NEON_UI.action({exFocus:'1'});return true;
   }
   if(target===input&&(e.key==='Tab'||e.key==='ArrowDown')){

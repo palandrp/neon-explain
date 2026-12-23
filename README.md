@@ -30,7 +30,7 @@ Sign in at `http://localhost:8096` (default) with the configured password (14–
 - **Catalog** searches across languages and lists one entry per source, with its available locales. Previews do not change the shared display. **Following agent** resumes synchronization. Entering Catalog focuses search; Tab or Down moves to the first result, arrow keys move between cards, and Enter opens the focused card. With focus outside search and the cards, Down focuses search, Up focuses the leftmost card of the last row, Right the leftmost card of the first row, and Left the rightmost card of the last row. Number keys 1–9 select the corresponding numbered menu item outside form fields and dialogs.
 - **Sheet / Canvas** switches the current explanation locally. Sheet uses the responsive grid. Canvas supports pan, zoom and tile focus. On the first visit, screens up to 760 CSS pixels wide start in Sheet and wider screens start in Canvas. The browser remembers your choice when storage is available. Use `?spatial=0` or `?spatial=1` to override the initial view for a page load.
 - **Read as sheet** opens the current cloud in reading order without changing your preference. Double-click a tile heading on the canvas first to start reading at that tile. **Back to canvas** restores the camera for the same explanation revision. A different revision opens in the preferred view. Printing uses the sheet.
-- **Focus view** keeps the sidebar hidden while switching between Explain and Catalog, including when opening another card. Use Exit focus, Escape or F outside text fields to leave. Escape also exits from an empty catalog search. Typography scales with available viewport height. Dense sheets scroll; diagrams and tables may scroll within their tiles.
+- **Focus view** keeps the sidebar hidden while switching between Explain and Catalog, including when opening another card. Use Exit focus, Escape or F outside text fields to leave. In catalog search, Escape moves focus out of the field and keeps the query. Press Escape again to leave focus view. Typography scales with available viewport height. Dense sheets scroll; diagrams and tables may scroll within their tiles.
 - **Locale** selects a saved translation as a local preview without changing the shared display. Translations whose source changed are marked stale.
 - **Export JSON** (administrator) opens the revision history for the displayed document and language. Select a saved revision to download its JSON as `<document-id>-r<revision>.json`. The download leaves the catalog and display unchanged.
 - **Delete** (administrator or manager) removes the open explanation and all its language variants from the live catalog and clears the shared display if affected. Confirm the action; saved revisions are retained for recovery through MCP.
@@ -43,7 +43,7 @@ Sign in at `http://localhost:8096` (default) with the configured password (14–
 | `C` | Open catalog |
 | `/` | Open or focus catalog search |
 | `L` | Open the locale list. Press `L` again or use Down/Up to cycle. Enter confirms, Escape cancels. |
-| `Esc` | Close chat history, dismiss focused chat or leave focus view |
+| `Esc` | Unfocus catalog search, close chat history, dismiss focused chat or leave focus view |
 
 Shortcuts do not intercept typing or modal dialogs.
 

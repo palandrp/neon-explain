@@ -383,6 +383,7 @@ def remote_config(state, interface, token=None, host=None, preferred_model=None)
     verify_environment(values)
     new_env = update_env(old_env, values)
     entry = {'url': MCP_URL, 'skip_preflight': True,
+             'keepalive_interval': 15, 'platform_fast_recovery': True,
              'headers': {'Authorization': 'Bearer ${NEON_EXPLAIN_MCP_TOKEN}'}}
     count = probe_mcp(token)
     if servers.get(MCP_SERVER) != entry:

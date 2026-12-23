@@ -151,9 +151,32 @@ class AgentConnectTests(unittest.TestCase):
         data = roundtrip_yaml().load(config.read_text())
         self.assertEqual(data['model'], 'example')
         self.assertEqual(data['mcp_servers']['existing'], {'command': 'sample'})
+        self.assertEqual(data['mcp_servers']['neon_explain']['keepalive_interval'], 15)
+        self.assertIs(data['mcp_servers']['neon_explain']['platform_fast_recovery'], True)
         self.assertEqual(data['mcp_servers']['neon_explain']['headers']['Authorization'], 'Bearer ${NEON_EXPLAIN_MCP_TOKEN}')
         self.assertIn('OPENAI_API_KEY=untouched', env.read_text())
         self.assertEqual(hermes.literal(env.read_text(), 'NEON_EXPLAIN_MCP_TOKEN'), 'a'*48)
+
+    def test_only_explain_server_opts_into_recovery(self):
+        config = self.root / 'config.yaml'
+        config.write_text('model: example\n')
+        other = {'url': 'https://example.invalid', 'keepalive_interval': 120}
+        data = {'mcp_servers': {'other': dict(other)}}
+        editor = MagicMock()
+        editor.load.return_value = data
+        editor.dump.side_effect = lambda value, output: output.write(json.dumps(value))
+        native = SimpleNamespace(roundtrip_yaml=lambda: editor)
+        with (patch.object(hermes, 'probe_mcp', return_value=17),
+              patch.dict(os.environ, {}, clear=True),
+              patch.dict(sys.modules, {'hermes_yaml': native})):
+            hermes.remote_config(self.root, 'mcp', 'a'*48)
+            hermes.remote_config(self.root, 'mcp', 'a'*48)
+        editor.dump.assert_called_once()
+        servers = json.loads(config.read_text())['mcp_servers']
+        self.assertEqual(servers['other'], other)
+        self.assertEqual(servers['neon_explain']['keepalive_interval'], 15)
+        self.assertIs(servers['neon_explain']['platform_fast_recovery'], True)
+        self.assertNotIn('a'*48, config.read_text())
 
     def test_missing_native_yaml_is_reported_without_writing(self):
         config = self.root / 'config.yaml'

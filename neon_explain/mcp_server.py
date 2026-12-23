@@ -4,6 +4,7 @@ Implements the bounded tools-only subset of MCP 2025-06-18 / 2025-11-25.
 No SSE, sessions, sampling, elicitation, arbitrary files, shell, or network tools.
 """
 import hmac
+import http.client
 import inspect
 import json
 import logging
@@ -265,6 +266,43 @@ class Handler(BaseHTTPRequestHandler):
         status,body=rpc(message,self.server.tools,self.server.allowed_tools);self.reply(status,body)
 
 
+def listener_responds(server):
+    """Any HTTP reply proves the listener is alive, including a policy rejection."""
+    connection = http.client.HTTPConnection('127.0.0.1', server.server_port, timeout=3)
+    try:
+        connection.request('POST', '/mcp', b'{"jsonrpc":"2.0","id":1,"method":"ping"}',
+                           {'Authorization': 'Bearer ' + server.token,
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json, text/event-stream',
+                            'MCP-Protocol-Version': VERSIONS[-1]})
+        with connection.getresponse():
+            return True
+    except (OSError, http.client.HTTPException):
+        return False
+    finally:
+        connection.close()
+
+
+def serve_monitored(server, interval=10):
+    """Let Compose replace only this process after a sustained listener stall."""
+    worker = threading.Thread(target=server.serve_forever, name='mcp-http', daemon=True)
+    worker.start()
+    failures = 0
+    while True:
+        worker.join(interval)
+        if not worker.is_alive():
+            raise SystemExit('MCP listener stopped unexpectedly.')
+        if listener_responds(server):
+            if failures:
+                LOG.info('MCP listener recovered after %d missed probes.', failures)
+            failures = 0
+            continue
+        failures += 1
+        LOG.warning('MCP listener did not respond to loopback probe (%d/4).', failures)
+        if failures >= 4:
+            raise SystemExit('MCP listener stalled. Exiting for container recovery.')
+
+
 def main():
     from neon_core import db
     os.umask(0o077)
@@ -280,7 +318,8 @@ def main():
     from .catalog_service import LocalCatalog
     tools=Tools(LocalCatalog(db.transaction,lambda c,*args:db.audit(c,'mcp:neon-explain',*args)))
     with Server(('0.0.0.0',port),tools,token,allowed,mode=mode) as server:
-        LOG.info('MCP server started on private container port %d (%s)',port,mode);server.serve_forever()
+        LOG.info('MCP server started on private container port %d (%s)',port,mode)
+        serve_monitored(server)
 
 
 if __name__=='__main__':main()

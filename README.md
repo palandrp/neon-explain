@@ -94,6 +94,25 @@ runs `hermes mcp test neon_explain` inside the configured client. Both probes
 must pass. This does not invoke the model or change the catalog. Open a new
 Hermes session after connecting. The gateway is not configured by this command.
 
+### MCP recovery after suspend
+
+The MCP process probes its own listener every 10 seconds. Four consecutive
+transport failures cause an exit so Compose can restart just MCP. Any HTTP
+response resets the counter. The separate Docker health check still verifies
+authenticated catalog access. A paused container must be resumed by its owner.
+An intentional stop or disabled MCP stays off.
+
+The Hermes adapter requests a 15-second idle keepalive. On Hermes Agent
+Platform builds supporting `platform_fast_recovery`, a temporary outage also
+uses shorter retries after the initial reconnect attempts. Reapply
+`hermes-connect mcp` once after upgrading and reload existing Hermes sessions
+to pick up the settings. No chat request is replayed by this recovery logic.
+
+After resume, run `./scripts/mcp-smoke.sh` for server readiness. A successful
+server check does not prove that the gateway has rediscovered tools. Confirm
+with a fresh read-only request in Agent Chat and check its correlated display
+probe before resubmitting any interrupted edit.
+
 ### Connect Agent Chat (optional)
 
 From the Explain checkout:

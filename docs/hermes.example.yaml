@@ -3,5 +3,7 @@ mcp_servers:
   neon_explain:
     url: "http://neon-explain-mcp:8090/mcp"
     skip_preflight: true
+    keepalive_interval: 15
+    platform_fast_recovery: true
     headers:
       Authorization: "Bearer ${NEON_EXPLAIN_MCP_TOKEN}"
